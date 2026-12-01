@@ -11,6 +11,9 @@ import {
   pause,
   saved,
   drag,
+  click,
+  button,
+  fill,
   screenshot,
   origin,
   qaFile,
@@ -82,11 +85,60 @@ try {
     deviceScaleFactor: 1,
     mobile: true,
   })
-  await navigate("/calendar?view=day&date=2030-01-17", block)
+  await send("Emulation.setTouchEmulationEnabled", { enabled: true })
+  const scale = "document.querySelector('[data-calendar-hour-scale] > button')"
+  const scaleVisible = `${scale}?.getAttribute('aria-expanded') === 'true'`
+  await navigate("/calendar?view=day&date=2030-01-17", scale)
+  assert.equal(await evaluate(scaleVisible), false)
+  await click(scale)
+  await wait(block)
   await drag(block, "document.querySelector('[data-plan-hold]')", true)
   await saved(async () => (await api("plans")).find(p => p.id === plan.id).onHold)
   ok("Touch drag moves plan into On hold")
   await screenshot("calendar-mobile")
+  await send("Emulation.setDeviceMetricsOverride", {
+    width: 320,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+  })
+  const mobile = "document.querySelector('[data-calendar-mobile]')"
+  await navigate("/calendar", mobile)
+  await wait("new URLSearchParams(location.search).get('view') === 'agenda'")
+  ok("Mobile calendar opens in Agenda")
+  for (const view of ["agenda", "day", "week", "month", "year"]) {
+    await navigate(`/calendar?view=${view}&date=2030-01-17`, scale)
+    await wait(`new URLSearchParams(location.search).get('view') === '${view}'`)
+    assert.equal(await evaluate(scaleVisible), false)
+    assert(await evaluate("document.documentElement.scrollWidth <= 320"))
+    await click(scale)
+    await wait(`document.querySelector('[data-calendar-hour-scale] [data-calendar-day="2030-01-17"]')`)
+    assert(await evaluate("document.documentElement.scrollWidth <= 320"))
+    await click(scale)
+    await wait(`!(${scaleVisible})`)
+  }
+  ok("All five mobile views fit 320px and open and close the selected day's hour scale")
+  await navigate("/calendar?view=month&date=2030-01-17", scale)
+  await click(`document.querySelector('[data-plan-day="2030-01-16"]')`)
+  await click(scale)
+  await wait(`document.querySelector('[data-calendar-hour-scale] [data-calendar-day="2030-01-16"]')`)
+  ok("Month selection updates the hour scale and calendar date")
+  await click(button("Новый план"))
+  await fill('input[placeholder="Что запланировать?"]', "План с телефона")
+  await click(button("Сохранить"))
+  await saved(async () =>
+    (await api("plans")).some(p => p.title === "План с телефона" && p.date === "2030-01-16"),
+  )
+  ok("A plan created on mobile gets the selected date")
+  await navigate("/calendar?view=year&date=2030-01-17", scale)
+  await click(
+    `[...document.querySelectorAll('[data-calendar-mobile] button')].find(e=>e.textContent.startsWith('февраль'))`,
+  )
+  await wait(
+    "new URLSearchParams(location.search).get('date') === '2030-02-01' && new URLSearchParams(location.search).get('view') === 'month'",
+  )
+  assert.equal(await evaluate(scaleVisible), false)
+  ok("A month in Year opens its Month view with the hour scale closed")
   assert(await evaluate("document.documentElement.scrollWidth<=390"))
   assert.deepEqual(await api("tasks"), tasks)
   assert.deepEqual(await api("notes"), notes)

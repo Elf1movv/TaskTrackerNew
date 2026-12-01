@@ -243,6 +243,12 @@ export const en = {
   "calendar.view.month": "Month",
   "calendar.view.year": "Year",
   "calendar.openDay": "Open day: {day}",
+  "calendar.chooseDate": "Choose a date",
+  "calendar.previousPeriod": "Previous period",
+  "calendar.nextPeriod": "Next period",
+  "calendar.hourScale": "Hour scale",
+  "calendar.dayEntries": "{day}, entries: {count}",
+  "calendar.yearNoEntries": "No entries",
   "calendar.typeTask": "Task",
   "calendar.typeReminder": "Reminder",
 

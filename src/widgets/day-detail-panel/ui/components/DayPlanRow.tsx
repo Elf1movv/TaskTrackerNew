@@ -2,6 +2,7 @@ import { EditTaskButton } from "@/features/edit-task"
 import { PlanToggleCheckbox } from "@/features/toggle-plan"
 import type { CalendarEntry as Task } from "@/entities/calendar-plan"
 import { useDragItem } from "@/shared/lib/dnd"
+import { useLanguage } from "@/shared/lib/i18n"
 
 // Drag source only (see useDragItem vs useDragReorder): dragging this row
 // onto a day cell in CalendarGrid moves the task to that day — it doesn't
@@ -11,11 +12,14 @@ export function DayPlanRow({
   task,
   onEdit,
   draggable = true,
+  showTime = false,
 }: {
   task: Task
   onEdit: () => void
   draggable?: boolean
+  showTime?: boolean
 }) {
+  const { t } = useLanguage()
   const { ref, isDragging } = useDragItem<HTMLDivElement>({
     type: "calendar-plan-move",
     id: task.id,
@@ -37,6 +41,11 @@ export function DayPlanRow({
         }`}
       >
         {task.title}
+        {showTime && (
+          <span className="block text-xs tabular-nums text-muted-foreground">
+            {task.time ? `${task.time}${task.endTime ? `–${task.endTime}` : ""}` : t("plans.untimed")}
+          </span>
+        )}
       </span>
       <EditTaskButton onClick={onEdit} />
     </div>

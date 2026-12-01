@@ -9,7 +9,15 @@ import { formatDateKey } from "@/shared/lib/date"
 import { minutesFromMidnight } from "@/shared/lib/timeOffset"
 import { CalendarContext, type CalendarView } from "./calendarContext"
 
-export function CalendarProvider({ children }: { children: ReactNode }) {
+export function CalendarProvider({
+  children,
+  initialView,
+  initialDate,
+}: {
+  children: ReactNode
+  initialView: CalendarView
+  initialDate: Date | null
+}) {
   const { plans, updatePlan } = usePlans()
   const { tasks: realTasks } = useTasks()
   const deadlines = useMemo(() => realTasks.filter(task => task.dueDate), [realTasks])
@@ -17,11 +25,11 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const { goals } = useGoals()
   const { habits } = useHabits()
 
-  const [view, setView] = useState<CalendarView>("day")
-  const [anchorDate, setAnchorDate] = useState(new Date())
+  const [view, setView] = useState(initialView)
+  const [anchorDate, setAnchorDate] = useState(() => initialDate ?? new Date())
   // No day selected by default — the day panel only appears once the user
   // actually taps a day (see docs/requirements), not pre-filled with today.
-  const [selectedDay, setSelectedDay] = useState<Date | null>(null)
+  const [selectedDay, setSelectedDay] = useState(initialDate)
 
   const selectDay = useCallback((day: Date | null) => setSelectedDay(day), [])
   const goToDate = useCallback((date: Date) => setAnchorDate(date), [])

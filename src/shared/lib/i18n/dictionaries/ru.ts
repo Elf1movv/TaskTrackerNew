@@ -245,6 +245,12 @@ export const ru: Record<keyof typeof en, string> = {
   "calendar.view.month": "Месяц",
   "calendar.view.year": "Год",
   "calendar.openDay": "Открыть день: {day}",
+  "calendar.chooseDate": "Выбрать дату",
+  "calendar.previousPeriod": "Предыдущий период",
+  "calendar.nextPeriod": "Следующий период",
+  "calendar.hourScale": "Шкала часов",
+  "calendar.dayEntries": "{day}, записей: {count}",
+  "calendar.yearNoEntries": "Нет записей",
   "calendar.typeTask": "Задача",
   "calendar.typeReminder": "Напоминание",
 

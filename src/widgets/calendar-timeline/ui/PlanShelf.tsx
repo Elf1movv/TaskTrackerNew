@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { parseISO } from "date-fns"
-import { Plus } from "lucide-react"
+import { ChevronDown, Plus } from "lucide-react"
 import { usePlans, type CalendarEntry } from "@/entities/calendar-plan"
 import { PlanForm } from "@/features/plan-form"
 import { useLanguage } from "@/shared/lib/i18n"
@@ -13,14 +13,17 @@ export function PlanShelf({
   days,
   anchorDate,
   onReschedule,
+  compact = false,
 }: {
   days: string[]
   anchorDate: string
   onReschedule: (id: string, day: Date, time: string | null) => void
+  compact?: boolean
 }) {
   const { plans, updatePlan } = usePlans()
   const { t } = useLanguage()
   const [editing, setEditing] = useState<CalendarEntry | "new" | null>(null)
+  const [holdOpen, setHoldOpen] = useState(false)
   const hold = (id: string) => updatePlan(id, { onHold: true, date: null, time: null, endTime: null })
   const { ref, isOver } = useDropTarget<HTMLDivElement>({ type: "calendar-plan-move", onDrop: hold })
   useEffect(() => {
@@ -35,9 +38,14 @@ export function PlanShelf({
   const held = plans.filter(plan => plan.onHold)
   const untimed = plans.filter(plan => !plan.onHold && !plan.time && !!plan.date && days.includes(plan.date))
   return (
-    <div className="space-y-3 mb-4">
+    <div className={compact ? "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2" : "space-y-3 mb-4"}>
       <div className="flex justify-end">
-        <Button size="sm" onClick={() => setEditing("new")} title={t("plans.newHint")}>
+        <Button
+          size="sm"
+          className={compact ? "min-h-11" : undefined}
+          onClick={() => setEditing("new")}
+          title={t("plans.newHint")}
+        >
           <Plus size={15} />
           {t("plans.new")}
         </Button>
@@ -45,25 +53,46 @@ export function PlanShelf({
       <div
         ref={ref}
         data-plan-hold
-        className={`rounded-xl border border-dashed p-3 min-h-16 ${isOver ? "border-primary bg-primary-soft" : "border-border-strong bg-card"}`}
+        className={`rounded-xl border border-dashed ${compact ? "col-start-1 row-start-1 min-w-0" : "p-3 min-h-16"} ${isOver ? "border-primary bg-primary-soft" : "border-border-strong bg-card"}`}
       >
-        <h2 className="font-semibold text-sm mb-2">
-          {t("plans.hold")} {held.length ? `· ${held.length}` : ""}
-        </h2>
-        {held.length ? (
-          <div className="flex gap-2 flex-wrap">
-            {held.map(plan => (
-              <ShelfItem
-                key={plan.id}
-                plan={plan}
-                onReschedule={onReschedule}
-                onEdit={() => setEditing(plan)}
-              />
-            ))}
-          </div>
+        {compact ? (
+          <button
+            type="button"
+            className="flex min-h-11 w-full items-center justify-between gap-1 px-2 text-sm font-semibold"
+            aria-expanded={holdOpen}
+            onClick={() => setHoldOpen(open => !open)}
+          >
+            <span>
+              {t("plans.hold")} · {held.length}
+            </span>
+            <ChevronDown
+              size={16}
+              aria-hidden="true"
+              className={holdOpen ? "rotate-180 shrink-0" : "shrink-0"}
+            />
+          </button>
         ) : (
-          <p className="text-xs text-muted-foreground">{t("plans.holdHint")}</p>
+          <h2 className="font-semibold text-sm mb-2">
+            {t("plans.hold")} {held.length ? `· ${held.length}` : ""}
+          </h2>
         )}
+        {(!compact || holdOpen) &&
+          (held.length ? (
+            <div className={`flex gap-2 flex-wrap ${compact ? "px-2 pb-2" : ""}`}>
+              {held.map(plan => (
+                <ShelfItem
+                  key={plan.id}
+                  plan={plan}
+                  onReschedule={onReschedule}
+                  onEdit={() => setEditing(plan)}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className={`text-xs text-muted-foreground ${compact ? "px-2 pb-2" : ""}`}>
+              {t("plans.holdHint")}
+            </p>
+          ))}
       </div>
       {!!untimed.length && (
         <div className="rounded-xl border border-card-border bg-card p-3">

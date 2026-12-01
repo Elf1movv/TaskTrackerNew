@@ -21,7 +21,7 @@ export function DeleteReminderButton({
       onConfirm={() => deleteReminder(reminderId)}
     >
       <button
-        className="opacity-0 group-hover:opacity-100 p-1 rounded text-muted-foreground hover:text-destructive transition"
+        className="md:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-1 rounded text-muted-foreground hover:text-destructive transition"
         aria-label="Delete reminder"
       >
         <Trash2 size={13} />

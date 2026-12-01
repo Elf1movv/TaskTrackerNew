@@ -22,7 +22,7 @@ export function DayReminderRow({ reminder, onEdit }: { reminder: Reminder; onEdi
       </span>
       <button
         onClick={onEdit}
-        className="opacity-0 group-hover:opacity-100 p-1 rounded text-muted-foreground hover:text-foreground transition"
+        className="md:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-1 rounded text-muted-foreground hover:text-foreground transition"
         aria-label="Edit reminder"
       >
         <Pencil size={13} />

@@ -1,7 +1,7 @@
 import { useTasks } from "@/entities/task"
 import { PlanShelf } from "@/widgets/calendar-timeline"
-import { useEffect, useRef, useState } from "react"
-import { format, isSameDay, isSameMonth, isSameWeek } from "date-fns"
+import { useEffect, useState } from "react"
+import { format, isSameDay, isSameMonth, isSameWeek, isValid, parseISO } from "date-fns"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useSearchParams } from "react-router"
@@ -17,12 +17,14 @@ import {
   type TranslationKey,
 } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
+import { useIsMobile } from "@/shared/ui/use-mobile"
 import { CalendarYear } from "@/widgets/calendar-year"
 import { CalendarProvider, useCalendarContext, type CalendarView } from "../connectors"
 import { CalendarAgendaView } from "./CalendarAgendaView"
 import { CalendarDayView } from "./CalendarDayView"
 import { CalendarMonthView } from "./CalendarMonthView"
 import { CalendarWeekView } from "./CalendarWeekView"
+import { CalendarMobileView } from "./CalendarMobileView"
 
 // All five views from the plan are now built. Kept in this exact
 // declaration order (matches TickTick's own tab order) for both the
@@ -64,7 +66,7 @@ function formatPeriodTitle(view: CalendarView, anchorDate: Date, language: Langu
   }
 }
 
-function CalendarPageContent() {
+function CalendarPageContent({ mobile }: { mobile: boolean }) {
   const { tasks: canonicalTasks } = useTasks()
   const {
     view,
@@ -91,40 +93,11 @@ function CalendarPageContent() {
     resizePlan,
   } = useCalendarContext()
   const { language, t } = useLanguage()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const hasConsumedInitialParams = useRef(false)
+  const [, setSearchParams] = useSearchParams()
   const reduceMotion = useReducedMotion()
   // Where the Day view grows from after a tap on a day in Week (percent of
   // the page width); null — an ordinary switch, a soft fade.
   const [zoomFromX, setZoomFromX] = useState<number | null>(null)
-
-  // One-time reconciliation of the URL the page was opened with — either an
-  // external deep link (Today's reminder card sends `?date=`, no `?view=`,
-  // implying month) or a previously-shared/bookmarked calendar URL
-  // (`?view=week&date=...`). Deliberately empty deps: this must run only
-  // once, against whatever the URL was at mount, not on every subsequent
-  // param change (the effect below writes those, and re-running this one
-  // in response would fight it).
-  useEffect(() => {
-    if (hasConsumedInitialParams.current) return
-    hasConsumedInitialParams.current = true
-
-    const viewParam = searchParams.get("view")
-    if (viewParam && (BUILT_VIEWS as string[]).includes(viewParam)) {
-      // Until 2026-11-15 a phone opened Day instead of Week (the 7-column
-      // grid didn't fit). Week now has a compact phone layout
-      // (CalendarWeekView), so every view opens as asked.
-      setView(viewParam as CalendarView)
-    }
-
-    const dateParam = searchParams.get("date")
-    if (dateParam) {
-      const day = new Date(dateParam)
-      goToDate(day)
-      selectDay(day)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
 
   // Continuously reflects the current view+anchor into the URL (not
   // selectedDay — that's the month view's own day-panel concern, not part
@@ -145,6 +118,16 @@ function CalendarPageContent() {
   function handleSelectDay(day: Date, isCurrentMonth: boolean) {
     if (!isCurrentMonth) goToDate(day)
     selectDay(day)
+  }
+
+  if (mobile) {
+    return (
+      <CalendarMobileView
+        views={BUILT_VIEWS}
+        periodTitle={formatPeriodTitle(view, anchorDate, language)}
+        tasks={canonicalTasks}
+      />
+    )
   }
 
   return (
@@ -315,9 +298,17 @@ function CalendarPageContent() {
 }
 
 export function CalendarPage() {
+  const mobile = useIsMobile()
+  const [searchParams] = useSearchParams()
+  const viewParam = searchParams.get("view")
+  const actualView = BUILT_VIEWS.find(view => view === viewParam)
+  const parsedDate = parseISO(searchParams.get("date") ?? "")
+  const initialDate = isValid(parsedDate) ? parsedDate : null
+  const defaultView = mobile ? (initialDate ? "month" : "agenda") : "day"
+
   return (
-    <CalendarProvider>
-      <CalendarPageContent />
+    <CalendarProvider initialView={actualView ?? defaultView} initialDate={initialDate}>
+      <CalendarPageContent mobile={mobile} />
     </CalendarProvider>
   )
 }
