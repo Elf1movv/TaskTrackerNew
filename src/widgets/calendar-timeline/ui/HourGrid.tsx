@@ -223,7 +223,7 @@ function TimelineDayColumn({
       // column ref threaded down from HourGrid — see that hook's comment.
       data-calendar-day={formatDateKey(column.day)}
       onPointerDown={onCreateDraft ? onCreatePointerDown : undefined}
-      className={`relative flex-1 border-r ${compact ? "min-w-0" : "min-w-[120px]"} border-border last:border-r-0 ${
+      className={`relative flex-1 border-r ${compact ? "min-w-0" : "min-w-[120px]"} border-border last:border-r-0 data-[calendar-drop-active]:bg-primary-soft data-[calendar-drop-active]:ring-2 data-[calendar-drop-active]:ring-inset data-[calendar-drop-active]:ring-primary ${
         movePreview ? "bg-primary/5" : ""
       } ${onCreateDraft ? "cursor-crosshair" : ""}`}
       style={{ height: GRID_HEIGHT_PX }}

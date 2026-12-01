@@ -92,11 +92,20 @@ try {
   const grip = id => `document.querySelector('[data-plan-drag-handle="${id}"]')`
   const hourGrip = id =>
     `document.querySelector('[data-calendar-hour-scale] [data-plan-drag-handle="${id}"]')`
+  const heldGrip = id => `document.querySelector('[data-held-plan-drag-handle="${id}"]')`
+  const dragPreview = "document.querySelector('[data-calendar-drag-preview]')"
+  const returnTarget = "document.querySelector('[data-calendar-return-target]')"
+  const holdButton = "document.querySelector('[data-plan-hold] > button')"
+  const dragFeedback = (target, title) => async () => {
+    await wait(`${dragPreview}?.textContent.includes(${JSON.stringify(title)})`)
+    await wait(`${target}?.hasAttribute('data-calendar-drop-active')`)
+    assert.equal(await evaluate("window.getSelection().toString()"), "")
+  }
   await navigate("/calendar?view=day&date=2030-01-17", scale)
   assert.equal(await evaluate(scaleVisible), false)
   await click(scale)
   await wait(hourGrip(plan.id))
-  await drag(hourGrip(plan.id), holdTarget, true)
+  await drag(hourGrip(plan.id), holdTarget, true, dragFeedback(holdTarget, "План 20 минут"))
   await saved(async () => (await api("plans")).find(p => p.id === plan.id).onHold)
   ok("Touch drag by the six-dot handle moves a timed plan into On hold")
   await screenshot("calendar-mobile")
@@ -177,13 +186,47 @@ try {
     if (view === "year") await click(scale)
     const handle = view === "year" ? hourGrip(listPlan.id) : grip(listPlan.id)
     await wait(handle)
-    await drag(handle, holdTarget, true)
+    await drag(handle, holdTarget, true, dragFeedback(holdTarget, listPlan.title))
     await saved(async () => (await api("plans")).find(p => p.id === listPlan.id).onHold)
     const held = (await api("plans")).find(p => p.id === listPlan.id)
     assert.equal(held.date, null)
     assert.equal(held.durationMinutes, listPlan.durationMinutes)
   }
   ok("Six-dot handles move plans to On hold on all five mobile tabs")
+  await navigate("/calendar?view=day&date=2030-01-19", scale)
+  await click(holdButton)
+  await wait(returnTarget)
+  await drag(heldGrip(listPlan.id), returnTarget, true, dragFeedback(returnTarget, listPlan.title))
+  await saved(async () => {
+    const updated = (await api("plans")).find(p => p.id === listPlan.id)
+    return !updated.onHold && updated.date === "2030-01-19" && updated.time === null
+  })
+  await wait(`!(${dragPreview}) && !document.querySelector('[data-calendar-drop-active]')`)
+  ok("The held grip previews the drop, returns to the selected date, and clears feedback")
+  await drag(grip(listPlan.id), holdTarget, true, dragFeedback(holdTarget, listPlan.title))
+  await saved(async () => (await api("plans")).find(p => p.id === listPlan.id).onHold)
+  await click(scale)
+  const selectedColumn = `document.querySelector('[data-calendar-hour-scale] [data-calendar-day="2030-01-19"]')`
+  await wait(selectedColumn)
+  const slot = await evaluate(`(() => {
+    const column = ${selectedColumn}
+    const viewport = column.closest('.overflow-auto')
+    viewport.scrollIntoView({block:'end'})
+    viewport.scrollTop = 6 * 64
+    const rect = column.getBoundingClientRect()
+    return {x: rect.left + rect.width / 2, y: rect.top + 9 * 64 + 2}
+  })()`)
+  await drag(heldGrip(listPlan.id), slot, true, dragFeedback(selectedColumn, listPlan.title))
+  await saved(async () => {
+    const updated = (await api("plans")).find(p => p.id === listPlan.id)
+    return (
+      !updated.onHold &&
+      updated.date === "2030-01-19" &&
+      updated.time === "09:00" &&
+      updated.durationMinutes === listPlan.durationMinutes
+    )
+  })
+  ok("The held grip can place a plan into a highlighted time slot")
   await navigate("/calendar?view=year&date=2030-01-17", scale)
   await click(
     `[...document.querySelectorAll('[data-calendar-mobile] button')].find(e=>e.textContent.startsWith('февраль'))`,

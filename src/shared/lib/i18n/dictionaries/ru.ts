@@ -33,6 +33,7 @@ export const ru: Record<keyof typeof en, string> = {
     "План на дату, открытую в календаре. То же самое — клик по пустому месту в «Дне» или «Неделе» или «+» в панели дня.",
   "plans.hold": "Отложено",
   "plans.drag": "Перетащить план: {title}",
+  "plans.returnDrop": "Вернуть на {date}",
   "plans.holdHint": "Перетащите сюда план, чтобы временно снять его с расписания",
   "plans.untimed": "Без времени",
   "plans.invalidTime": "Конец должен быть позже начала",

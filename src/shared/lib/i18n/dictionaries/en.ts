@@ -31,6 +31,7 @@ export const en = {
   "plans.placeholder": "What do you want to plan?",
   "plans.hold": "On hold",
   "plans.drag": "Drag plan: {title}",
+  "plans.returnDrop": "Return to {date}",
   "plans.holdHint": "Drag a plan here to take it off the schedule",
   "plans.untimed": "No time set",
   "plans.invalidTime": "End must be after start",

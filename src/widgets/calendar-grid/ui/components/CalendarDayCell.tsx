@@ -93,7 +93,7 @@ export function CalendarDayCell({
       // still grow past this floor with content (stacked task rows
       // below), matching the "week row is as tall as its busiest day"
       // look the TickTick reference has.
-      className={`rounded-md border flex flex-col items-stretch text-sm transition cursor-pointer ${compact ? "min-h-11 justify-center" : "min-h-[84px] gap-1 pt-2 pb-1.5 px-1"} ${
+      className={`rounded-md border flex flex-col items-stretch text-sm transition cursor-pointer data-[calendar-drop-active]:bg-primary-soft data-[calendar-drop-active]:ring-2 data-[calendar-drop-active]:ring-primary ${compact ? "min-h-11 justify-center" : "min-h-[84px] gap-1 pt-2 pb-1.5 px-1"} ${
         isSelected
           ? "border-2 border-primary bg-primary-soft"
           : isCurrent

@@ -1,7 +1,8 @@
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { parseISO } from "date-fns"
 import { minutesFromMidnight, offsetPxToTime, offsetToTime } from "@/shared/lib/timeOffset"
 import { usePointerVerticalDrag } from "./usePointerVerticalDrag"
+import { publishPointerDragFeedback } from "./pointerDragFeedback"
 
 // A movement smaller than this many pixels is treated as "just a tap" —
 // the browser still fires a `click` right after `pointerup` regardless of
@@ -61,6 +62,12 @@ export function useMoveDrag({
   // (see usePointerVerticalDrag) and would otherwise read back a stale
   // isDragging from the render it was created in.
   const draggedRef = useRef(false)
+  useEffect(
+    () => () => {
+      if (startPointRef.current && draggedRef.current) publishPointerDragFeedback(null)
+    },
+    [],
+  )
 
   const computeAt = useCallback(
     (clientX: number, clientY: number): MoveDragPreview | null => {
@@ -86,15 +93,17 @@ export function useMoveDrag({
         draggedRef.current = true
         setIsDragging(true)
       }
+      publishPointerDragFeedback({ id: taskId, x: clientX, y: clientY })
       onPreviewChange(computeAt(clientX, clientY))
     },
-    [computeAt, onPreviewChange],
+    [computeAt, onPreviewChange, taskId],
   )
 
   const handleEnd = useCallback(
     (clientY: number, clientX: number) => {
       startPointRef.current = null
       setIsDragging(false)
+      if (draggedRef.current) publishPointerDragFeedback(null)
       onPreviewChange(null)
       if (draggedRef.current) {
         const target = document.elementFromPoint(clientX, clientY) as HTMLElement | null
@@ -119,6 +128,7 @@ export function useMoveDrag({
   const handleCancel = useCallback(() => {
     startPointRef.current = null
     setIsDragging(false)
+    if (draggedRef.current) publishPointerDragFeedback(null)
     onPreviewChange(null)
   }, [onPreviewChange])
 

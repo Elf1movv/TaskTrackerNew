@@ -3,11 +3,12 @@ import { parseISO } from "date-fns"
 import { ChevronDown, GripVertical, Plus } from "lucide-react"
 import { usePlans, type CalendarEntry } from "@/entities/calendar-plan"
 import { PlanForm } from "@/features/plan-form"
-import { useLanguage } from "@/shared/lib/i18n"
+import { formatDay, useLanguage } from "@/shared/lib/i18n"
 import { useDropTarget } from "@/shared/lib/dnd"
 import { Button } from "@/shared/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog"
 import { useMoveDrag } from "../lib/useMoveDrag"
+import { CalendarDragFeedback } from "./CalendarDragFeedback"
 
 export function PlanShelf({
   days,
@@ -21,7 +22,7 @@ export function PlanShelf({
   compact?: boolean
 }) {
   const { plans, updatePlan } = usePlans()
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const [editing, setEditing] = useState<CalendarEntry | "new" | null>(null)
   const [holdOpen, setHoldOpen] = useState(false)
   const hold = useCallback(
@@ -56,7 +57,7 @@ export function PlanShelf({
       <div
         ref={ref}
         data-plan-hold
-        className={`rounded-xl border border-dashed ${compact ? "col-start-1 row-start-1 min-w-0" : "p-3 min-h-16"} ${isOver ? "border-primary bg-primary-soft" : "border-border-strong bg-card"}`}
+        className={`rounded-xl border border-dashed data-[calendar-drop-active]:border-primary data-[calendar-drop-active]:bg-primary-soft data-[calendar-drop-active]:ring-2 data-[calendar-drop-active]:ring-primary ${compact ? "col-start-1 row-start-1 min-w-0" : "p-3 min-h-16"} ${isOver ? "border-primary bg-primary-soft" : "border-border-strong bg-card"}`}
       >
         {compact ? (
           <button
@@ -81,11 +82,14 @@ export function PlanShelf({
         )}
         {(!compact || holdOpen) &&
           (held.length ? (
-            <div className={`flex gap-2 flex-wrap ${compact ? "px-2 pb-2" : ""}`}>
+            <div
+              className={`flex gap-2 flex-wrap ${compact ? "max-h-[26vh] overflow-y-auto px-2 pb-2" : ""}`}
+            >
               {held.map(plan => (
                 <ShelfItem
                   key={plan.id}
                   plan={plan}
+                  compact={compact}
                   onReschedule={onReschedule}
                   onEdit={() => setEditing(plan)}
                 />
@@ -97,6 +101,15 @@ export function PlanShelf({
             </p>
           ))}
       </div>
+      {compact && holdOpen && held.length > 0 && (
+        <div
+          data-plan-day={anchorDate}
+          data-calendar-return-target
+          className="col-span-2 rounded-lg border border-dashed border-border-strong bg-card px-3 py-2 text-sm text-muted-foreground data-[calendar-drop-active]:border-primary data-[calendar-drop-active]:bg-primary-soft data-[calendar-drop-active]:text-foreground data-[calendar-drop-active]:ring-2 data-[calendar-drop-active]:ring-primary"
+        >
+          {t("plans.returnDrop", { date: formatDay(parseISO(anchorDate), language) })}
+        </div>
+      )}
       {!!untimed.length && (
         <div className="rounded-xl border border-card-border bg-card p-3">
           <h2 className="font-semibold text-sm mb-2">{t("plans.untimed")}</h2>
@@ -128,6 +141,7 @@ export function PlanShelf({
           )}
         </DialogContent>
       </Dialog>
+      {compact && <CalendarDragFeedback plans={plans} />}
     </div>
   )
 }
@@ -135,10 +149,12 @@ function ShelfItem({
   plan,
   onReschedule,
   onEdit,
+  compact = false,
 }: {
   plan: CalendarEntry
   onReschedule: (id: string, day: Date, time: string | null) => void
   onEdit: () => void
+  compact?: boolean
 }) {
   const { onPointerDown, wasDraggedRef, isDragging } = useMoveDrag({
     taskId: plan.id,
@@ -148,15 +164,25 @@ function ShelfItem({
   })
   return (
     <button
-      onPointerDown={onPointerDown}
+      onPointerDown={compact ? undefined : onPointerDown}
+      onContextMenu={compact ? event => event.preventDefault() : undefined}
       onClick={() => {
         if (!wasDraggedRef.current) onEdit()
+        wasDraggedRef.current = false
       }}
-      className={`max-w-full rounded-lg border border-border px-3 py-2 text-xs text-left bg-muted cursor-grab touch-none ${plan.completed ? "opacity-60" : ""}`}
+      className={`max-w-full rounded-lg border border-border select-none [-webkit-touch-callout:none] px-3 py-2 text-xs text-left bg-muted ${compact ? "" : "cursor-grab touch-none"} ${plan.completed ? "opacity-60" : ""}`}
       style={{ opacity: isDragging ? 0.4 : undefined }}
     >
       <span className="inline-flex max-w-full items-center gap-1">
-        <GripVertical size={14} aria-hidden="true" className="shrink-0 text-tertiary md:hidden" />
+        {compact && (
+          <span
+            data-held-plan-drag-handle={plan.id}
+            className="-ml-2 flex size-7 shrink-0 cursor-grab touch-none items-center justify-center text-tertiary active:cursor-grabbing"
+            onPointerDown={onPointerDown}
+          >
+            <GripVertical size={16} aria-hidden="true" />
+          </span>
+        )}
         <span className="min-w-0 [overflow-wrap:anywhere]">{plan.title}</span>
       </span>
       {plan.date && <span className="ml-2 text-muted-foreground">{plan.date}</span>}

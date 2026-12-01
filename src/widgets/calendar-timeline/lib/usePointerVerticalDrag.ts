@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react"
+import { useCallback, useEffect, useRef } from "react"
 
 // Pure pointer-drag mechanics shared by create-drag (HourGrid's column
 // background), resize-drag (a task block's bottom-edge handle), and
@@ -30,6 +30,7 @@ export function usePointerVerticalDrag({
   // Removes the current gesture's window listeners; also run at the start of
   // a new gesture, so nothing from an earlier one can ever linger.
   const cleanupRef = useRef<(() => void) | null>(null)
+  useEffect(() => () => cleanupRef.current?.(), [])
 
   return useCallback(
     (e: React.PointerEvent) => {
