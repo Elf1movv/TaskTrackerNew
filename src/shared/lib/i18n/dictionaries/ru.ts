@@ -32,6 +32,8 @@ export const ru: Record<keyof typeof en, string> = {
   "plans.newHint":
     "План на дату, открытую в календаре. То же самое — клик по пустому месту в «Дне» или «Неделе» или «+» в панели дня.",
   "plans.hold": "Отложено",
+  "plans.drag": "Перетащить план: {title}",
+  "plans.returnDrop": "Вернуть на {date}",
   "plans.holdHint": "Перетащите сюда план, чтобы временно снять его с расписания",
   "plans.untimed": "Без времени",
   "plans.invalidTime": "Конец должен быть позже начала",
@@ -245,6 +247,12 @@ export const ru: Record<keyof typeof en, string> = {
   "calendar.view.month": "Месяц",
   "calendar.view.year": "Год",
   "calendar.openDay": "Открыть день: {day}",
+  "calendar.chooseDate": "Выбрать дату",
+  "calendar.previousPeriod": "Предыдущий период",
+  "calendar.nextPeriod": "Следующий период",
+  "calendar.hourScale": "Шкала часов",
+  "calendar.dayEntries": "{day}, записей: {count}",
+  "calendar.yearNoEntries": "Нет записей",
   "calendar.typeTask": "Задача",
   "calendar.typeReminder": "Напоминание",
 

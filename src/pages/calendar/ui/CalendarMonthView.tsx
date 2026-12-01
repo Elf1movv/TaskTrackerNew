@@ -40,6 +40,8 @@ export function CalendarMonthView({
   onSelectDay,
   onCloseDayPanel,
   onMovePlanToDay,
+  compact = false,
+  onOpenDay,
 }: {
   anchorDate: Date
   selectedDay: Date | null
@@ -55,6 +57,8 @@ export function CalendarMonthView({
   onSelectDay: (day: Date, isCurrentMonth: boolean) => void
   onCloseDayPanel: () => void
   onMovePlanToDay: (taskId: string, day: Date) => void
+  compact?: boolean
+  onOpenDay?: (day: Date) => void
 }) {
   const monthGrid = useMemo(() => buildMonthGrid(anchorDate), [anchorDate])
   const [draft, setDraft] = useState<CalendarItemDraft | null>(null)
@@ -99,6 +103,7 @@ export function CalendarMonthView({
             reminders={allReminders}
             goals={allGoals}
             selectedDay={selectedDay}
+            compact={compact}
             onSelectDay={onSelectDay}
             onMovePlanToDay={onMovePlanToDay}
             onEditPlan={openEditPlan}
@@ -125,6 +130,8 @@ export function CalendarMonthView({
                 goals={selectedGoals}
                 habits={selectedHabits}
                 onClose={onCloseDayPanel}
+                onOpenDay={onOpenDay}
+                compact={compact}
               />
             </motion.div>
           )}

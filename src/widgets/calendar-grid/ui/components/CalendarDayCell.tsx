@@ -18,6 +18,8 @@ const MAX_VISIBLE_REMINDERS = 2
 
 export function CalendarDayCell({
   day,
+  compact = false,
+  dayLabel,
   isCurrentMonth,
   dayPlans,
   dayReminders,
@@ -32,6 +34,8 @@ export function CalendarDayCell({
   onEditReminder,
 }: {
   day: Date
+  compact?: boolean
+  dayLabel?: string
   isCurrentMonth: boolean
   dayPlans: Task[]
   dayReminders: Reminder[]
@@ -59,6 +63,8 @@ export function CalendarDayCell({
 
   const visibleReminders = dayReminders.slice(0, MAX_VISIBLE_REMINDERS)
   const overflowCount = dayReminders.length - visibleReminders.length
+  const entryCount = dayPlans.length + dayReminders.length + dayGoals.length + dayDeadlines.length
+  const hasCritical = dayReminders.some(reminder => reminder.priority === "critical")
 
   return (
     // A task row needs its own click target (edit) plus a nested checkbox
@@ -70,10 +76,15 @@ export function CalendarDayCell({
       data-plan-day={formatDateKey(day)}
       ref={ref}
       role="button"
+      aria-label={compact ? dayLabel : undefined}
+      aria-pressed={compact ? isSelected : undefined}
       tabIndex={0}
       onClick={onSelect}
       onKeyDown={e => {
-        if (e.key === "Enter" || e.key === " ") onSelect()
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault()
+          onSelect()
+        }
       }}
       // min-h keeps an empty day from collapsing to just its number (a
       // week with nothing scheduled looked squashed/cramped next to a
@@ -82,7 +93,7 @@ export function CalendarDayCell({
       // still grow past this floor with content (stacked task rows
       // below), matching the "week row is as tall as its busiest day"
       // look the TickTick reference has.
-      className={`min-h-[84px] rounded-md border flex flex-col items-stretch gap-1 pt-2 pb-1.5 px-1 text-sm transition cursor-pointer ${
+      className={`rounded-md border flex flex-col items-stretch text-sm transition cursor-pointer data-[calendar-drop-active]:bg-primary-soft data-[calendar-drop-active]:ring-2 data-[calendar-drop-active]:ring-primary ${compact ? "min-h-11 justify-center" : "min-h-[84px] gap-1 pt-2 pb-1.5 px-1"} ${
         isSelected
           ? "border-2 border-primary bg-primary-soft"
           : isCurrent
@@ -99,8 +110,16 @@ export function CalendarDayCell({
       >
         {format(day, "d")}
       </span>
+      {compact && (
+        <span
+          aria-hidden="true"
+          className={`h-3 self-center whitespace-nowrap text-[11px] leading-3 ${hasCritical ? "text-destructive" : "text-primary"}`}
+        >
+          {entryCount > 0 ? `${hasCritical ? "!" : "•"} ${entryCount}` : ""}
+        </span>
+      )}
 
-      {visibleReminders.length > 0 && (
+      {!compact && visibleReminders.length > 0 && (
         <div className="w-full flex flex-col gap-0.5">
           {visibleReminders.map(reminder => (
             <div
@@ -143,7 +162,7 @@ export function CalendarDayCell({
       {/* One row per task, no cap — a CSS Grid row already stretches every
           cell in it to the tallest one, so a busy day naturally grows its
           whole week row, matching the TickTick reference. */}
-      {dayPlans.length > 0 && (
+      {!compact && dayPlans.length > 0 && (
         <div className="w-full flex flex-col gap-0.5">
           {dayPlans.map(task => (
             <div
@@ -195,7 +214,7 @@ export function CalendarDayCell({
           task's category color, so it reads as "due", not as a scheduled
           block. Like goal markers it has no click of its own: it falls
           through to the day panel, which lists it under "Task deadlines". */}
-      {dayDeadlines.length > 0 && (
+      {!compact && dayDeadlines.length > 0 && (
         <div className="w-full flex flex-col gap-0.5">
           {dayDeadlines.map(task => {
             const color = resolveCategoryColor(task.category, categories)
@@ -214,7 +233,7 @@ export function CalendarDayCell({
         </div>
       )}
 
-      {dayGoals.length > 0 && (
+      {!compact && dayGoals.length > 0 && (
         <div className="w-full flex flex-col gap-0.5">
           {dayGoals.map(goal => (
             <div

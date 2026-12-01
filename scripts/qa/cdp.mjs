@@ -64,7 +64,8 @@ export async function point(expression) {
 }
 // The splash (index.html, 2026-11-15) covers the app for its ~2.7 s
 // animation; a click before it's gone lands on the splash, not the app.
-export const splashGone = "!document.getElementById('splash') || document.getElementById('splash').classList.contains('splash-hide')"
+export const splashGone =
+  "!document.getElementById('splash') || document.getElementById('splash').classList.contains('splash-hide')"
 export async function click(expression) {
   await wait(expression)
   await wait(splashGone)
@@ -107,12 +108,12 @@ export function close() {
   ws.close()
   for (const call of pending.values()) clearTimeout(call.timer)
 }
-export async function drag(from, to, touch = false) {
+export async function drag(from, to, touch = false, beforeRelease) {
   await wait(splashGone)
   await evaluate(`(${from}).scrollIntoView({block:'center'})`)
   await pause(150)
-  const a = await point(from),
-    b = typeof to === "string" ? await point(to) : to
+  const b = typeof to === "function" ? await to() : typeof to === "string" ? await point(to) : to
+  const a = await point(from)
   if (touch) {
     await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 })
     await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...a, id: 1 }] })
@@ -137,6 +138,7 @@ export async function drag(from, to, touch = false) {
     )
     await pause(30)
   }
+  await beforeRelease?.()
   if (touch) await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
   else
     await send("Input.dispatchMouseEvent", {

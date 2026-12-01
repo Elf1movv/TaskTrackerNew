@@ -7,7 +7,7 @@ import { isGoalDueOnDay, type Goal } from "@/entities/goal"
 import { selectRemindersOnDay, type Reminder } from "@/entities/reminder"
 import { isTaskOnDay, type Task as DeadlineTask } from "@/entities/task"
 import { isPlanOnDay, type CalendarEntry as Plan } from "@/entities/calendar-plan"
-import { buildAgendaRange } from "@/shared/lib/calendarGrid"
+import { buildAgendaRange, buildWeekRange } from "@/shared/lib/calendarGrid"
 import { formatDateKey } from "@/shared/lib/date"
 import { formatDay, getDateLocale, useLanguage } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
@@ -33,20 +33,23 @@ const LOAD_MORE_INCREMENT_DAYS = 6
 // Deliberately no "+ add" here, unlike the day panel — this view's job is
 // scanning what's ahead and making quick edits, not primary data entry;
 // adding new items happens from Today/Tasks/Goals or the other calendar
-// views. Rows aren't draggable here either (draggable={false}) — a flat
-// list has no day-cell equivalent to drop onto.
+// views. The mobile list has handles that can reach the sticky hold shelf.
 export function CalendarAgendaView({
   anchorDate,
   allPlans,
   allDeadlines = [],
   allReminders,
   allGoals,
+  mobileView,
+  onOpenDay,
 }: {
   anchorDate: Date
   allPlans: Plan[]
   allDeadlines?: DeadlineTask[]
   allReminders: Reminder[]
   allGoals: Goal[]
+  mobileView?: "agenda" | "day" | "week"
+  onOpenDay?: (day: Date) => void
 }) {
   const { language, t } = useLanguage()
   const locale = getDateLocale(language)
@@ -65,7 +68,11 @@ export function CalendarAgendaView({
     setVisibleDays(INITIAL_WINDOW_DAYS)
   }
 
-  const days = useMemo(() => buildAgendaRange(anchorDate, visibleDays), [anchorDate, visibleDays])
+  const days = useMemo(() => {
+    if (mobileView === "day") return [anchorDate]
+    if (mobileView === "week") return buildWeekRange(anchorDate)
+    return buildAgendaRange(anchorDate, visibleDays)
+  }, [anchorDate, mobileView, visibleDays])
 
   const groups = useMemo(() => {
     return days
@@ -79,10 +86,15 @@ export function CalendarAgendaView({
           goals: allGoals.filter(g => isGoalDueOnDay(g, dayKey)),
         }
       })
-      .filter(g => g.tasks.length + g.deadlines.length + g.reminders.length + g.goals.length > 0)
-  }, [days, allPlans, allDeadlines, allReminders, allGoals])
+      .filter(
+        g =>
+          mobileView === "day" ||
+          mobileView === "week" ||
+          g.tasks.length + g.deadlines.length + g.reminders.length + g.goals.length > 0,
+      )
+  }, [days, allPlans, allDeadlines, allReminders, allGoals, mobileView])
 
-  if (groups.length === 0) {
+  if (groups.length === 0 && !mobileView) {
     return (
       <div className="max-w-2xl mx-auto">
         <p className="text-sm text-muted-foreground mb-4" data-agenda-hint>
@@ -94,17 +106,68 @@ export function CalendarAgendaView({
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
+    <div className={mobileView ? "space-y-3" : "max-w-2xl mx-auto space-y-6"} data-calendar-list={mobileView}>
       {/* What this view is (owner asked, 2026-11-08) — shown in the UI so
           nobody has to remember how Agenda works. */}
-      <p className="text-sm text-muted-foreground" data-agenda-hint>
-        {t("calendar.agendaHint", { count: LOAD_MORE_INCREMENT_DAYS })}
-      </p>
+      {!mobileView && (
+        <p className="text-sm text-muted-foreground" data-agenda-hint>
+          {t("calendar.agendaHint", { count: LOAD_MORE_INCREMENT_DAYS })}
+        </p>
+      )}
+      {!groups.length && <p className="p-3 text-sm text-muted-foreground">{t("calendar.agendaEmpty")}</p>}
       {groups.map(group => {
         const dayKey = formatDateKey(group.day)
+        const rows = [
+          ...group.tasks.map(task => ({
+            time: task.time,
+            element:
+              editing?.kind === "task" && editing.id === task.id ? (
+                <PlanForm key={task.id} plan={task} onDone={() => setEditing(null)} />
+              ) : (
+                <DayPlanRow
+                  key={task.id}
+                  task={task}
+                  draggable={!!mobileView}
+                  showDragHandle={!!mobileView}
+                  showTime={!!mobileView}
+                  onEdit={() => setEditing({ kind: "task", id: task.id })}
+                />
+              ),
+          })),
+          ...group.deadlines.map(task => ({
+            time: null,
+            element: <DayDeadlineRow key={task.id} task={task} />,
+          })),
+          ...group.reminders.map(reminder => ({
+            time: reminder.time,
+            element:
+              editing?.kind === "reminder" && editing.id === reminder.id ? (
+                <ReminderForm
+                  key={reminder.id}
+                  reminder={reminder}
+                  lockedDate={dayKey}
+                  onDone={() => setEditing(null)}
+                />
+              ) : (
+                <DayReminderRow
+                  key={reminder.id}
+                  reminder={reminder}
+                  onEdit={() => setEditing({ kind: "reminder", id: reminder.id })}
+                />
+              ),
+          })),
+          ...group.goals.map(goal => ({ time: null, element: <DayGoalRow key={goal.id} goal={goal} /> })),
+        ]
+        if (mobileView) rows.sort((a, b) => (a.time ?? "24:00").localeCompare(b.time ?? "24:00"))
+
         return (
-          <div key={dayKey} className="bg-card border border-card-border rounded-xl shadow-card p-5">
-            <div className="flex items-baseline gap-2 mb-4">
+          <div
+            key={dayKey}
+            className={`bg-card border border-card-border rounded-xl shadow-card ${mobileView ? "p-3" : "p-5"}`}
+          >
+            <div
+              className={`flex flex-wrap items-baseline gap-2 ${rows.length === 0 && mobileView === "week" ? "" : mobileView ? "mb-2" : "mb-4"}`}
+            >
               <span
                 className={`tabular-nums text-meta font-semibold capitalize ${isToday(group.day) ? "text-primary" : "text-tertiary"}`}
               >
@@ -116,58 +179,42 @@ export function CalendarAgendaView({
                   {t("common.today")}
                 </span>
               )}
+              {onOpenDay && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="ml-auto min-h-11"
+                  aria-label={t("calendar.openDay", { day: formatDay(group.day, language) })}
+                  onClick={() => onOpenDay(group.day)}
+                >
+                  {t("calendar.view.day")}
+                </Button>
+              )}
             </div>
 
             <div className="space-y-2.5">
-              {group.tasks.map(task =>
-                editing?.kind === "task" && editing.id === task.id ? (
-                  <PlanForm key={task.id} plan={task} onDone={() => setEditing(null)} />
-                ) : (
-                  <DayPlanRow
-                    key={task.id}
-                    task={task}
-                    draggable={false}
-                    onEdit={() => setEditing({ kind: "task", id: task.id })}
-                  />
-                ),
+              {rows.map(row => row.element)}
+              {!rows.length && mobileView === "day" && (
+                <p className="text-sm text-muted-foreground">{t("calendar.agendaEmpty")}</p>
               )}
-              {group.deadlines.map(task => (
-                <DayDeadlineRow key={task.id} task={task} />
-              ))}
-              {group.reminders.map(reminder =>
-                editing?.kind === "reminder" && editing.id === reminder.id ? (
-                  <ReminderForm
-                    key={reminder.id}
-                    reminder={reminder}
-                    lockedDate={dayKey}
-                    onDone={() => setEditing(null)}
-                  />
-                ) : (
-                  <DayReminderRow
-                    key={reminder.id}
-                    reminder={reminder}
-                    onEdit={() => setEditing({ kind: "reminder", id: reminder.id })}
-                  />
-                ),
-              )}
-              {group.goals.map(goal => (
-                <DayGoalRow key={goal.id} goal={goal} />
-              ))}
             </div>
           </div>
         )
       })}
 
-      <div className="flex justify-center">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setVisibleDays(v => v + LOAD_MORE_INCREMENT_DAYS)}
-          className="h-10 px-4 rounded-md shadow-card text-sm font-semibold"
-        >
-          {t("calendar.agendaLoadMore", { count: LOAD_MORE_INCREMENT_DAYS })}
-        </Button>
-      </div>
+      {(!mobileView || mobileView === "agenda") && (
+        <div className="flex justify-center">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setVisibleDays(v => v + LOAD_MORE_INCREMENT_DAYS)}
+            className="h-10 px-4 rounded-md shadow-card text-sm font-semibold"
+          >
+            {t("calendar.agendaLoadMore", { count: LOAD_MORE_INCREMENT_DAYS })}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

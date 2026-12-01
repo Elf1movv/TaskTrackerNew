@@ -19,6 +19,7 @@ export function CalendarGrid({
   onMovePlanToDay,
   onEditPlan,
   onEditReminder,
+  compact = false,
 }: {
   days: MonthGridDay[]
   tasks: Plan[]
@@ -32,12 +33,13 @@ export function CalendarGrid({
   onMovePlanToDay: (taskId: string, day: Date) => void
   onEditPlan: (taskId: string, anchorRect: DOMRect) => void
   onEditReminder: (reminderId: string, anchorRect: DOMRect) => void
+  compact?: boolean
 }) {
-  const { language } = useLanguage()
+  const { language, t } = useLanguage()
   const { categories } = useCategories()
 
   return (
-    <div className="bg-card border border-card-border rounded-xl shadow-card p-3">
+    <div className={`bg-card border border-card-border rounded-xl shadow-card ${compact ? "p-1" : "p-3"}`}>
       <div className="grid grid-cols-7 mb-1">
         {getWeekdayLabels(language).map(d => (
           <div
@@ -48,7 +50,7 @@ export function CalendarGrid({
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-1.5">
+      <div className={`grid grid-cols-7 ${compact ? "gap-px" : "gap-1.5"}`}>
         {days.map(({ date, isCurrentMonth }) => {
           const dayStr = format(date, "yyyy-MM-dd")
           const dayPlans = tasks.filter(t => isPlanOnDay(t, dayStr))
@@ -60,6 +62,11 @@ export function CalendarGrid({
             <CalendarDayCell
               key={dayStr}
               day={date}
+              compact={compact}
+              dayLabel={t("calendar.dayEntries", {
+                day: format(date, "dd.MM.yyyy"),
+                count: dayPlans.length + dayReminders.length + dayGoals.length + dayDeadlines.length,
+              })}
               isCurrentMonth={isCurrentMonth}
               dayPlans={dayPlans}
               dayReminders={dayReminders}

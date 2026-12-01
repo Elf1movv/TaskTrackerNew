@@ -27,6 +27,7 @@ export function CalendarYear({
   goals,
   habits,
   onSelectDay,
+  onSelectMonth,
 }: {
   year: Date
   tasks: Task[]
@@ -34,6 +35,7 @@ export function CalendarYear({
   goals: Goal[]
   habits: Habit[]
   onSelectDay: (day: Date) => void
+  onSelectMonth?: (month: Date) => void
 }) {
   const today = useMemo(() => new Date(), [])
   const months = useMemo(
@@ -42,7 +44,13 @@ export function CalendarYear({
   )
 
   return (
-    <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+    <div
+      className={
+        onSelectMonth
+          ? "divide-y divide-border rounded-xl border border-card-border bg-card"
+          : "grid gap-6 sm:grid-cols-2 xl:grid-cols-3"
+      }
+    >
       {months.map(month => (
         <YearMonthCard
           key={month.toISOString()}
@@ -53,6 +61,7 @@ export function CalendarYear({
           goals={goals}
           habits={habits}
           onSelectDay={onSelectDay}
+          onSelectMonth={onSelectMonth}
         />
       ))}
     </div>
@@ -67,6 +76,7 @@ function YearMonthCard({
   goals,
   habits,
   onSelectDay,
+  onSelectMonth,
 }: {
   month: Date
   today: Date
@@ -75,6 +85,7 @@ function YearMonthCard({
   goals: Goal[]
   habits: Habit[]
   onSelectDay: (day: Date) => void
+  onSelectMonth?: (month: Date) => void
 }) {
   const { t, language } = useLanguage()
   const locale = getDateLocale(language)
@@ -99,6 +110,27 @@ function YearMonthCard({
   }, [tasks, plans, goals, habits, month, today])
 
   const percent = total === 0 ? 0 : Math.round((done / total) * 100)
+
+  if (onSelectMonth) {
+    return (
+      <button
+        type="button"
+        className="flex min-h-11 w-full items-center justify-between gap-2 px-3 text-left hover:bg-fill"
+        onClick={() => onSelectMonth(month)}
+      >
+        <span className="font-semibold capitalize">{format(month, "LLLL", { locale })}</span>
+        <span className="text-right text-xs tabular-nums text-muted-foreground">
+          {total > 0 ? (
+            <>
+              {percent}% · {t("calendar.yearMonthSummary", { done, total })}
+            </>
+          ) : (
+            t("calendar.yearNoEntries")
+          )}
+        </span>
+      </button>
+    )
+  }
 
   return (
     <div className="bg-card border border-card-border rounded-xl shadow-card p-3">

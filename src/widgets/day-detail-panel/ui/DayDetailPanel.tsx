@@ -22,6 +22,8 @@ export function DayDetailPanel({
   goals,
   habits,
   onClose,
+  onOpenDay,
+  compact = false,
 }: {
   day: Date
   tasks: Task[]
@@ -32,6 +34,8 @@ export function DayDetailPanel({
   goals: Goal[]
   habits: Habit[]
   onClose: () => void
+  onOpenDay?: (day: Date) => void
+  compact?: boolean
 }) {
   const [isAddingTask, setIsAddingTask] = useState(false)
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
@@ -42,13 +46,17 @@ export function DayDetailPanel({
   const dueDate = formatDateKey(day)
 
   return (
-    <div className="bg-card border border-card-border rounded-xl shadow-card p-5 min-w-0">
+    <div
+      className={`bg-card border border-card-border rounded-xl shadow-card min-w-0 ${compact ? "p-3" : "p-5"}`}
+    >
       <div className="flex items-start justify-between gap-2 mb-5">
         <div>
           <div className="tabular-nums text-meta font-semibold text-tertiary mb-1">
             {format(day, "EEEE", { locale })}
           </div>
-          <div className="font-[family-name:var(--font-display)] text-2xl font-bold">
+          <div
+            className={`font-[family-name:var(--font-display)] font-bold ${compact ? "text-lg" : "text-2xl"}`}
+          >
             {formatDay(day, language)}
           </div>
         </div>
@@ -62,6 +70,11 @@ export function DayDetailPanel({
           <X size={16} />
         </Button>
       </div>
+      {onOpenDay && (
+        <Button type="button" variant="outline" className="mb-3 min-h-11" onClick={() => onOpenDay(day)}>
+          {t("calendar.view.day")}
+        </Button>
+      )}
 
       <div className="flex items-center justify-between mb-2.5">
         <span className="tabular-nums text-meta font-semibold text-tertiary">{t("plans.title")}</span>
@@ -102,6 +115,7 @@ export function DayDetailPanel({
               <DayPlanRow
                 key={task.id}
                 task={task}
+                showDragHandle={compact}
                 onEdit={() => {
                   setIsAddingTask(false)
                   setEditingTaskId(task.id)

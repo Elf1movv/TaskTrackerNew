@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { format, isToday } from "date-fns"
+import { GripVertical } from "lucide-react"
 import { REMINDER_BORDER_COLORS, ReminderPriorityIcon, type Reminder } from "@/entities/reminder"
 import { PLAN_COLOR, type CalendarEntry as Task } from "@/entities/calendar-plan"
 import { PlanToggleCheckbox } from "@/features/toggle-plan"
@@ -222,7 +223,7 @@ function TimelineDayColumn({
       // column ref threaded down from HourGrid — see that hook's comment.
       data-calendar-day={formatDateKey(column.day)}
       onPointerDown={onCreateDraft ? onCreatePointerDown : undefined}
-      className={`relative flex-1 border-r ${compact ? "min-w-0" : "min-w-[120px]"} border-border last:border-r-0 ${
+      className={`relative flex-1 border-r ${compact ? "min-w-0" : "min-w-[120px]"} border-border last:border-r-0 data-[calendar-drop-active]:bg-primary-soft data-[calendar-drop-active]:ring-2 data-[calendar-drop-active]:ring-inset data-[calendar-drop-active]:ring-primary ${
         movePreview ? "bg-primary/5" : ""
       } ${onCreateDraft ? "cursor-crosshair" : ""}`}
       style={{ height: GRID_HEIGHT_PX }}
@@ -417,6 +418,12 @@ function TimedPlanBlock({
           no time; tapping opens the plan with everything. */}
       {!compact && (
         <>
+          <span
+            data-plan-drag-handle={task.id}
+            className="flex h-full w-5 shrink-0 items-center justify-center text-tertiary md:hidden"
+          >
+            <GripVertical size={14} aria-hidden="true" />
+          </span>
           <div onPointerDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
             <PlanToggleCheckbox taskId={task.id} completed={task.completed} size={14} />
           </div>
