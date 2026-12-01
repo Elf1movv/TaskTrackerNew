@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Plus } from "lucide-react"
-import { useSearchParams } from "react-router"
-import { GoalList } from "@/widgets/goal-list"
+import { useLocation, useNavigate, useSearchParams } from "react-router"
+import { GoalList, MobileGoals } from "@/widgets/goal-list"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
+import { useIsMobile } from "@/shared/ui/use-mobile"
 import { GoalsProvider, useGoalsContext } from "../connectors"
 
-function GoalsPageContent() {
+function DesktopGoalsPage() {
   const { goals } = useGoalsContext()
   const { t } = useLanguage()
   const [isAdding, setIsAdding] = useState(false)
@@ -55,10 +56,51 @@ function GoalsPageContent() {
   )
 }
 
-export function GoalsPage() {
+function MobileGoalsPage() {
+  const { goals } = useGoalsContext()
+  const [params, setParams] = useSearchParams()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const goalId = params.get("goal") || null
+  const root = useRef<HTMLDivElement>(null)
+  const listScroll = useRef(0)
+
+  useLayoutEffect(() => {
+    const scroll = root.current?.closest("main")
+    if (scroll) scroll.scrollTop = goalId ? 0 : listScroll.current
+  }, [goalId])
+
+  function openGoal(id: string) {
+    listScroll.current = root.current?.closest("main")?.scrollTop ?? 0
+    const next = new URLSearchParams(params)
+    next.set("goal", id)
+    setParams(next, { state: { fromGoalList: true } })
+  }
+
+  function backToList() {
+    if (location.state?.fromGoalList === true) {
+      void navigate(-1)
+      return
+    }
+    const next = new URLSearchParams(params)
+    next.delete("goal")
+    setParams(next, { replace: true })
+  }
+
   return (
-    <GoalsProvider>
-      <GoalsPageContent />
-    </GoalsProvider>
+    <div ref={root}>
+      <MobileGoals
+        key={goalId ? "goal-" + goalId : "list"}
+        goals={goals}
+        goalId={goalId}
+        onOpen={openGoal}
+        onBack={backToList}
+      />
+    </div>
   )
+}
+
+export function GoalsPage() {
+  const mobile = useIsMobile()
+  return <GoalsProvider>{mobile ? <MobileGoalsPage /> : <DesktopGoalsPage />}</GoalsProvider>
 }

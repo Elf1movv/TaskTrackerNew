@@ -5,25 +5,29 @@ import { usePersistedCollection } from "@/shared/lib/storage"
 import { goalRepository } from "../api/goalRepository"
 import { computeGoalProgress } from "../lib/computeGoalProgress"
 import { nextGoalItemOrder, reorderGoalItems as reorderItems } from "../lib/goalItems"
-import { GoalContext } from "./goalContext"
+import { GoalContext, type GoalDraft } from "./goalContext"
 import type { Goal, Milestone, Subgoal } from "./goal"
 
 export function GoalProvider({ children }: { children: ReactNode }) {
   const {
     items: goals,
     isLoaded,
+    hasSnapshot,
+    isSynced,
+    loadFailed,
+    refresh,
     create,
     update,
-    remove,
+    removeConfirmed,
     reorder,
   } = usePersistedCollection<Goal>(goalRepository, "goal")
 
-  const addGoal = useCallback(
-    (goal: Omit<Goal, "id" | "updatedAt" | "milestones" | "subgoals" | "progress">, steps: string[] = []) => {
+  const createGoal = useCallback(
+    (goal: GoalDraft, steps: string[] = []) => {
       const id = generateId()
       // A new goal goes first (owner decision 2026-11-12) — the server gives
       // it the smallest order, so it stays first after a reload too.
-      create(
+      const saved = create(
         {
           ...goal,
           id,
@@ -34,9 +38,23 @@ export function GoalProvider({ children }: { children: ReactNode }) {
         },
         { prepend: true },
       )
-      return id
+      return { id, saved }
     },
     [create],
+  )
+
+  const addGoal = useCallback((goal: GoalDraft, steps?: string[]) => createGoal(goal, steps).id, [createGoal])
+
+  const saveGoal = useCallback(
+    async (draft: GoalDraft, id?: string) => {
+      if (!id) return createGoal(draft).saved
+      let saved = false
+      await update(id, draft, result => {
+        saved = result
+      })
+      return saved
+    },
+    [createGoal, update],
   )
 
   const updateGoal = useCallback(
@@ -45,7 +63,7 @@ export function GoalProvider({ children }: { children: ReactNode }) {
     [update],
   )
 
-  const deleteGoal = useCallback((id: string) => remove(id), [remove])
+  const deleteGoal = useCallback((id: string) => removeConfirmed(id), [removeConfirmed])
 
   const reorderGoals = useCallback(
     (draggedId: string, targetId: string) => reorder(reorderById(goals, draggedId, targetId)),
@@ -161,8 +179,13 @@ export function GoalProvider({ children }: { children: ReactNode }) {
     () => ({
       goals,
       isLoaded,
+      hasSnapshot,
+      isSynced,
+      loadFailed,
+      refresh,
       addGoal,
       updateGoal,
+      saveGoal,
       deleteGoal,
       reorderGoals,
       addMilestone,
@@ -178,8 +201,13 @@ export function GoalProvider({ children }: { children: ReactNode }) {
     [
       goals,
       isLoaded,
+      hasSnapshot,
+      isSynced,
+      loadFailed,
+      refresh,
       addGoal,
       updateGoal,
+      saveGoal,
       deleteGoal,
       reorderGoals,
       addMilestone,

@@ -6,7 +6,7 @@
 # the user and stops both processes.
 #   scripts/qa/run-local.sh            # 20-check suite + onboarding + PWA
 #                                      # + weak-phone speed check (perf.mjs)
-#   scripts/qa/run-local.sh --full     # suite + calendar gestures
+#   scripts/qa/run-local.sh --full     # suite + calendar gestures + mobile goals
 #   scripts/qa/run-local.sh --keep     # leave server+Chrome running and the
 #                                      # QA user logged in (for ad-hoc scripts);
 #                                      # stop later with --stop
@@ -64,5 +64,8 @@ node scripts/qa/onboarding.mjs | grep -v '^PASS' || true
 QA_ENV="$ENV_FILE" node scripts/qa/pwa.mjs | cut -c1-200 || true
 # Weak-phone speed check (docs/PERFORMANCE.md): prints timings and WARN lines.
 node scripts/qa/perf.mjs || true
-[ "${1:-}" = "--full" ] && node scripts/qa/calendar-gestures.mjs | tail -1
+if [ "${1:-}" = "--full" ]; then
+  node scripts/qa/calendar-gestures.mjs | tail -1
+  node scripts/qa/goals-mobile.mjs
+fi
 echo "QA output: $QA_TMP"

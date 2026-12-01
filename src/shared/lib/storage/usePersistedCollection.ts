@@ -36,6 +36,7 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
   const [items, setItems] = useState<T[]>(() => cached ?? [])
   const [isLoaded, setIsLoaded] = useState(cached !== null)
   const [isSynced, setIsSynced] = useState(false)
+  const [loadFailed, setLoadFailed] = useState(false)
 
   // The server-confirmed state - what goes into the phone's copy. Changes
   // still on their way (or rolled back) live only in `items`, never here.
@@ -105,6 +106,7 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
       }
       setIsLoaded(true)
       setIsSynced(true)
+      setLoadFailed(false)
     },
     [saveConfirmed],
   )
@@ -117,7 +119,10 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
         // Offline or server error: keep showing the phone's copy (if any).
         console.error(err)
         if (isNetworkError(err)) reportNetworkFailure()
-        if (!cancelled) setIsLoaded(true)
+        if (!cancelled) {
+          setIsLoaded(true)
+          setLoadFailed(true)
+        }
       },
     )
     return () => {
@@ -130,7 +135,15 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
   // tasks server-side) changed records this collection doesn't directly
   // know about, and a full resync is simpler than threading that knowledge
   // through every caller.
-  const refresh = useCallback(async () => applyServer(await fetchSettled()), [fetchSettled, applyServer])
+  const refresh = useCallback(async () => {
+    try {
+      applyServer(await fetchSettled())
+    } catch (error) {
+      setLoadFailed(true)
+      if (isNetworkError(error)) reportNetworkFailure()
+      throw error
+    }
+  }, [fetchSettled, applyServer])
 
   useEffect(() => {
     const handler = (event: Event) => {
@@ -188,10 +201,12 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
   const pendingUpdates = useRef(new Map<string, Promise<T>>())
 
   const update = useCallback(
-    async (id: string, patch: Partial<T>) => {
+    async (id: string, patch: Partial<T>, onResult?: (saved: boolean) => void) => {
       const previous = items.find(i => i.id === id)
-      if (!previous) return
-      if (refuseOffline()) return previous
+      if (!previous || refuseOffline()) {
+        onResult?.(false)
+        return previous
+      }
       setItems(prev => prev.map(i => (i.id === id ? { ...i, ...patch } : i)))
 
       const priorChain = pendingUpdates.current.get(id) ?? Promise.resolve(previous)
@@ -200,7 +215,7 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
           const saved = await repository.update(id, patch, base.updatedAt)
           setItems(prev => prev.map(i => (i.id === id ? saved : i)))
           saveConfirmed(confirmed.current.map(i => (i.id === id ? saved : i)))
-          return saved
+          return { item: saved, saved: true }
         } catch (err) {
           if (err instanceof ConflictError) {
             const current = err.current as T
@@ -208,14 +223,17 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
             saveConfirmed(confirmed.current.map(i => (i.id === id ? current : i)))
             toast.error(t("toast.conflict", { entity }))
             console.error(err)
-            return current
+            return { item: current, saved: false }
           }
           setItems(prev => prev.map(i => (i.id === id ? previous : i)))
           failureToast(err, t("toast.updateFailed", { entity }))
-          return base
+          return { item: base, saved: false }
         }
       })
-      pendingUpdates.current.set(id, thisUpdate)
+      pendingUpdates.current.set(
+        id,
+        thisUpdate.then(result => result.item),
+      )
       track(thisUpdate)
       // Returns the server-confirmed item (or, on conflict/failure, whatever
       // was actually applied locally) — a caller that needs to act on this
@@ -224,32 +242,43 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
       // closure: that snapshot's updatedAt goes stale the moment this call
       // resolves, and feeding it back into another write reintroduces the
       // exact same false-conflict race this queuing was built to prevent.
-      return await thisUpdate
+      const result = await thisUpdate
+      onResult?.(result.saved)
+      return result.item
     },
     [items, repository, t, entity, saveConfirmed, track, refuseOffline, failureToast],
   )
 
-  const remove = useCallback(
+  const removeConfirmed = useCallback(
     (id: string) => {
-      if (refuseOffline()) return Promise.resolve()
+      if (refuseOffline()) return Promise.resolve(false)
       const previous = items
       setItems(prev => prev.filter(i => i.id !== id))
       return track(
         (async () => {
           const pendingCreate = pendingCreates.current.get(id)
           // A create that failed has already taken the item away — nothing to delete.
-          if (pendingCreate && !(await pendingCreate)) return
+          if (pendingCreate && !(await pendingCreate)) return false
           try {
             await repository.remove(id)
             saveConfirmed(confirmed.current.filter(i => i.id !== id))
+            return true
           } catch (err) {
             setItems(previous)
             failureToast(err, t("toast.deleteFailed", { entity }))
+            return false
           }
         })(),
       )
     },
     [items, repository, t, entity, saveConfirmed, track, refuseOffline, failureToast],
+  )
+
+  const remove = useCallback(
+    async (id: string) => {
+      await removeConfirmed(id)
+    },
+    [removeConfirmed],
   )
 
   // Chains reorder() calls one after another instead of letting them race —
@@ -332,5 +361,17 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
     [items, repository, t, saveConfirmed, track, refuseOffline, failureToast],
   )
 
-  return { items, isLoaded, isSynced, create, update, remove, reorder, refresh }
+  return {
+    items,
+    isLoaded,
+    isSynced,
+    hasSnapshot: cached !== null || isSynced,
+    loadFailed,
+    create,
+    update,
+    remove,
+    removeConfirmed,
+    reorder,
+    refresh,
+  }
 }
