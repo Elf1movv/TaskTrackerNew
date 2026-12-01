@@ -106,9 +106,34 @@ try {
   await navigate("/calendar", mobile)
   await wait("new URLSearchParams(location.search).get('view') === 'agenda'")
   ok("Mobile calendar opens in Agenda")
-  for (const view of ["agenda", "day", "week", "month", "year"]) {
-    await navigate(`/calendar?view=${view}&date=2030-01-17`, scale)
+  await navigate("/calendar?view=agenda&date=2030-01-17", scale)
+  for (const view of ["agenda", "day", "week", "month", "year", "week", "agenda", "day"]) {
+    await click(`document.querySelector('[data-calendar-mode-button="${view}"]')`)
     await wait(`new URLSearchParams(location.search).get('view') === '${view}'`)
+    const synced = await evaluate(`(() => {
+      const panels = [...document.querySelectorAll('[data-calendar-panel]')];
+      const lists = [...document.querySelectorAll('[data-calendar-list]')];
+      const active = panels[0];
+      return {
+        panels: panels.map(panel => panel.dataset.calendarPanel),
+        lists: lists.map(list => list.dataset.calendarList),
+        scales: document.querySelectorAll('[data-calendar-hour-scale]').length,
+        strip: Boolean(document.querySelector('[data-calendar-day-strip]')),
+        month: Boolean(active?.querySelector('[data-plan-day]')),
+        yearMonths: active?.querySelectorAll(':scope > div > button').length,
+        loadMore: [...document.querySelectorAll('[data-calendar-mobile] button')].filter(b => b.textContent.includes('Показать ещё')).length,
+        empty: [...document.querySelectorAll('[data-calendar-mobile] p')].filter(p => p.textContent === 'Ничего не запланировано').length,
+      };
+    })()`)
+    assert.deepEqual(synced.panels, [view])
+    assert.deepEqual(synced.lists, ["agenda", "day", "week"].includes(view) ? [view] : [])
+    assert.equal(synced.scales, 1)
+    assert.equal(synced.strip, view === "day")
+    assert.equal(synced.month, view === "month")
+    if (view === "year") assert.equal(synced.yearMonths, 12)
+    assert.equal(synced.loadMore, view === "agenda" ? 1 : 0)
+    if (view === "week") assert.equal(synced.empty, 0)
+    else assert(synced.empty <= 1)
     assert.equal(await evaluate(scaleVisible), false)
     assert(await evaluate("document.documentElement.scrollWidth <= 320"))
     await click(scale)
@@ -117,7 +142,7 @@ try {
     await click(scale)
     await wait(`!(${scaleVisible})`)
   }
-  ok("All five mobile views fit 320px and open and close the selected day's hour scale")
+  ok("Repeated tab switches replace mobile content, keep one hour scale, and fit 320px")
   await navigate("/calendar?view=month&date=2030-01-17", scale)
   await click(`document.querySelector('[data-plan-day="2030-01-16"]')`)
   await click(scale)

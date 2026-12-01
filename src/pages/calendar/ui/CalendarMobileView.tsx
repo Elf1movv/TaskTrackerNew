@@ -80,6 +80,7 @@ export function CalendarMobileView({
               view === nextView ? "bg-seg text-foreground shadow-card" : "text-muted-foreground"
             }`}
             aria-pressed={view === nextView}
+            data-calendar-mode-button={nextView}
             onClick={() => setView(nextView)}
           >
             {t(`calendar.view.${nextView}` as TranslationKey)}
@@ -125,66 +126,68 @@ export function CalendarMobileView({
         <PlanShelf compact anchorDate={dateKey} days={[]} onReschedule={reschedulePlanTime} />
       </div>
 
-      {view === "day" && (
-        <div className="grid grid-cols-7 gap-px" data-calendar-day-strip>
-          {buildWeekRange(anchorDate).map(day => {
-            const selected = isSameDay(day, anchorDate)
-            return (
-              <button
-                type="button"
-                key={formatDateKey(day)}
-                className={`flex min-h-11 min-w-0 flex-col items-center justify-center rounded-md tabular-nums ${
-                  selected ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground"
-                }`}
-                aria-pressed={selected}
-                aria-label={format(day, "EEEE d MMMM", { locale })}
-                onClick={() => chooseDate(day)}
-              >
-                <span className="text-caption">{format(day, "EEEEEE", { locale })}</span>
-                <span className="text-sm font-bold">{format(day, "d")}</span>
-              </button>
-            )
-          })}
-        </div>
-      )}
-      {(view === "day" || view === "week" || view === "agenda") && (
-        <CalendarAgendaView
-          key={view}
-          anchorDate={anchorDate}
-          {...entries}
-          mobileView={view}
-          onOpenDay={view === "day" ? undefined : day => openView(day, "day")}
-        />
-      )}
-      {view === "month" && (
-        <CalendarMonthView
-          compact
-          anchorDate={anchorDate}
-          selectedDay={monthPanelOpen ? anchorDate : null}
-          selectedPlans={allPlans.filter(plan => isPlanOnDay(plan, dateKey))}
-          selectedDeadlines={allDeadlines.filter(task => isTaskOnDay(task, dateKey))}
-          selectedReminders={selectRemindersOnDay(allReminders, dateKey)}
-          selectedGoals={allGoals.filter(goal => isGoalDueOnDay(goal, dateKey))}
-          selectedHabits={selectHabitsOnDay(allHabits, anchorDate)}
-          {...entries}
-          onSelectDay={chooseDate}
-          onCloseDayPanel={() => setMonthPanelClosedOn(dateKey)}
-          onMovePlanToDay={movePlanToDay}
-          onOpenDay={day => openView(day, "day")}
-        />
-      )}
-      {view === "year" && (
-        <CalendarYear
-          year={anchorDate}
-          tasks={tasks}
-          plans={allPlans}
-          goals={allGoals}
-          habits={allHabits}
-          onSelectDay={day => openView(day, "day")}
-          onSelectMonth={month => openView(month, "month")}
-        />
-      )}
-      <MobileHourScale key={view} />
+      {/* One keyed panel owns both the active view and its collapsible hour scale. */}
+      <section key={view} data-calendar-panel={view} className="min-w-0 space-y-3">
+        {view === "day" && (
+          <div className="grid grid-cols-7 gap-px" data-calendar-day-strip>
+            {buildWeekRange(anchorDate).map(day => {
+              const selected = isSameDay(day, anchorDate)
+              return (
+                <button
+                  type="button"
+                  key={formatDateKey(day)}
+                  className={`flex min-h-11 min-w-0 flex-col items-center justify-center rounded-md tabular-nums ${
+                    selected ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground"
+                  }`}
+                  aria-pressed={selected}
+                  aria-label={format(day, "EEEE d MMMM", { locale })}
+                  onClick={() => chooseDate(day)}
+                >
+                  <span className="text-caption">{format(day, "EEEEEE", { locale })}</span>
+                  <span className="text-sm font-bold">{format(day, "d")}</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
+        {(view === "day" || view === "week" || view === "agenda") && (
+          <CalendarAgendaView
+            anchorDate={anchorDate}
+            {...entries}
+            mobileView={view}
+            onOpenDay={view === "day" ? undefined : day => openView(day, "day")}
+          />
+        )}
+        {view === "month" && (
+          <CalendarMonthView
+            compact
+            anchorDate={anchorDate}
+            selectedDay={monthPanelOpen ? anchorDate : null}
+            selectedPlans={allPlans.filter(plan => isPlanOnDay(plan, dateKey))}
+            selectedDeadlines={allDeadlines.filter(task => isTaskOnDay(task, dateKey))}
+            selectedReminders={selectRemindersOnDay(allReminders, dateKey)}
+            selectedGoals={allGoals.filter(goal => isGoalDueOnDay(goal, dateKey))}
+            selectedHabits={selectHabitsOnDay(allHabits, anchorDate)}
+            {...entries}
+            onSelectDay={chooseDate}
+            onCloseDayPanel={() => setMonthPanelClosedOn(dateKey)}
+            onMovePlanToDay={movePlanToDay}
+            onOpenDay={day => openView(day, "day")}
+          />
+        )}
+        {view === "year" && (
+          <CalendarYear
+            year={anchorDate}
+            tasks={tasks}
+            plans={allPlans}
+            goals={allGoals}
+            habits={allHabits}
+            onSelectDay={day => openView(day, "day")}
+            onSelectMonth={month => openView(month, "month")}
+          />
+        )}
+        <MobileHourScale />
+      </section>
       <Dialog open={datePickerOpen} onOpenChange={setDatePickerOpen}>
         <DialogContent>
           <DialogHeader>

@@ -107,7 +107,7 @@ export function CalendarAgendaView({
   }
 
   return (
-    <div className={mobileView ? "space-y-3" : "max-w-2xl mx-auto space-y-6"}>
+    <div className={mobileView ? "space-y-3" : "max-w-2xl mx-auto space-y-6"} data-calendar-list={mobileView}>
       {/* What this view is (owner asked, 2026-11-08) — shown in the UI so
           nobody has to remember how Agenda works. */}
       {!mobileView && (
@@ -165,7 +165,9 @@ export function CalendarAgendaView({
             key={dayKey}
             className={`bg-card border border-card-border rounded-xl shadow-card ${mobileView ? "p-3" : "p-5"}`}
           >
-            <div className={`flex flex-wrap items-baseline gap-2 ${mobileView ? "mb-2" : "mb-4"}`}>
+            <div
+              className={`flex flex-wrap items-baseline gap-2 ${rows.length === 0 && mobileView === "week" ? "" : mobileView ? "mb-2" : "mb-4"}`}
+            >
               <span
                 className={`tabular-nums text-meta font-semibold capitalize ${isToday(group.day) ? "text-primary" : "text-tertiary"}`}
               >
@@ -193,7 +195,9 @@ export function CalendarAgendaView({
 
             <div className="space-y-2.5">
               {rows.map(row => row.element)}
-              {!rows.length && <p className="text-sm text-muted-foreground">{t("calendar.agendaEmpty")}</p>}
+              {!rows.length && mobileView === "day" && (
+                <p className="text-sm text-muted-foreground">{t("calendar.agendaEmpty")}</p>
+              )}
             </div>
           </div>
         )
