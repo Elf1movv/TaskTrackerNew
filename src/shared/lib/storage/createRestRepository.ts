@@ -5,6 +5,8 @@ import { ConflictError, type Repository } from "./repository"
 // backend, one granular request per action (create/update/remove/reorder)
 // instead of resaving the whole collection. See docs/ARCHITECTURE.md for
 // why this replaced the earlier whole-collection GET/PUT design.
+const REQUEST_TIMEOUT_MS = 10_000
+
 export function createRestRepository<T extends { id: string; updatedAt: string }>(
   baseUrl: string,
 ): Repository<T> {
@@ -21,15 +23,20 @@ export function createRestRepository<T extends { id: string; updatedAt: string }
       return { "X-Language": "en" }
     }
   }
+  // Every request gives up after 10 s: on a hanging phone network a change
+  // would otherwise stay "on its way" forever (2026-11-19). The timeout error
+  // counts as "no network" (shared/lib/pwa isNetworkError).
+  const timeout = () => AbortSignal.timeout(REQUEST_TIMEOUT_MS)
   return {
     async list() {
-      const res = await fetch(baseUrl, { headers: languageHeader() })
+      const res = await fetch(baseUrl, { headers: languageHeader(), signal: timeout() })
       if (!res.ok) throw new Error(`Failed to load ${baseUrl}: ${res.status}`)
       return res.json() as Promise<T[]>
     },
     async create(item) {
       const res = await fetch(baseUrl, {
         method: "POST",
+        signal: timeout(),
         headers: { ...baseHeaders, ...languageHeader() },
         body: JSON.stringify(item),
       })
@@ -40,6 +47,7 @@ export function createRestRepository<T extends { id: string; updatedAt: string }
     async update(id, patch, expectedUpdatedAt) {
       const res = await fetch(`${baseUrl}/${id}`, {
         method: "PATCH",
+        signal: timeout(),
         headers: { ...baseHeaders, ...languageHeader() },
         body: JSON.stringify({ patch, expectedUpdatedAt }),
       })
@@ -57,6 +65,7 @@ export function createRestRepository<T extends { id: string; updatedAt: string }
     async remove(id) {
       const res = await fetch(`${baseUrl}/${id}`, {
         method: "DELETE",
+        signal: timeout(),
         headers: { ...baseHeaders, ...languageHeader() },
       })
       if (!res.ok && res.status !== 404) {
@@ -67,6 +76,7 @@ export function createRestRepository<T extends { id: string; updatedAt: string }
     async reorder(order) {
       const res = await fetch(`${baseUrl}/reorder`, {
         method: "PATCH",
+        signal: timeout(),
         headers: { ...baseHeaders, ...languageHeader() },
         body: JSON.stringify(order),
       })

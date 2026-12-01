@@ -3,6 +3,11 @@
 // inside the page.
 ;(function () {
   var root = document.documentElement
+  // The splash is on screen from now: its minimum time counts from here, not
+  // from the start of page loading — a slow start used to eat the animation
+  // and cut it off mid-letters (owner, 2026-11-19).
+  var start = performance.now()
+  root.dataset.splashStart = String(start)
   var FULL_MS = 2700 // the "Stamp" animation: letters, then the logo stamp
   var SHORT_MS = 900 // a cold start within 30 min of the previous one
   var HOLD_MS = 350 // after a reload into a new version: the last frame only
@@ -41,7 +46,7 @@
       // the splash meanwhile (hideSplash() skips a splash marked "hiding").
       splash.dataset.reloading = "1"
       splash.dataset.hiding = "1"
-      var left = Number(root.dataset.splashMinMs || 0) - performance.now()
+      var left = Number(root.dataset.splashMinMs || 0) - (performance.now() - start)
       setTimeout(function () {
         try {
           sessionStorage.setItem("mytracker-splash-hold", "1")

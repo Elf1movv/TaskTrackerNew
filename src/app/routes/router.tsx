@@ -8,8 +8,36 @@ import { RouteErrorPage } from "./RouteErrorPage"
 // code of every screen before showing the first one. The files of all screens
 // are still kept on the phone in the background by the service worker
 // (vite.config.ts lists them in index.html, public/sw.js keeps them).
+//
+// If a screen's file can't be loaded — the page is still on an old release
+// whose files are gone (2026-11-19: the owner's screen broke this way) —
+// reload once into the current release instead of showing a broken screen.
+const RELOADED_FOR_CODE = "mytracker-reloaded-for-code"
 function lazyPage<M>(load: () => Promise<M>, pick: (m: M) => ComponentType) {
-  return lazy(() => load().then(m => ({ default: pick(m) })))
+  return lazy(() =>
+    load().then(
+      m => {
+        try {
+          sessionStorage.removeItem(RELOADED_FOR_CODE)
+        } catch {
+          // storage blocked — nothing to clear
+        }
+        return { default: pick(m) }
+      },
+      err => {
+        let reloadedAlready = true
+        try {
+          reloadedAlready = sessionStorage.getItem(RELOADED_FOR_CODE) !== null
+          if (!reloadedAlready) sessionStorage.setItem(RELOADED_FOR_CODE, "1")
+        } catch {
+          // storage blocked — don't risk a reload loop
+        }
+        if (reloadedAlready) throw err
+        window.location.reload()
+        return new Promise<never>(() => {})
+      },
+    ),
+  )
 }
 const LoginPage = lazyPage(
   () => import("@/pages/auth"),

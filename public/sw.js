@@ -26,6 +26,13 @@ self.addEventListener("install", event => {
     caches
       .open(OFFLINE_CACHE)
       .then(cache => cache.addAll(OFFLINE_ASSETS))
+      .then(async () => {
+        // An older worker may already have saved the new HTML without its
+        // root files. Fill those in before taking control of existing tabs.
+        const cache = await caches.open(SHELL_CACHE)
+        const kept = await cache.match(SHELL_KEY)
+        if (kept) await cache.addAll(rootFilesOf(await kept.text()))
+      })
       .then(() => self.skipWaiting()),
   )
 })
@@ -40,9 +47,21 @@ self.addEventListener("activate", event => {
   )
 })
 
-// The code files a given index.html loads: /assets/index-<hash>.js|css.
+// The code files a given index.html loads: /assets/index-<hash>.js|css, and
+// (since 2026-11-18) every screen's file, listed in <meta name="app-assets">.
 function assetsOf(html) {
   return [...new Set(html.match(/\/assets\/[^"'\s>]+/g) || [])]
+}
+
+// Files at the site root index.html needs before anything is drawn —
+// /splash.js above all: a script in <head> blocks the first paint until it
+// arrives, and it used to come from the server on every start (a white screen
+// for a network round trip, ~10 s without a network; owner, 2026-11-19).
+// Plus the icons and manifest. Taken from index.html itself, so the test site's
+// own icon names are covered too.
+function rootFilesOf(html) {
+  const found = [...html.matchAll(/(?:src|href)="(\/[^"/][^"]*)"/g)].map(m => m[1])
+  return [...new Set(found.filter(p => !p.startsWith("/assets/") && !p.startsWith("/src/") && !p.startsWith("/api/")))]
 }
 
 // Saves a fresh index.html and its files. Returns true if it differs from the
@@ -50,14 +69,16 @@ function assetsOf(html) {
 async function storeShell(cache, html, previousHtml) {
   if (html === previousHtml) return false
   const assets = assetsOf(html)
-  await cache.addAll(assets)
+  await cache.addAll([...assets, ...rootFilesOf(html)])
   await cache.put(SHELL_KEY, new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } }))
-  // Drop files only the old version used.
+  // Drop files neither this release nor the one before it uses. Keeping the
+  // previous one means a page still open on it never asks for a deleted file.
+  const keepAlso = previousHtml === null ? [] : assetsOf(previousHtml)
   const keys = await cache.keys()
   await Promise.all(
     keys
       .map(req => new URL(req.url).pathname)
-      .filter(path => path.startsWith("/assets/") && !assets.includes(path))
+      .filter(path => path.startsWith("/assets/") && !assets.includes(path) && !keepAlso.includes(path))
       .map(path => cache.delete(path)),
   )
   return previousHtml !== null
@@ -74,8 +95,10 @@ async function openPage(event) {
   const kept = await cache.match(SHELL_KEY)
   const keptHtml = kept ? await kept.clone().text() : null
 
-  if (kept && self.navigator.onLine !== false) {
-    // Show the kept version now; check for a new one in the background.
+  if (kept) {
+    // Show the kept version now — also when the phone says it is offline:
+    // asking the network first could hang for seconds (2026-11-19). Check for
+    // a new one in the background (it simply fails without a network).
     event.waitUntil(
       fetch("/index.html", { cache: "no-store" })
         .then(async res => {
@@ -120,6 +143,23 @@ self.addEventListener("fetch", event => {
         .open(SHELL_CACHE)
         .then(cache => cache.match(url.pathname))
         .then(kept => kept || fetch(request)),
+    )
+    return
+  }
+  // Root files kept with the shell (splash.js, icons, manifest): from the phone
+  // at once, refreshed in the background for the next start.
+  if (request.method === "GET" && !url.pathname.startsWith("/api/") && !OFFLINE_ASSETS.includes(url.pathname)) {
+    event.respondWith(
+      caches.open(SHELL_CACHE).then(async cache => {
+        const kept = await cache.match(url.pathname)
+        if (!kept) return fetch(request)
+        event.waitUntil(
+          fetch(request)
+            .then(res => (res.ok ? cache.put(url.pathname, res) : undefined))
+            .catch(() => {}),
+        )
+        return kept
+      }),
     )
     return
   }

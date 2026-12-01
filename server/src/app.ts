@@ -134,6 +134,13 @@ export function createApp() {
     }),
   )
 
+  // A code file that doesn't exist (an old release's file after an update) is
+  // a plain 404 — not index.html, which the browser would try to run as a
+  // script and fail in a confusing way (2026-11-19).
+  app.use("/assets", (_req, res) => {
+    res.status(404).type("text/plain").send("Not found")
+  })
+
   // SPA fallback: any request that didn't match an API route or a real static
   // file gets index.html instead, so React Router can handle client-side
   // routes like /tasks or /goals even on a hard refresh. Guarded by
