@@ -208,7 +208,7 @@ try {
   await click(scale)
   const selectedColumn = `document.querySelector('[data-calendar-hour-scale] [data-calendar-day="2030-01-19"]')`
   await wait(selectedColumn)
-  const slot = await evaluate(`(() => {
+  const slot = () => evaluate(`(() => {
     const column = ${selectedColumn}
     const viewport = column.closest('.overflow-auto')
     viewport.scrollIntoView({block:'end'})

@@ -112,8 +112,8 @@ export async function drag(from, to, touch = false, beforeRelease) {
   await wait(splashGone)
   await evaluate(`(${from}).scrollIntoView({block:'center'})`)
   await pause(150)
-  const a = await point(from),
-    b = typeof to === "string" ? await point(to) : to
+  const b = typeof to === "function" ? await to() : typeof to === "string" ? await point(to) : to
+  const a = await point(from)
   if (touch) {
     await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 })
     await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...a, id: 1 }] })
