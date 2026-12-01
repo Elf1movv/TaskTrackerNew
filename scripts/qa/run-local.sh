@@ -6,7 +6,7 @@
 # the user and stops both processes.
 #   scripts/qa/run-local.sh            # 20-check suite + onboarding + PWA
 #                                      # + weak-phone speed check (perf.mjs)
-#   scripts/qa/run-local.sh --full     # suite + calendar gestures + mobile goals
+#   scripts/qa/run-local.sh --full     # suite + calendar gestures + mobile goals and tasks
 #   scripts/qa/run-local.sh --keep     # leave server+Chrome running and the
 #                                      # QA user logged in (for ad-hoc scripts);
 #                                      # stop later with --stop
@@ -67,5 +67,6 @@ node scripts/qa/perf.mjs || true
 if [ "${1:-}" = "--full" ]; then
   node scripts/qa/calendar-gestures.mjs | tail -1
   node scripts/qa/goals-mobile.mjs
+  node scripts/qa/tasks-mobile.mjs
 fi
 echo "QA output: $QA_TMP"

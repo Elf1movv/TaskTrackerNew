@@ -12,7 +12,7 @@ import {
 import { useLanguage } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
 import { Input } from "@/shared/ui/input"
-import { GoalSortHandle, GoalSortList, goalSortRow } from "./GoalSortList"
+import { PointerSortHandle, PointerSortList, sortRowClass } from "@/shared/ui/pointer-sort-list"
 
 export type GoalTreeTarget =
   { kind: "step"; item: Milestone; subgoalId?: string } | { kind: "subgoal"; item: Subgoal }
@@ -144,11 +144,11 @@ export function MobileGoalTree({
     return (
       <div
         key={milestone.id}
-        data-goal-sort-row={milestone.id}
-        data-goal-sort-title={milestone.title}
-        className={goalSortRow + " flex min-h-11 items-center gap-1 border-b border-border last:border-b-0"}
+        data-sort-row={milestone.id}
+        data-sort-title={milestone.title}
+        className={sortRowClass + " flex min-h-11 items-center gap-1 border-b border-border last:border-b-0"}
       >
-        <GoalSortHandle label={t("goals.reorderStep")} disabled={offline} />
+        <PointerSortHandle label={t("goals.reorderStep")} disabled={offline} />
         <button
           type="button"
           disabled={offline}
@@ -200,12 +200,12 @@ export function MobileGoalTree({
       <div
         key={subgoal.id}
         data-subgoal-id={subgoal.id}
-        data-goal-sort-row={subgoal.id}
-        data-goal-sort-title={subgoal.title}
-        className={goalSortRow + " border-b border-border last:border-b-0"}
+        data-sort-row={subgoal.id}
+        data-sort-title={subgoal.title}
+        className={sortRowClass + " border-b border-border last:border-b-0"}
       >
         <div className="flex items-center gap-1">
-          <GoalSortHandle label={t("goals.reorderSubgoal")} disabled={offline} />
+          <PointerSortHandle label={t("goals.reorderSubgoal")} disabled={offline} />
           <GitBranch size={16} className="mx-1.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <div className="min-w-0 flex-1 space-y-1 py-2">
             <ItemTitle
@@ -255,9 +255,9 @@ export function MobileGoalTree({
         </div>
         {expanded && (
           <div className="mb-2 ml-6 mr-2 space-y-2 border-l border-border pl-1.5">
-            <GoalSortList onMove={(from, to) => reorderMilestones(goal.id, from, to, subgoal.id)}>
+            <PointerSortList onMove={(from, to) => reorderMilestones(goal.id, from, to, subgoal.id)}>
               {subgoal.milestones.map(milestone => renderStep(milestone, subgoal.id))}
-            </GoalSortList>
+            </PointerSortList>
             {subgoal.milestones.length === 0 && (
               <p className="pl-2 text-meta text-muted-foreground">{t("goals.noMilestonesYet")}</p>
             )}
@@ -323,12 +323,12 @@ export function MobileGoalTree({
         </div>
       )}
       {items.length > 0 ? (
-        <GoalSortList
+        <PointerSortList
           className="rounded-xl border border-border bg-card"
           onMove={(from, to) => reorderGoalItems(goal.id, from, to)}
         >
           {items.map(entry => (entry.kind === "step" ? renderStep(entry.item) : renderSubgoal(entry.item)))}
-        </GoalSortList>
+        </PointerSortList>
       ) : (
         <p className="rounded-xl border border-dashed border-border bg-card p-5 text-center text-sm text-muted-foreground">
           {t("goals.emptyTree")}

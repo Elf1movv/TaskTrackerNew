@@ -9,7 +9,7 @@ import { useIsOffline } from "@/shared/lib/pwa"
 import { Button } from "@/shared/ui/button"
 import { ConfirmAction } from "@/shared/ui/confirm-action"
 import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet"
-import { GoalSortHandle, GoalSortList, goalSortRow } from "./components/GoalSortList"
+import { PointerSortHandle, PointerSortList, sortRowClass } from "@/shared/ui/pointer-sort-list"
 import { MobileGoalTree, type GoalTreeTarget } from "./components/MobileGoalTree"
 import type { GoalListItem } from "./GoalList"
 
@@ -119,11 +119,11 @@ export function MobileGoals({
       <div
         key={item.id}
         data-goal-id={item.id}
-        data-goal-sort-row={item.id}
-        data-goal-sort-title={item.title}
-        className={goalSortRow + " flex min-w-0 items-center gap-1 border-b border-border last:border-b-0"}
+        data-sort-row={item.id}
+        data-sort-title={item.title}
+        className={sortRowClass + " flex min-w-0 items-center gap-1 border-b border-border last:border-b-0"}
       >
-        <GoalSortHandle label={t("goals.reorderGoal") + " · " + item.title} disabled={locked} />
+        <PointerSortHandle label={t("goals.reorderGoal") + " · " + item.title} disabled={locked} />
         <button
           type="button"
           className="min-w-0 flex-1 space-y-1 py-3 text-left"
@@ -177,9 +177,9 @@ export function MobileGoals({
               </Button>
             </div>
           )}
-          <GoalSortList className="rounded-xl border border-border bg-card" onMove={reorderGoals}>
+          <PointerSortList className="rounded-xl border border-border bg-card" onMove={reorderGoals}>
             {goals.map(renderGoalRow)}
-          </GoalSortList>
+          </PointerSortList>
         </>
       )
     }

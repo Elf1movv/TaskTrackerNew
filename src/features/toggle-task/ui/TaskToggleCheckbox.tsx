@@ -5,17 +5,23 @@ export function TaskToggleCheckbox({
   taskId,
   completed,
   size = 20,
+  className,
+  disabled,
 }: {
   taskId: string
   completed: boolean
   size?: number
+  className?: string
+  disabled?: boolean
 }) {
   const { toggleTask } = useTasks()
 
   return (
     <button
       onClick={() => toggleTask(taskId)}
-      className="shrink-0"
+      type="button"
+      disabled={disabled}
+      className={className ? "shrink-0 " + className : "shrink-0"}
       aria-label={completed ? "Mark task as not done" : "Mark task as done"}
       aria-pressed={completed}
     >

@@ -3,17 +3,30 @@ import { useTasks } from "@/entities/task"
 import { filterTasks, sortActiveTasks } from "../lib/filterTasks"
 import { TasksContext } from "./tasksContext"
 const PAGE_SIZE = 10
-export function TasksProvider({ children }: { children: ReactNode }) {
+export function TasksProvider({
+  children,
+  mobileCategory,
+}: {
+  children: ReactNode
+  mobileCategory?: { name: string | null }
+}) {
   const { tasks } = useTasks()
   const [categoryFilter, setCategoryFilter] = useState("all")
   const [page, setPage] = useState(1)
-  const [previous, setPrevious] = useState(categoryFilter)
-  if (previous !== categoryFilter) {
-    setPrevious(categoryFilter)
+  const mobileName = mobileCategory?.name
+  const currentFilter = mobileName === undefined ? categoryFilter : mobileName
+  const [previous, setPrevious] = useState(currentFilter)
+  if (previous !== currentFilter) {
+    setPrevious(currentFilter)
     setPage(1)
   }
   const value = useMemo(() => {
-    const filtered = filterTasks(tasks, categoryFilter)
+    const filtered =
+      mobileName === undefined
+        ? filterTasks(tasks, categoryFilter)
+        : mobileName === null
+          ? tasks
+          : tasks.filter(task => task.category === mobileName)
     const completed = filtered
       .filter(task => task.completed)
       .sort(
@@ -34,7 +47,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       pageCount,
       setPage,
     }
-  }, [tasks, categoryFilter, page])
+  }, [tasks, categoryFilter, mobileName, page])
   if (page !== value.page) setPage(value.page)
   return <TasksContext.Provider value={value}>{children}</TasksContext.Provider>
 }

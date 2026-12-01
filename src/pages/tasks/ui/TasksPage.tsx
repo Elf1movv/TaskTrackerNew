@@ -3,8 +3,10 @@ import { useTasks } from "@/entities/task"
 import { TaskForm } from "@/features/task-form"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog"
 import { useLanguage } from "@/shared/lib/i18n"
+import { useIsMobile } from "@/shared/ui/use-mobile"
 import { TaskBoard } from "@/widgets/task-board"
 import { TasksProvider, useTasksContext } from "../connectors"
+import { MobileTasksPage } from "./MobileTasksPage"
 
 function TasksPageContent() {
   const { tasks } = useTasks()
@@ -57,6 +59,8 @@ function TasksPageContent() {
 }
 
 export function TasksPage() {
+  const mobile = useIsMobile()
+  if (mobile) return <MobileTasksPage />
   return (
     <TasksProvider>
       <TasksPageContent />

@@ -13,7 +13,7 @@ const edited = first + " edited"
 const query = selector => `document.querySelector(${JSON.stringify(selector)})`
 const textButton = (scope, label) =>
   `[...document.querySelectorAll(${JSON.stringify(scope + " button")})].find(b => b.textContent.trim() === ${JSON.stringify(label)})`
-const row = id => `[data-goal-sort-list] [data-goal-sort-row="${id}"]`
+const row = id => `[data-sort-list] [data-sort-row="${id}"]`
 const lookup = async title => (await api("goals")).find(g => g.title === title)
 
 async function createGoal(title, validate) {
@@ -31,19 +31,19 @@ async function createGoal(title, validate) {
 }
 
 async function reorder(id, target, title, direction) {
-  await drag(query(row(id) + " [data-goal-sort-handle]"), query(row(target)), true, async () => {
-    await wait(query("[data-goal-drag-preview]") + "?.textContent === " + JSON.stringify(title))
-    await wait(query(row(target)) + "?.dataset.goalInsert === " + JSON.stringify(direction))
+  await drag(query(row(id) + " [data-sort-handle]"), query(row(target)), true, async () => {
+    await wait(query("[data-sort-drag-preview]") + "?.textContent === " + JSON.stringify(title))
+    await wait(query(row(target)) + "?.dataset.sortInsert === " + JSON.stringify(direction))
     assert.equal(await evaluate("getSelection().toString()"), "")
   })
-  await wait("!" + query("[data-goal-drag-preview]"))
+  await wait("!" + query("[data-sort-drag-preview]"))
 }
 
 async function addTreeItem(scope, kind, title) {
   await click(textButton(scope, kind))
   await fill(scope + " form input", title)
   await click(textButton(scope + " form", "Добавить"))
-  await wait(query(`[data-goal-sort-title="${title}"]`))
+  await wait(query(`[data-sort-title="${title}"]`))
 }
 
 async function openDelete() {

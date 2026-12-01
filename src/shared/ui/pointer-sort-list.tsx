@@ -14,7 +14,7 @@ type Gesture = {
   target: string | null
 }
 
-export function GoalSortList({
+export function PointerSortList({
   children,
   className,
   onMove,
@@ -34,15 +34,15 @@ export function GoalSortList({
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
 
   function getRows(list: HTMLElement) {
-    return [...list.querySelectorAll<HTMLElement>("[data-goal-sort-row]")].filter(
-      row => row.closest("[data-goal-sort-list]") === list,
+    return [...list.querySelectorAll<HTMLElement>("[data-sort-row]")].filter(
+      row => row.closest("[data-sort-list]") === list,
     )
   }
 
   function ownRow(element: Element, list: HTMLElement) {
-    let row = element.closest<HTMLElement>("[data-goal-sort-row]")
-    while (row && row.closest("[data-goal-sort-list]") !== list) {
-      row = row.parentElement?.closest<HTMLElement>("[data-goal-sort-row]") ?? null
+    let row = element.closest<HTMLElement>("[data-sort-row]")
+    while (row && row.closest("[data-sort-list]") !== list) {
+      row = row.parentElement?.closest<HTMLElement>("[data-sort-row]") ?? null
     }
     return row
   }
@@ -61,9 +61,9 @@ export function GoalSortList({
     }
     const element = document.elementFromPoint(drag.x, drag.y)
     const row = element && ownRow(element, list)
-    const target = row?.dataset.goalSortRow ?? null
+    const target = row?.dataset.sortRow ?? null
     if (highlighted.current !== row) {
-      highlighted.current?.removeAttribute("data-goal-insert")
+      highlighted.current?.removeAttribute("data-sort-insert")
       highlighted.current = row
     }
     drag.target = target === drag.id ? null : target
@@ -71,7 +71,7 @@ export function GoalSortList({
       const followsSource = Boolean(
         (source.current?.compareDocumentPosition(row) ?? 0) & Node.DOCUMENT_POSITION_FOLLOWING,
       )
-      row.dataset.goalInsert = followsSource ? "after" : "before"
+      row.dataset.sortInsert = followsSource ? "after" : "before"
     }
     if (previewRef.current) {
       const left = Math.min(drag.x + 12, Math.max(4, window.innerWidth - previewRef.current.offsetWidth - 8))
@@ -89,16 +89,16 @@ export function GoalSortList({
 
   function start(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0 || !event.isPrimary || gesture.current) return
-    const handle = (event.target as Element).closest("button[data-goal-sort-handle]:not(:disabled)")
-    const row = handle?.closest<HTMLElement>("[data-goal-sort-row]")
-    if (!row?.dataset.goalSortRow || row.closest("[data-goal-sort-list]") !== event.currentTarget) return
+    const handle = (event.target as Element).closest("button[data-sort-handle]:not(:disabled)")
+    const row = handle?.closest<HTMLElement>("[data-sort-row]")
+    if (!row?.dataset.sortRow || row.closest("[data-sort-list]") !== event.currentTarget) return
     event.preventDefault()
     event.stopPropagation()
     event.currentTarget.setPointerCapture(event.pointerId)
     source.current = row
     gesture.current = {
-      id: row.dataset.goalSortRow,
-      title: row.dataset.goalSortTitle ?? "",
+      id: row.dataset.sortRow,
+      title: row.dataset.sortTitle ?? "",
       pointer: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
@@ -116,7 +116,7 @@ export function GoalSortList({
     drag.y = event.clientY
     if (drag.active || Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < 6) return
     drag.active = true
-    source.current?.setAttribute("data-goal-drag-active", "")
+    source.current?.setAttribute("data-sort-drag-active", "")
     setPreview(drag.title)
     frame.current = requestAnimationFrame(tick)
   }
@@ -131,9 +131,9 @@ export function GoalSortList({
       drag.y = event.clientY
       updateTarget(drag, false)
     }
-    highlighted.current?.removeAttribute("data-goal-insert")
+    highlighted.current?.removeAttribute("data-sort-insert")
     highlighted.current = null
-    source.current?.removeAttribute("data-goal-drag-active")
+    source.current?.removeAttribute("data-sort-drag-active")
     source.current = null
     setPreview("")
     if (drop && drag.active && drag.target) onMove(drag.id, drag.target)
@@ -142,21 +142,21 @@ export function GoalSortList({
   function moveWithKeyboard(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
     const target = event.target as HTMLElement
-    if (!target.matches("button[data-goal-sort-handle]")) return
+    if (!target.matches("button[data-sort-handle]")) return
     const rows = getRows(event.currentTarget)
-    const row = target.closest<HTMLElement>("[data-goal-sort-row]")
+    const row = target.closest<HTMLElement>("[data-sort-row]")
     const from = row ? rows.indexOf(row) : -1
     if (from < 0) return
     event.preventDefault()
-    const to = rows[from + (event.key === "ArrowUp" ? -1 : 1)]?.dataset.goalSortRow
-    if (row?.dataset.goalSortRow && to) onMove(row.dataset.goalSortRow, to)
+    const to = rows[from + (event.key === "ArrowUp" ? -1 : 1)]?.dataset.sortRow
+    if (row?.dataset.sortRow && to) onMove(row.dataset.sortRow, to)
   }
 
   return (
     <div
       ref={listRef}
       className={className}
-      data-goal-sort-list
+      data-sort-list
       onPointerDown={start}
       onPointerMove={move}
       onPointerUp={event => finish(event, true)}
@@ -169,7 +169,7 @@ export function GoalSortList({
         createPortal(
           <div
             ref={previewRef}
-            data-goal-drag-preview
+            data-sort-drag-preview
             aria-hidden="true"
             className="pointer-events-none fixed left-0 top-0 z-[60] max-w-[min(60vw,240px)] select-none truncate rounded-md border border-primary bg-card px-3 py-2 text-sm text-foreground shadow-raised"
           >
@@ -181,14 +181,14 @@ export function GoalSortList({
   )
 }
 
-export const goalSortRow =
-  "relative data-[goal-drag-active]:opacity-45 data-[goal-insert=before]:before:absolute data-[goal-insert=before]:before:inset-x-1 data-[goal-insert=before]:before:top-0 data-[goal-insert=before]:before:z-10 data-[goal-insert=before]:before:h-0.5 data-[goal-insert=before]:before:bg-primary data-[goal-insert=after]:after:absolute data-[goal-insert=after]:after:inset-x-1 data-[goal-insert=after]:after:bottom-0 data-[goal-insert=after]:after:z-10 data-[goal-insert=after]:after:h-0.5 data-[goal-insert=after]:after:bg-primary"
+export const sortRowClass =
+  "relative data-[sort-drag-active]:opacity-45 data-[sort-insert=before]:before:absolute data-[sort-insert=before]:before:inset-x-1 data-[sort-insert=before]:before:top-0 data-[sort-insert=before]:before:z-10 data-[sort-insert=before]:before:h-0.5 data-[sort-insert=before]:before:bg-primary data-[sort-insert=after]:after:absolute data-[sort-insert=after]:after:inset-x-1 data-[sort-insert=after]:after:bottom-0 data-[sort-insert=after]:after:z-10 data-[sort-insert=after]:after:h-0.5 data-[sort-insert=after]:after:bg-primary"
 
-export function GoalSortHandle({ label, disabled }: { label: string; disabled: boolean }) {
+export function PointerSortHandle({ label, disabled }: { label: string; disabled: boolean }) {
   return (
     <button
       type="button"
-      data-goal-sort-handle
+      data-sort-handle
       aria-label={label}
       aria-keyshortcuts="ArrowUp ArrowDown"
       disabled={disabled}

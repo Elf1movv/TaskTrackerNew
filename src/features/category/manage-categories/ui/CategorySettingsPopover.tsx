@@ -15,11 +15,13 @@ export function CategorySettingsPopover({
   categories,
   onRename,
   onColor,
+  largeTrigger = false,
 }: {
   category: Category
   categories: Category[]
   onRename: (name: string) => void
   onColor: (color: string) => void
+  largeTrigger?: boolean
 }) {
   const { t } = useLanguage()
   const [open, setOpen] = useState(false)
@@ -41,7 +43,10 @@ export function CategorySettingsPopover({
           type="button"
           onClick={e => e.stopPropagation()}
           aria-label={t("tasks.categorySettings", { name: category.name })}
-          className="size-5 -m-1.5 shrink-0 flex items-center justify-center rounded-full"
+          className={
+            "shrink-0 flex items-center justify-center rounded-full " +
+            (largeTrigger ? "size-11 -ml-2" : "size-5 -m-1.5")
+          }
         >
           <span
             className="size-2 rounded-full ring-2 ring-white/55"

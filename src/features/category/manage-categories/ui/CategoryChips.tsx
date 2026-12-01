@@ -17,7 +17,15 @@ const ALL = "all"
 // the task count) and drag a chip to a new place. Categories belong to tasks
 // only since 2026-11-12 (owner decision; goals had them from iteration 3).
 // `value` is the selected filter: "all" or a category name.
-export function CategoryChips({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+export function CategoryChips({
+  value,
+  onChange,
+  manageOnly = false,
+}: {
+  value: string
+  onChange: (value: string) => void
+  manageOnly?: boolean
+}) {
   const { categories, addCategory, deleteCategory } = useCategories()
   const { tasks } = useTasks()
   const { t } = useLanguage()
@@ -56,28 +64,41 @@ export function CategoryChips({ value, onChange }: { value: string; onChange: (v
 
   return (
     <>
-      <div className="flex gap-2 mb-6 flex-wrap items-center">
-        <button
-          type="button"
-          aria-pressed={value === ALL}
-          onClick={() => onChange(ALL)}
-          className={`${chipClass(value === ALL)} px-3.5`}
-        >
-          {t("tasks.categoryAll")}
-        </button>
+      <div className={manageOnly ? "grid gap-2" : "flex gap-2 mb-6 flex-wrap items-center"}>
+        {!manageOnly && (
+          <button
+            type="button"
+            aria-pressed={value === ALL}
+            onClick={() => onChange(ALL)}
+            className={`${chipClass(value === ALL)} px-3.5`}
+          >
+            {t("tasks.categoryAll")}
+          </button>
+        )}
         {categories.map(category => (
           <CategoryChip
             key={category.id}
             category={category}
             selected={value === category.name}
-            className={chipClass(value === category.name)}
+            className={
+              manageOnly
+                ? "min-h-12 rounded-lg border border-border bg-card"
+                : chipClass(value === category.name)
+            }
+            manageOnly={manageOnly}
             onSelect={() => onChange(category.name)}
             onRenamed={name => value === category.name && onChange(name)}
             onDelete={() => setPendingDelete(category)}
           />
         ))}
         {isAdding ? (
-          <div className="flex items-center gap-2 h-10 pl-2 pr-1.5 rounded-full bg-card border border-primary/25 shadow-card">
+          <div
+            className={
+              manageOnly
+                ? "grid gap-2 rounded-lg border border-border bg-card p-2"
+                : "flex items-center gap-2 h-10 pl-2 pr-1.5 rounded-full bg-card border border-primary/25 shadow-card"
+            }
+          >
             <Input
               autoFocus
               value={newName}
@@ -89,7 +110,7 @@ export function CategoryChips({ value, onChange }: { value: string; onChange: (v
               placeholder={t("taskForm.newCategoryPlaceholder")}
               className="border-0 shadow-none focus-visible:ring-0 text-sm h-8 w-32 px-2"
             />
-            <div className="flex gap-1 flex-wrap max-w-32">
+            <div className={manageOnly ? "grid grid-cols-6 gap-1" : "flex gap-1 flex-wrap max-w-32"}>
               {PALETTE_COLORS.map(color => (
                 <button
                   key={color}
@@ -97,7 +118,7 @@ export function CategoryChips({ value, onChange }: { value: string; onChange: (v
                   onClick={() => setNewColor(color)}
                   aria-label={`Color ${color}`}
                   aria-pressed={newColor === color}
-                  className="w-4 h-4 rounded-full transition-transform"
+                  className={manageOnly ? "size-8 rounded-full" : "w-4 h-4 rounded-full transition-transform"}
                   style={{
                     backgroundColor: color,
                     outline: newColor === color ? "2px solid var(--foreground)" : "none",
@@ -122,7 +143,10 @@ export function CategoryChips({ value, onChange }: { value: string; onChange: (v
           <button
             type="button"
             onClick={() => setIsAdding(true)}
-            className="h-8 px-3 rounded-full border border-dashed border-border-strong text-meta font-semibold text-muted-foreground hover:text-foreground transition flex items-center gap-1.5"
+            className={
+              (manageOnly ? "h-11" : "h-8") +
+              " px-3 rounded-full border border-dashed border-border-strong text-meta font-semibold text-muted-foreground hover:text-foreground transition flex items-center gap-1.5"
+            }
           >
             <Plus size={14} />
             {t("tasks.addCategory")}
@@ -154,6 +178,7 @@ function CategoryChip({
   onSelect,
   onRenamed,
   onDelete,
+  manageOnly,
 }: {
   category: Category
   selected: boolean
@@ -161,6 +186,7 @@ function CategoryChip({
   onSelect: () => void
   onRenamed: (name: string) => void
   onDelete: () => void
+  manageOnly: boolean
 }) {
   const { categories, updateCategory, reorderCategories } = useCategories()
   const { ref, isDragging } = useDragReorder<HTMLDivElement>({
@@ -178,20 +204,28 @@ function CategoryChip({
       <CategorySettingsPopover
         category={category}
         categories={categories}
+        largeTrigger={manageOnly}
         onColor={color => updateCategory(category.id, { color })}
         onRename={name => {
           updateCategory(category.id, { name })
           onRenamed(name)
         }}
       />
-      <button type="button" aria-pressed={selected} onClick={onSelect}>
-        {category.name}
-      </button>
+      {manageOnly ? (
+        <span className="min-w-0 pr-7 text-sm font-semibold [overflow-wrap:anywhere]">{category.name}</span>
+      ) : (
+        <button type="button" aria-pressed={selected} onClick={onSelect}>
+          {category.name}
+        </button>
+      )}
       <button
         type="button"
         onClick={onDelete}
         aria-label={`Delete category ${category.name}`}
-        className="absolute right-1.5 top-1/2 -translate-y-1/2 size-5 rounded-full border border-border bg-card shadow-card flex items-center justify-center opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition"
+        className={
+          "absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full border border-border bg-card shadow-card flex items-center justify-center text-muted-foreground hover:text-destructive transition " +
+          (manageOnly ? "size-9" : "size-5 opacity-0 group-hover:opacity-100")
+        }
       >
         <X size={9} strokeWidth={3.5} />
       </button>
