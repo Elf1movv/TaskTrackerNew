@@ -1,7 +1,7 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { format } from "date-fns"
-import { Plus, X } from "lucide-react"
+import { ChevronDown, Plus, X } from "lucide-react"
 import { PlanForm } from "@/features/plan-form"
 import { ReminderForm } from "@/features/reminder-form"
 import { type Goal } from "@/entities/goal"
@@ -92,19 +92,9 @@ export function DayDetailPanel({
         </Button>
       </div>
 
-      <AnimatePresence>
-        {isAddingTask && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.18 }}
-            className="overflow-hidden mb-3"
-          >
-            <PlanForm defaultDate={dueDate} onDone={() => setIsAddingTask(false)} />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <InlineDayForm open={isAddingTask} compact={compact}>
+        <PlanForm defaultDate={dueDate} onDone={() => setIsAddingTask(false)} />
+      </InlineDayForm>
 
       {tasks.length > 0 ? (
         <div className="space-y-3 mb-6">
@@ -165,19 +155,9 @@ export function DayDetailPanel({
         </Button>
       </div>
 
-      <AnimatePresence>
-        {isAddingReminder && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.18 }}
-            className="overflow-hidden mb-3"
-          >
-            <ReminderForm lockedDate={dueDate} onDone={() => setIsAddingReminder(false)} />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <InlineDayForm open={isAddingReminder} compact={compact}>
+        <ReminderForm lockedDate={dueDate} onDone={() => setIsAddingReminder(false)} />
+      </InlineDayForm>
 
       {reminders.length > 0 ? (
         <div className="space-y-3 mb-6">
@@ -228,21 +208,83 @@ export function DayDetailPanel({
         </div>
       )}
 
-      <div className="mb-2.5">
-        <span className="tabular-nums text-meta font-semibold text-tertiary">{t("nav.habits")}</span>
-      </div>
+      <DayHabits key={dueDate} habits={habits} compact={compact} />
+    </div>
+  )
+}
 
-      {habits.length > 0 ? (
-        <div className="space-y-3">
-          {habits.map(habit => (
-            <DayHabitRow key={habit.id} habit={habit} />
-          ))}
-        </div>
+function InlineDayForm({
+  open,
+  compact,
+  children,
+}: {
+  open: boolean
+  compact: boolean
+  children: ReactNode
+}) {
+  if (compact) {
+    // Keep layout out of the animation loop on phones.
+    return open ? (
+      <div
+        data-calendar-inline-form
+        className="mb-3 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-150"
+      >
+        {children}
+      </div>
+    ) : null
+  }
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: "auto" }}
+          exit={{ opacity: 0, height: 0 }}
+          transition={{ duration: 0.18 }}
+          className="overflow-hidden mb-3"
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
+function DayHabits({ habits, compact }: { habits: Habit[]; compact: boolean }) {
+  const [expanded, setExpanded] = useState(false)
+  const { t } = useLanguage()
+
+  return (
+    <section>
+      {compact ? (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          data-calendar-habits-toggle
+          className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-left text-sm font-semibold hover:bg-fill"
+          onClick={() => setExpanded(open => !open)}
+        >
+          {t("nav.habits")}
+          <span className="tabular-nums text-muted-foreground">{habits.length}</span>
+          <ChevronDown size={16} aria-hidden="true" className={`ml-auto ${expanded ? "rotate-180" : ""}`} />
+        </button>
       ) : (
-        <div className="text-sm text-muted-foreground text-center py-6">
-          {t("calendar.noHabitsScheduled")}
+        <div className="mb-2.5">
+          <span className="tabular-nums text-meta font-semibold text-tertiary">{t("nav.habits")}</span>
         </div>
       )}
-    </div>
+      {(!compact || expanded) && (
+        <div className="space-y-3" data-calendar-habits-list>
+          {habits.length > 0 ? (
+            habits.map(habit => <DayHabitRow key={habit.id} habit={habit} />)
+          ) : (
+            <div className="py-2 text-sm text-muted-foreground sm:py-6 sm:text-center">
+              {t("calendar.noHabitsScheduled")}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
   )
 }

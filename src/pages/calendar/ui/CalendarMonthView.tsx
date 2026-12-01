@@ -60,7 +60,9 @@ export function CalendarMonthView({
   compact?: boolean
   onOpenDay?: (day: Date) => void
 }) {
-  const monthGrid = useMemo(() => buildMonthGrid(anchorDate), [anchorDate])
+  const year = anchorDate.getFullYear()
+  const month = anchorDate.getMonth()
+  const monthGrid = useMemo(() => buildMonthGrid(new Date(year, month, 1)), [year, month])
   const [draft, setDraft] = useState<CalendarItemDraft | null>(null)
 
   function closeDraft() {
@@ -94,7 +96,7 @@ export function CalendarMonthView({
     // mounts/unmounts; removing the grid's own fixed width just means
     // there's more of that width for it to actually claim.
     <div className="min-w-0">
-      <motion.div layout className="flex flex-col lg:flex-row gap-5 items-start w-full">
+      <motion.div layout={!compact} className="flex flex-col lg:flex-row gap-5 items-start w-full">
         <div className="w-full min-w-0 lg:flex-1">
           <CalendarGrid
             days={monthGrid}
@@ -116,10 +118,10 @@ export function CalendarMonthView({
             // open days should just swap content, not replay the
             // enter/exit animation; that's reserved for null <-> a day.
             <motion.div
-              initial={{ opacity: 0, x: 12 }}
+              initial={{ opacity: 0, x: compact ? 0 : 12 }}
               animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 12 }}
-              transition={{ duration: 0.2 }}
+              exit={{ opacity: 0, x: compact ? 0 : 12 }}
+              transition={{ duration: compact ? 0.12 : 0.2 }}
               className="w-full lg:w-[260px] shrink-0"
             >
               <DayDetailPanel

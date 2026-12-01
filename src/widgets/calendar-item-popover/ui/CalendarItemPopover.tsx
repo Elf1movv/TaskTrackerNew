@@ -34,7 +34,7 @@ export function CalendarItemPopover({
 
   return (
     <Dialog open={!!draft} onOpenChange={open => !open && onClose()}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent className="sm:max-w-sm max-md:duration-150 max-md:data-[state=open]:zoom-in-100 max-md:data-[state=closed]:zoom-out-100 motion-reduce:animate-none">
         <DialogTitle className="sr-only">
           {draft?.mode === "edit-reminder" ? t("calendar.typeReminder") : t("plans.title")}
         </DialogTitle>

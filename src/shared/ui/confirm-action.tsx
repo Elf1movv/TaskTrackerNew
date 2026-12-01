@@ -30,6 +30,7 @@ export function ConfirmAction({
   onConfirm,
   open: controlledOpen,
   onOpenChange,
+  contentClassName,
 }: {
   children?: ReactNode
   title: string
@@ -38,6 +39,7 @@ export function ConfirmAction({
   onConfirm: () => void
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  contentClassName?: string
 }) {
   const { t } = useLanguage()
   const [ownOpen, setOwnOpen] = useState(false)
@@ -46,7 +48,7 @@ export function ConfirmAction({
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       {children && <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>}
-      <AlertDialogContent onClick={e => e.stopPropagation()}>
+      <AlertDialogContent className={contentClassName} onClick={e => e.stopPropagation()}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>

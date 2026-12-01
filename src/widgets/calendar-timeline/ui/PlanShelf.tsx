@@ -126,7 +126,13 @@ export function PlanShelf({
         </div>
       )}
       <Dialog open={!!editing} onOpenChange={open => !open && setEditing(null)}>
-        <DialogContent>
+        <DialogContent
+          className={
+            compact
+              ? "duration-150 data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100 motion-reduce:animate-none"
+              : undefined
+          }
+        >
           <DialogHeader>
             <DialogTitle>{t("plans.title")}</DialogTitle>
           </DialogHeader>

@@ -111,6 +111,7 @@ export function PlanForm({
           <ConfirmAction
             title={t("delete.planTitle")}
             description={t("plans.deleteBody")}
+            contentClassName="max-md:duration-150 max-md:data-[state=open]:zoom-in-100 max-md:data-[state=closed]:zoom-out-100 motion-reduce:animate-none"
             onConfirm={() => {
               deletePlan(plan.id)
               onDone()

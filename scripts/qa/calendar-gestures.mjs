@@ -208,7 +208,8 @@ try {
   await click(scale)
   const selectedColumn = `document.querySelector('[data-calendar-hour-scale] [data-calendar-day="2030-01-19"]')`
   await wait(selectedColumn)
-  const slot = () => evaluate(`(() => {
+  const slot = () =>
+    evaluate(`(() => {
     const column = ${selectedColumn}
     const viewport = column.closest('.overflow-auto')
     viewport.scrollIntoView({block:'end'})
@@ -236,6 +237,45 @@ try {
   )
   assert.equal(await evaluate(scaleVisible), false)
   ok("A month in Year opens its Month view with the hour scale closed")
+  const habitsToggle = "document.querySelector('[data-calendar-habits-toggle]')"
+  const habitsList = "document.querySelector('[data-calendar-habits-list]')"
+  await wait(habitsToggle)
+  assert.equal(await evaluate(`Boolean(${habitsList})`), false)
+  await click(habitsToggle)
+  await wait(habitsList)
+  await click(`document.querySelector('[data-calendar-panel] [data-plan-day="2030-02-02"]')`)
+  await wait(`!(${habitsList})`)
+  assert.equal(await evaluate(`${habitsToggle}.getAttribute('aria-expanded')`), "false")
+  ok("Month habits expand on demand and collapse when the date changes")
+
+  await send("Emulation.setCPUThrottlingRate", { rate: 4 })
+  await click(`document.querySelector('[data-calendar-panel] [aria-label="Add plan"]')`)
+  const inlineForm = "document.querySelector('[data-calendar-inline-form]')"
+  await wait(inlineForm)
+  assert.equal(await evaluate(`${inlineForm}.style.height`), "")
+  await fill('input[placeholder="Что запланировать?"]', "Проверка формы месяца")
+  await click(button("Сохранить"))
+  await saved(async () =>
+    (await api("plans")).some(p => p.title === "Проверка формы месяца" && p.date === "2030-02-02"),
+  )
+  const quickPlan = (await api("plans")).find(p => p.title === "Проверка формы месяца")
+  await click(`${grip(quickPlan.id)}?.parentElement.querySelector('[aria-label="Edit task"]')`)
+  await click(button("Удалить"))
+  await click(
+    `[...document.querySelectorAll('[role=alertdialog] button')].find(b=>b.textContent.trim()==='Удалить')`,
+  )
+  await saved(async () => !(await api("plans")).some(p => p.id === quickPlan.id))
+  await send("Emulation.setCPUThrottlingRate", { rate: 1 })
+  ok("Month inline form saves and deletes a plan under CPU throttling without animating height")
+
+  await click(button("Сегодня"))
+  await wait(`(() => {
+    const date=new Date()
+    const today=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')
+    const params=new URLSearchParams(location.search)
+    return params.get('view')==='day' && params.get('date')===today
+  })()`)
+  ok("The mobile Today button goes to today's Day view")
   assert(await evaluate("document.documentElement.scrollWidth<=390"))
   assert.deepEqual(await api("tasks"), tasks)
   assert.deepEqual(await api("notes"), notes)

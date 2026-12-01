@@ -67,7 +67,16 @@ export function CalendarMobileView({
     <div className="space-y-3 px-2.5 py-3" data-calendar-mobile>
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-page-sm">{t("nav.calendar")}</h1>
-        <Button type="button" variant="ghost" className="min-h-11" onClick={goToToday}>
+        <Button
+          type="button"
+          variant="ghost"
+          className="min-h-11"
+          onClick={() => {
+            goToToday()
+            setView("day")
+            setMonthPanelClosedOn(null)
+          }}
+        >
           {t("common.today")}
         </Button>
       </div>
