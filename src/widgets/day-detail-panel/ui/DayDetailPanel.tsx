@@ -115,6 +115,7 @@ export function DayDetailPanel({
               <DayPlanRow
                 key={task.id}
                 task={task}
+                showDragHandle={compact}
                 onEdit={() => {
                   setIsAddingTask(false)
                   setEditingTaskId(task.id)

@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { parseISO } from "date-fns"
-import { ChevronDown, Plus } from "lucide-react"
+import { ChevronDown, GripVertical, Plus } from "lucide-react"
 import { usePlans, type CalendarEntry } from "@/entities/calendar-plan"
 import { PlanForm } from "@/features/plan-form"
 import { useLanguage } from "@/shared/lib/i18n"
@@ -24,17 +24,20 @@ export function PlanShelf({
   const { t } = useLanguage()
   const [editing, setEditing] = useState<CalendarEntry | "new" | null>(null)
   const [holdOpen, setHoldOpen] = useState(false)
-  const hold = (id: string) => updatePlan(id, { onHold: true, date: null, time: null, endTime: null })
+  const hold = useCallback(
+    (id: string) => updatePlan(id, { onHold: true, date: null, time: null, endTime: null }),
+    [updatePlan],
+  )
   const { ref, isOver } = useDropTarget<HTMLDivElement>({ type: "calendar-plan-move", onDrop: hold })
   useEffect(() => {
     const handle = (event: Event) => {
       const { id, day } = (event as CustomEvent<{ id: string; day?: string }>).detail
       if (day) onReschedule(id, parseISO(day), null)
-      else updatePlan(id, { onHold: true, date: null, time: null, endTime: null })
+      else hold(id)
     }
     window.addEventListener("calendar-plan-drop", handle)
     return () => window.removeEventListener("calendar-plan-drop", handle)
-  }, [updatePlan, onReschedule])
+  }, [hold, onReschedule])
   const held = plans.filter(plan => plan.onHold)
   const untimed = plans.filter(plan => !plan.onHold && !plan.time && !!plan.date && days.includes(plan.date))
   return (
@@ -152,7 +155,10 @@ function ShelfItem({
       className={`max-w-full rounded-lg border border-border px-3 py-2 text-xs text-left bg-muted cursor-grab touch-none ${plan.completed ? "opacity-60" : ""}`}
       style={{ opacity: isDragging ? 0.4 : undefined }}
     >
-      <span className="[overflow-wrap:anywhere]">{plan.title}</span>
+      <span className="inline-flex max-w-full items-center gap-1">
+        <GripVertical size={14} aria-hidden="true" className="shrink-0 text-tertiary md:hidden" />
+        <span className="min-w-0 [overflow-wrap:anywhere]">{plan.title}</span>
+      </span>
       {plan.date && <span className="ml-2 text-muted-foreground">{plan.date}</span>}
     </button>
   )

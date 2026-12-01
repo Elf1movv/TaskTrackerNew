@@ -30,6 +30,7 @@ export const en = {
     "A plan for the date open in the calendar. Same as clicking an empty slot in Day or Week, or + in the day panel.",
   "plans.placeholder": "What do you want to plan?",
   "plans.hold": "On hold",
+  "plans.drag": "Drag plan: {title}",
   "plans.holdHint": "Drag a plan here to take it off the schedule",
   "plans.untimed": "No time set",
   "plans.invalidTime": "End must be after start",

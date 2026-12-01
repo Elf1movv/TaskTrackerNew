@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { format, isToday } from "date-fns"
+import { GripVertical } from "lucide-react"
 import { REMINDER_BORDER_COLORS, ReminderPriorityIcon, type Reminder } from "@/entities/reminder"
 import { PLAN_COLOR, type CalendarEntry as Task } from "@/entities/calendar-plan"
 import { PlanToggleCheckbox } from "@/features/toggle-plan"
@@ -417,6 +418,12 @@ function TimedPlanBlock({
           no time; tapping opens the plan with everything. */}
       {!compact && (
         <>
+          <span
+            data-plan-drag-handle={task.id}
+            className="flex h-full w-5 shrink-0 items-center justify-center text-tertiary md:hidden"
+          >
+            <GripVertical size={14} aria-hidden="true" />
+          </span>
           <div onPointerDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
             <PlanToggleCheckbox taskId={task.id} completed={task.completed} size={14} />
           </div>

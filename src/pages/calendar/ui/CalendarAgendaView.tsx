@@ -33,8 +33,7 @@ const LOAD_MORE_INCREMENT_DAYS = 6
 // Deliberately no "+ add" here, unlike the day panel — this view's job is
 // scanning what's ahead and making quick edits, not primary data entry;
 // adding new items happens from Today/Tasks/Goals or the other calendar
-// views. Rows aren't draggable here either (draggable={false}) — a flat
-// list has no day-cell equivalent to drop onto.
+// views. The mobile list has handles that can reach the sticky hold shelf.
 export function CalendarAgendaView({
   anchorDate,
   allPlans,
@@ -128,7 +127,8 @@ export function CalendarAgendaView({
                 <DayPlanRow
                   key={task.id}
                   task={task}
-                  draggable={false}
+                  draggable={!!mobileView}
+                  showDragHandle={!!mobileView}
                   showTime={!!mobileView}
                   onEdit={() => setEditing({ kind: "task", id: task.id })}
                 />

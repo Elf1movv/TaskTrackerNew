@@ -88,13 +88,17 @@ try {
   await send("Emulation.setTouchEmulationEnabled", { enabled: true })
   const scale = "document.querySelector('[data-calendar-hour-scale] > button')"
   const scaleVisible = `${scale}?.getAttribute('aria-expanded') === 'true'`
+  const holdTarget = "document.querySelector('[data-plan-hold]')"
+  const grip = id => `document.querySelector('[data-plan-drag-handle="${id}"]')`
+  const hourGrip = id =>
+    `document.querySelector('[data-calendar-hour-scale] [data-plan-drag-handle="${id}"]')`
   await navigate("/calendar?view=day&date=2030-01-17", scale)
   assert.equal(await evaluate(scaleVisible), false)
   await click(scale)
-  await wait(block)
-  await drag(block, "document.querySelector('[data-plan-hold]')", true)
+  await wait(hourGrip(plan.id))
+  await drag(hourGrip(plan.id), holdTarget, true)
   await saved(async () => (await api("plans")).find(p => p.id === plan.id).onHold)
-  ok("Touch drag moves plan into On hold")
+  ok("Touch drag by the six-dot handle moves a timed plan into On hold")
   await screenshot("calendar-mobile")
   await send("Emulation.setDeviceMetricsOverride", {
     width: 320,
@@ -155,6 +159,31 @@ try {
     (await api("plans")).some(p => p.title === "План с телефона" && p.date === "2030-01-16"),
   )
   ok("A plan created on mobile gets the selected date")
+  const listPlan = (await api("plans")).find(p => p.title === "План с телефона")
+  for (const view of ["agenda", "day", "week", "month", "year"]) {
+    const current = (await api("plans")).find(p => p.id === listPlan.id)
+    if (current.onHold) {
+      await api(`plans/${listPlan.id}`, "PATCH", {
+        patch: {
+          onHold: false,
+          date: "2030-01-16",
+          time: view === "year" ? "14:00" : null,
+          endTime: view === "year" ? "15:00" : null,
+        },
+        expectedUpdatedAt: current.updatedAt,
+      })
+    }
+    await navigate(`/calendar?view=${view}&date=2030-01-16`, scale)
+    if (view === "year") await click(scale)
+    const handle = view === "year" ? hourGrip(listPlan.id) : grip(listPlan.id)
+    await wait(handle)
+    await drag(handle, holdTarget, true)
+    await saved(async () => (await api("plans")).find(p => p.id === listPlan.id).onHold)
+    const held = (await api("plans")).find(p => p.id === listPlan.id)
+    assert.equal(held.date, null)
+    assert.equal(held.durationMinutes, listPlan.durationMinutes)
+  }
+  ok("Six-dot handles move plans to On hold on all five mobile tabs")
   await navigate("/calendar?view=year&date=2030-01-17", scale)
   await click(
     `[...document.querySelectorAll('[data-calendar-mobile] button')].find(e=>e.textContent.startsWith('февраль'))`,
