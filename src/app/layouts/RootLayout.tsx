@@ -11,7 +11,7 @@ import { PlanProvider } from "@/entities/calendar-plan"
 import { TaskProvider } from "@/entities/task"
 import { useLanguage } from "@/shared/lib/i18n"
 import { useSession } from "@/shared/lib/auth"
-import { markStartedOffline } from "@/shared/lib/pwa"
+import { hideSplash, markOnline, markStartedOffline } from "@/shared/lib/pwa"
 import { clearAllCaches, readLastUser, saveLastUser, setCacheUser } from "@/shared/lib/storage"
 import { usePushSync } from "@/features/notifications/push"
 import { CriticalReminderAlert } from "@/widgets/critical-reminder-alert"
@@ -38,15 +38,25 @@ export function RootLayout() {
   // Offline view (2026-11-18): the login check couldn't reach the server, but
   // this device still has the last person's saved data (they never logged
   // out) — open the app on that copy, read-only (shared/lib/pwa/networkStatus).
-  const lastUser = !isPending && !session && error ? readLastUser() : null
+  // If the phone itself already says "no network", don't even wait for the
+  // check to fail (2026-11-19).
+  const phoneOffline = typeof navigator !== "undefined" && navigator.onLine === false
+  const lastUser = !session && ((!isPending && error) || (isPending && phoneOffline)) ? readLastUser() : null
   const startsOffline = lastUser !== null
   useEffect(() => {
-    if (startsOffline) markStartedOffline()
+    if (!startsOffline) return
+    markStartedOffline()
+    hideSplash()
   }, [startsOffline])
+  // The check got through after all (the network was only slow): normal mode.
+  const confirmed = Boolean(session)
+  useEffect(() => {
+    if (confirmed) markOnline()
+  }, [confirmed])
 
   // isPending: session is still being fetched — render nothing rather than
   // flash the login page before the real answer arrives.
-  if (isPending) return null
+  if (isPending && !lastUser) return null
   // The login check couldn't reach the server (no network, or the server is
   // down). The page itself may have come from the phone's copy (public/sw.js),
   // so without this a person with no signal would land on the login screen as

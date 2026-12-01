@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { useLanguage, type TranslationKey } from "@/shared/lib/i18n"
-import { isOfflineMode } from "@/shared/lib/pwa"
+import { isNetworkError, isOfflineMode, reportNetworkFailure } from "@/shared/lib/pwa"
 import { readCache, writeCache } from "./collectionCache"
 import { ConflictError, type Repository } from "./repository"
 
@@ -64,6 +64,20 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
     return true
   }, [t])
 
+  // A change that failed because the network is gone (phones often don't say
+  // so themselves, 2026-11-19): switch to offline mode and say "no network"
+  // instead of "couldn't save". The change itself is rolled back as before.
+  const failureToast = useCallback(
+    (err: unknown, message: string) => {
+      if (isNetworkError(err)) {
+        reportNetworkFailure()
+        toast.error(t("offline.readOnly"))
+      } else toast.error(message)
+      console.error(err)
+    },
+    [t],
+  )
+
   const track = useCallback(<P>(request: Promise<P>): Promise<P> => {
     edits.current++
     inFlight.current.add(request)
@@ -102,6 +116,7 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
       err => {
         // Offline or server error: keep showing the phone's copy (if any).
         console.error(err)
+        if (isNetworkError(err)) reportNetworkFailure()
         if (!cancelled) setIsLoaded(true)
       },
     )
@@ -146,8 +161,7 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
           return true
         } catch (err) {
           setItems(prev => prev.filter(i => i.id !== item.id))
-          toast.error(t("toast.createFailed", { entity }))
-          console.error(err)
+          failureToast(err, t("toast.createFailed", { entity }))
           return false
         } finally {
           pendingCreates.current.delete(item.id)
@@ -156,7 +170,7 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
       pendingCreates.current.set(item.id, request)
       return track(request)
     },
-    [repository, t, entity, saveConfirmed, track, refuseOffline],
+    [repository, t, entity, saveConfirmed, track, refuseOffline, failureToast],
   )
 
   // Keyed by item id — chains same-item update() calls one after another
@@ -197,8 +211,7 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
             return current
           }
           setItems(prev => prev.map(i => (i.id === id ? previous : i)))
-          toast.error(t("toast.updateFailed", { entity }))
-          console.error(err)
+          failureToast(err, t("toast.updateFailed", { entity }))
           return base
         }
       })
@@ -213,7 +226,7 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
       // exact same false-conflict race this queuing was built to prevent.
       return await thisUpdate
     },
-    [items, repository, t, entity, saveConfirmed, track, refuseOffline],
+    [items, repository, t, entity, saveConfirmed, track, refuseOffline, failureToast],
   )
 
   const remove = useCallback(
@@ -231,13 +244,12 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
             saveConfirmed(confirmed.current.filter(i => i.id !== id))
           } catch (err) {
             setItems(previous)
-            toast.error(t("toast.deleteFailed", { entity }))
-            console.error(err)
+            failureToast(err, t("toast.deleteFailed", { entity }))
           }
         })(),
       )
     },
-    [items, repository, t, entity, saveConfirmed, track, refuseOffline],
+    [items, repository, t, entity, saveConfirmed, track, refuseOffline, failureToast],
   )
 
   // Chains reorder() calls one after another instead of letting them race —
@@ -311,14 +323,13 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
           saveConfirmed([...confirmed.current.filter(i => !nextIds.has(i.id)), ...moved])
         } catch (err) {
           setItems(previous)
-          toast.error(t("toast.reorderFailed"))
-          console.error(err)
+          failureToast(err, t("toast.reorderFailed"))
         }
       })
       pendingReorder.current = thisReorder
       return track(thisReorder)
     },
-    [items, repository, t, saveConfirmed, track, refuseOffline],
+    [items, repository, t, saveConfirmed, track, refuseOffline, failureToast],
   )
 
   return { items, isLoaded, isSynced, create, update, remove, reorder, refresh }

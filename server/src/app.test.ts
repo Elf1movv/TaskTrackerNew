@@ -58,6 +58,12 @@ describe("static frontend delivery", () => {
     expect(res.headers["cache-control"]).toBe("public, max-age=31536000, immutable")
   })
 
+  it("answers 404 for a code file that doesn't exist, not index.html", async () => {
+    const res = await request(createApp()).get("/assets/index-gone-after-update.js")
+    expect(res.status).toBe(404)
+    expect(res.headers["content-type"] ?? "").not.toContain("text/html")
+  })
+
   it.skipIf(!bundle)("lets the browser re-check index.html every time", async () => {
     const res = await request(createApp()).get("/index.html")
     expect(res.status).toBe(200)

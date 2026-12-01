@@ -204,7 +204,9 @@ export function hideSplash() {
   if (!splash || splash.dataset.hiding) return
   splash.dataset.hiding = "1"
   const minMs = Number(document.documentElement.dataset.splashMinMs || 0)
-  const wait = Math.max(0, minMs - performance.now())
+  // Counted from when the splash appeared (public/splash.js), 2026-11-19.
+  const start = Number(document.documentElement.dataset.splashStart || 0)
+  const wait = Math.max(0, minMs - (performance.now() - start))
   window.setTimeout(() => {
     // public/splash.js is about to reload into a new version — keep the
     // splash up until then (2026-11-18).
