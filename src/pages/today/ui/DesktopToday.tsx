@@ -1,15 +1,18 @@
-﻿import { useRef, useState, type ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { GripVertical, Plus, SlidersHorizontal, Target } from "lucide-react"
 import { GoalForm } from "@/features/goal-form"
+import { useDragItem, useDropTarget } from "@/shared/lib/dnd"
 import { useIsOffline } from "@/shared/lib/pwa"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
+import { cn } from "@/shared/ui/utils"
 import { GoalProgressSummary } from "@/widgets/goal-progress-summary"
 import { HabitTrackerGrid } from "@/widgets/habit-tracker-grid"
 import { NotesCard } from "@/widgets/notes-card"
 import { ReminderSummary } from "@/widgets/reminder-summary"
 import { useTodayContext } from "../connectors"
 import {
+  desktopTodayBlocks,
   readDesktopTodayLayout,
   saveDesktopTodayLayout,
   type DesktopTodayBlock,
@@ -25,10 +28,8 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
   const storageKey = "mytracker:desktop-today-layout:" + (userId ?? "local")
   const [layout, setLayout] = useState(() => readDesktopTodayLayout(storageKey))
   const [draftOrder, setDraftOrder] = useState<DesktopTodayBlock[] | null>(null)
-  const [dropTarget, setDropTarget] = useState<DesktopTodayBlock | null>(null)
   const [addingNote, setAddingNote] = useState(false)
   const [addingGoal, setAddingGoal] = useState(false)
-  const dragged = useRef<DesktopTodayBlock | null>(null)
   const order = draftOrder ?? layout.order
   const descriptionOpen = draftOrder !== null || layout.descriptionOpen
   const summaryOrder = order.filter(block => block !== "habits")
@@ -64,11 +65,6 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
     next[source] = draftOrder[destination]
     next[destination] = block
     setDraftOrder(next)
-  }
-
-  function clearDrag() {
-    dragged.current = null
-    setDropTarget(null)
   }
 
   function addNote() {
@@ -143,7 +139,6 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
             data-today-arrange
             aria-expanded={draftOrder !== null}
             onClick={() => {
-              clearDrag()
               setDraftOrder(draftOrder ? null : layout.order)
             }}
           >
@@ -161,7 +156,6 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
               size="sm"
               onClick={() => {
                 save({ ...layout, order: draftOrder })
-                clearDrag()
                 setDraftOrder(null)
               }}
             >
@@ -171,7 +165,6 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
               size="sm"
               variant="outline"
               onClick={() => {
-                clearDrag()
                 setDraftOrder(null)
               }}
             >
@@ -187,87 +180,99 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
         data-leading={order[0]}
         data-note-column={summaryOrder.indexOf("notes")}
       >
-        {visibleOrder.map(block => {
-          const slot = order.indexOf(block)
-          const draggingOver = dropTarget === block
-          return (
-            <div
-              key={block}
-              data-block={block}
-              data-slot={slot}
-              className={
-                "min-w-0 " + (draggingOver ? "outline-2 outline-dashed outline-primary rounded-xl" : "")
-              }
-              onDragOver={
-                draftOrder
-                  ? event => {
-                      if (!dragged.current || dragged.current === block) return
-                      event.preventDefault()
-                      event.dataTransfer.dropEffect = "move"
-                      if (!draggingOver) setDropTarget(block)
-                    }
-                  : undefined
-              }
-              onDragLeave={
-                draftOrder
-                  ? event => {
-                      if (
-                        event.relatedTarget instanceof Node &&
-                        event.currentTarget.contains(event.relatedTarget)
-                      )
-                        return
-                      if (draggingOver) setDropTarget(null)
-                    }
-                  : undefined
-              }
-              onDrop={
-                draftOrder
-                  ? event => {
-                      if (!dragged.current) return
-                      event.preventDefault()
-                      move(dragged.current, slot)
-                      clearDrag()
-                    }
-                  : undefined
-              }
-            >
-              {draftOrder && (
-                <div className="mb-1 flex flex-wrap items-center justify-between gap-1 rounded-lg bg-fill px-2 py-1">
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    className="size-8 cursor-grab"
-                    draggable
-                    aria-label={t("today.desktop.moveBlock", { title: titles[block] })}
-                    onDragStart={event => {
-                      dragged.current = block
-                      event.dataTransfer.effectAllowed = "move"
-                      event.dataTransfer.setData("text/plain", block)
-                    }}
-                    onDragEnd={clearDrag}
-                  >
-                    <GripVertical size={17} />
-                  </Button>
-                  <select
-                    className="min-w-0 max-w-full rounded-md border border-border bg-card px-2 py-1 text-sm text-foreground"
-                    aria-label={t("today.desktop.blockPosition", { title: titles[block] })}
-                    value={slot}
-                    onChange={event => move(block, Number(event.currentTarget.value))}
-                  >
-                    {slots.map((label, index) => (
-                      <option key={label} value={index}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-              {blocks[block]}
-            </div>
-          )
-        })}
+        {visibleOrder.map(block => (
+          <DesktopTodayCard
+            key={block}
+            block={block}
+            title={titles[block]}
+            slot={order.indexOf(block)}
+            slots={slots}
+            arranging={draftOrder !== null}
+            onMove={move}
+          >
+            {blocks[block]}
+          </DesktopTodayCard>
+        ))}
       </div>
+    </div>
+  )
+}
+
+const TODAY_BLOCK_DRAG = "desktop-today-block"
+
+function DesktopTodayCard({
+  block,
+  title,
+  slot,
+  slots,
+  arranging,
+  onMove,
+  children,
+}: {
+  block: DesktopTodayBlock
+  title: string
+  slot: number
+  slots: string[]
+  arranging: boolean
+  onMove: (block: DesktopTodayBlock, slot: number) => void
+  children: ReactNode
+}) {
+  const { t } = useLanguage()
+  const { ref: dragRef } = useDragItem<HTMLButtonElement>({
+    type: TODAY_BLOCK_DRAG,
+    id: block,
+    canDrag: arranging,
+  })
+  const {
+    ref: dropRef,
+    isOver,
+    draggedItem,
+  } = useDropTarget<HTMLDivElement>({
+    type: TODAY_BLOCK_DRAG,
+    onDrop: id => {
+      const source = desktopTodayBlocks.find(key => key === id)
+      if (arranging && source) onMove(source, slot)
+    },
+  })
+
+  return (
+    <div
+      ref={arranging ? dropRef : undefined}
+      data-block={block}
+      data-slot={slot}
+      className={cn(
+        "min-w-0",
+        isOver && draggedItem?.id !== block && "outline-2 outline-dashed outline-primary rounded-xl",
+      )}
+    >
+      {arranging && (
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-1 rounded-lg bg-fill px-2 py-1">
+          <Button
+            ref={dragRef}
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="size-8 cursor-grab"
+            data-today-drag-handle
+            aria-label={t("today.desktop.moveBlock", { title })}
+          >
+            <GripVertical size={17} />
+          </Button>
+          <select
+            className="min-w-0 max-w-full rounded-md border border-border bg-card px-2 py-1 text-sm text-foreground"
+            aria-label={t("today.desktop.blockPosition", { title })}
+            value={slot}
+            onChange={event => onMove(block, Number(event.currentTarget.value))}
+          >
+            {slots.map((label, index) => (
+              <option key={label} value={index}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {children}
     </div>
   )
 }

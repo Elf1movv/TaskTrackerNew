@@ -90,7 +90,11 @@ try {
     await click(button("Отмена"))
     assert.equal(await evaluate(`${board}.dataset.leading`), "notes")
     await click("document.querySelector('[data-today-arrange]')")
-    await evaluate(`(() => { const select = ${position}; select.value = '0'; select.dispatchEvent(new Event('change', { bubbles: true })); })()`)
+    await drag(
+      "document.querySelector('[data-block=goals] [data-today-drag-handle]')",
+      "document.querySelector('[data-block=notes] h2')",
+    )
+    await wait(`${board}.dataset.leading === 'goals'`)
     await click(button("Готово"))
     await click(pane)
     await wait("document.body.innerText.includes('Одна строка описания')")
