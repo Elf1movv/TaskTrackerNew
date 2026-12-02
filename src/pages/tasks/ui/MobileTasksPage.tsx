@@ -12,7 +12,14 @@ import {
   Trash2,
 } from "lucide-react"
 import { useCategories, type Category } from "@/entities/category"
-import { isCompletedToday, PRIORITY_COLORS, useTasks, type Task } from "@/entities/task"
+import {
+  deadlineGroups,
+  groupTaskDeadlines,
+  isCompletedToday,
+  PRIORITY_COLORS,
+  useTasks,
+  type Task,
+} from "@/entities/task"
 import { CategoryChips } from "@/features/category/manage-categories"
 import { TaskForm } from "@/features/task-form"
 import { TaskToggleCheckbox } from "@/features/toggle-task"
@@ -25,7 +32,6 @@ import { Pager } from "@/shared/ui/pager"
 import { PointerSortHandle, PointerSortList, sortRowClass } from "@/shared/ui/pointer-sort-list"
 import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet"
 import { TasksProvider, useTasksContext } from "../connectors"
-import { deadlineGroups, groupTaskDeadlines } from "../lib/groupTaskDeadlines"
 
 const sheetClass =
   "mx-auto max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-card px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] data-[state=open]:duration-200 data-[state=closed]:duration-150 motion-reduce:animate-none"
@@ -474,7 +480,7 @@ export function MobileTasksPage() {
 
   return (
     <div ref={root}>
-      <TasksProvider mobileCategory={{ name: category?.name ?? null }}>
+      <TasksProvider categoryName={category?.name ?? null}>
         <MobileTasksContent
           key={inside ? categoryId : "directory"}
           category={category}

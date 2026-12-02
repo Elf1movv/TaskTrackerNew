@@ -4,7 +4,15 @@ import { useLanguage } from "@/shared/lib/i18n"
 import { ConfirmAction } from "@/shared/ui/confirm-action"
 
 // Asks first, like every other delete (decision 8 of the 2026-11-09 audit).
-export function DeleteTaskButton({ taskId, taskTitle }: { taskId: string; taskTitle: string }) {
+export function DeleteTaskButton({
+  taskId,
+  taskTitle,
+  className,
+}: {
+  taskId: string
+  taskTitle: string
+  className?: string
+}) {
   const { deleteTask } = useTasks()
   const { t } = useLanguage()
 
@@ -15,8 +23,12 @@ export function DeleteTaskButton({ taskId, taskTitle }: { taskId: string; taskTi
       onConfirm={() => deleteTask(taskId)}
     >
       <button
-        className="opacity-0 group-hover:opacity-100 p-1 rounded text-muted-foreground hover:text-destructive transition"
-        aria-label="Delete task"
+        type="button"
+        className={
+          className ??
+          "p-1 rounded text-muted-foreground opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-destructive transition"
+        }
+        aria-label={t("tasks.delete")}
       >
         <Trash2 size={13} />
       </button>

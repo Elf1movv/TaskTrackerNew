@@ -21,8 +21,13 @@ const task = (patch: Partial<Task>): Task =>
 
 describe("filterTasks", () => {
   it("filters by category only", () => {
-    const tasks = [task({ id: "a" }), task({ id: "b", category: "Home", completed: true })]
-    expect(filterTasks(tasks, "all").map(t => t.id)).toEqual(["a", "b"])
+    const tasks = [
+      task({ id: "a" }),
+      task({ id: "b", category: "Home", completed: true }),
+      task({ id: "c", category: "all" }),
+    ]
+    expect(filterTasks(tasks, null).map(t => t.id)).toEqual(["a", "b", "c"])
+    expect(filterTasks(tasks, "all").map(t => t.id)).toEqual(["c"])
     expect(filterTasks(tasks, "Home").map(t => t.id)).toEqual(["b"])
   })
 })

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useId, useRef, useState } from "react"
 import { useCategories } from "@/entities/category"
 import { PRIORITY_COLORS, useTasks, type Priority, type Task } from "@/entities/task"
 import { getTodayKey } from "@/shared/lib/date"
@@ -41,6 +41,8 @@ export function TaskForm({
   lockedCategory,
   embedded,
   onCreate,
+  confirmedSave,
+  readOnly,
   onDone,
 }: {
   task?: Task
@@ -48,14 +50,19 @@ export function TaskForm({
   lockedCategory?: string
   embedded?: boolean
   onCreate?: (fields: TaskDraftFields) => Promise<boolean>
+  confirmedSave?: boolean
+  readOnly?: boolean
   onDone: () => void
 }) {
-  const { addTask, updateTask } = useTasks()
+  const { addTask, updateTask, saveTask } = useTasks()
   const { categories } = useCategories()
   const { t } = useLanguage()
   const [title, setTitle] = useState(task?.title ?? draft?.title ?? "")
   const [description, setDescription] = useState(task?.description ?? draft?.description ?? "")
   const [saving, setSaving] = useState(false)
+  const [saveFailed, setSaveFailed] = useState(false)
+  const submitting = useRef(false)
+  const categoryFieldId = useId()
   const [priority, setPriority] = useState<Priority>(task?.priority ?? "medium")
   const [category, setCategory] = useState(task?.category ?? lockedCategory ?? categories[0]?.name ?? "")
   const [hasDueDate, setHasDueDate] = useState(!!task?.dueDate)
@@ -63,7 +70,7 @@ export function TaskForm({
   const showCategoryPicker = !!task || !lockedCategory
 
   async function handleSubmit() {
-    if (!title.trim() || saving) return
+    if (!title.trim() || saving || submitting.current || readOnly) return
     const patch = {
       title: title.trim(),
       description: description.trim() || null,
@@ -71,7 +78,16 @@ export function TaskForm({
       category,
       dueDate: hasDueDate ? dueDate : null,
     }
-    if (task) {
+    if (confirmedSave) {
+      submitting.current = true
+      setSaving(true)
+      setSaveFailed(false)
+      const saved = await saveTask(patch, task?.id)
+      submitting.current = false
+      setSaving(false)
+      setSaveFailed(!saved)
+      if (!saved) return
+    } else if (task) {
       updateTask(task.id, { ...patch, completed: task.completed })
     } else if (onCreate) {
       setSaving(true)
@@ -125,27 +141,29 @@ export function TaskForm({
         </div>
 
         {showCategoryPicker ? (
-          <div className="flex items-center gap-2">
-            <Label htmlFor="task-category" className="text-xs text-muted-foreground font-normal">
+          <div className="flex min-w-0 max-w-full items-center gap-2">
+            <Label htmlFor={categoryFieldId} className="shrink-0 text-xs text-muted-foreground font-normal">
               {t("taskForm.category")}
             </Label>
             <Select value={category} onValueChange={setCategory}>
-              <SelectTrigger id="task-category" size="sm" className="text-xs h-8 w-auto bg-muted">
-                <SelectValue />
+              <SelectTrigger id={categoryFieldId} size="sm" className="text-xs h-8 w-auto min-w-0 bg-muted">
+                <SelectValue className="min-w-0 overflow-hidden" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="max-w-[min(26rem,calc(100vw_-_2rem))]">
                 {categories.map(c => (
                   <SelectItem key={c.id} value={c.name}>
-                    {c.name}
+                    <span className="whitespace-normal [overflow-wrap:anywhere]">{c.name}</span>
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
         ) : (
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">{t("taskForm.category")}</span>
-            <span className="text-xs px-2.5 py-1 rounded-lg bg-muted">{category}</span>
+          <div className="flex min-w-0 max-w-full items-center gap-2">
+            <span className="shrink-0 text-xs text-muted-foreground">{t("taskForm.category")}</span>
+            <span className="min-w-0 rounded-lg bg-muted px-2.5 py-1 text-xs [overflow-wrap:anywhere]">
+              {category}
+            </span>
           </div>
         )}
 
@@ -163,13 +181,23 @@ export function TaskForm({
         />
       </div>
 
+      {saveFailed && (
+        <p role="alert" className="rounded-md bg-error-bg px-3 py-2 text-sm text-destructive">
+          {t("tasks.saveFailed")}
+        </p>
+      )}
       <div className="flex gap-2 justify-between pt-1">
         <div className="flex gap-2 justify-end ml-auto">
           <Button variant="ghost" size="sm" onClick={onDone} className="text-xs">
             {t("common.cancel")}
           </Button>
-          <Button size="sm" disabled={saving} onClick={() => void handleSubmit()} className="text-xs">
-            {task ? t("common.save") : t("tasks.addTask")}
+          <Button
+            size="sm"
+            disabled={saving || readOnly}
+            onClick={() => void handleSubmit()}
+            className="text-xs"
+          >
+            {saveFailed ? t("offline.retry") : task ? t("common.save") : t("tasks.addTask")}
           </Button>
         </div>
       </div>

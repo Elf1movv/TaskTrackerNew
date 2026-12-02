@@ -1,6 +1,6 @@
 import { addDays } from "date-fns"
-import type { Task } from "@/entities/task"
 import { formatDateKey } from "@/shared/lib/date"
+import type { Task } from "../model/task"
 
 export const deadlineGroups = ["overdue", "today", "upcoming", "later", "undated"] as const
 export type DeadlineGroup = (typeof deadlineGroups)[number]

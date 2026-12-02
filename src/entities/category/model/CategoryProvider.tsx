@@ -9,9 +9,12 @@ import type { Category } from "./category"
 export function CategoryProvider({ children }: { children: ReactNode }) {
   const {
     items: categories,
+    hasSnapshot,
+    loadFailed,
+    refresh,
     create,
     update,
-    remove,
+    removeConfirmed,
     reorder,
   } = usePersistedCollection<Category>(categoryRepository, "category")
 
@@ -29,8 +32,6 @@ export function CategoryProvider({ children }: { children: ReactNode }) {
     [update],
   )
 
-  const deleteCategory = useCallback((id: string) => remove(id), [remove])
-
   // Drag a category chip onto another (Tasks page) — saved through
   // PATCH /api/categories/reorder, which the server always had but nothing
   // called (audit Л4, kept by the owner: "должна быть возможность переставлять").
@@ -40,8 +41,26 @@ export function CategoryProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo(
-    () => ({ categories, addCategory, updateCategory, deleteCategory, reorderCategories }),
-    [categories, addCategory, updateCategory, deleteCategory, reorderCategories],
+    () => ({
+      categories,
+      hasSnapshot,
+      loadFailed,
+      refreshCategories: refresh,
+      addCategory,
+      updateCategory,
+      deleteCategory: removeConfirmed,
+      reorderCategories,
+    }),
+    [
+      categories,
+      hasSnapshot,
+      loadFailed,
+      refresh,
+      addCategory,
+      updateCategory,
+      removeConfirmed,
+      reorderCategories,
+    ],
   )
 
   return <CategoryContext.Provider value={value}>{children}</CategoryContext.Provider>

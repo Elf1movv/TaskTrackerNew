@@ -1,67 +1,97 @@
-import { motion } from "motion/react"
+import { Pencil } from "lucide-react"
 import { resolveCategoryColor, useCategories } from "@/entities/category"
 import { DeleteTaskButton } from "@/features/delete-task"
-import { EditTaskButton } from "@/features/edit-task"
 import { TaskToggleCheckbox } from "@/features/toggle-task"
-import { PriorityDot, TaskDeadline, useTasks, type Task } from "@/entities/task"
-import { useDragReorder } from "@/shared/lib/dnd"
+import { PriorityDot, type Task } from "@/entities/task"
+import { formatDay, useLanguage } from "@/shared/lib/i18n"
+import { PointerSortHandle, sortRowClass } from "@/shared/ui/pointer-sort-list"
 
-// Only active tasks WITHOUT a deadline are hand-ordered; a dated task's
-// position comes from its date and a completed one's from when it was done,
-// so those rows can't be picked up and use their own drag type (nothing
-// else reorders onto them).
-export function TaskRow({ task, divider, onEdit }: { task: Task; divider: boolean; onEdit: () => void }) {
-  const { reorderTasks } = useTasks()
+export function TaskRow({
+  task,
+  showCategory,
+  sortable = false,
+  readOnly,
+  onOpen,
+}: {
+  task: Task
+  showCategory: boolean
+  sortable?: boolean
+  readOnly: boolean
+  onOpen: () => void
+}) {
   const { categories } = useCategories()
-  const categoryColor = resolveCategoryColor(task.category, categories)
-  const reorderable = !task.completed && !task.dueDate
-  const { ref, isDragging } = useDragReorder<HTMLDivElement>({
-    type: reorderable ? "task" : "task-fixed",
-    id: task.id,
-    onHoverMove: reorderTasks,
-    canDrag: reorderable,
-  })
+  const { t, language } = useLanguage()
+  const date = task.completed
+    ? t("tasks.doneOn", { date: formatDay(new Date(task.completedAt ?? task.updatedAt), language) })
+    : task.dueDate
+      ? formatDay(task.dueDate, language)
+      : undefined
+  const draggable = sortable && !readOnly
 
   return (
-    <motion.div
-      ref={ref}
-      layout
-      initial={{ opacity: 0, y: -4 }}
-      animate={{ opacity: isDragging ? 0.4 : 1, y: 0 }}
-      exit={{ opacity: 0, x: 20, transition: { duration: 0.12 } }}
-      transition={{ duration: 0.15 }}
-      className={`group flex items-center gap-3 min-h-16 px-5 py-3 hover:bg-sunken transition-colors select-none ${reorderable ? "cursor-grab active:cursor-grabbing" : ""} ${
-        divider ? "border-t border-border" : ""
-      }`}
+    <div
+      data-task-id={task.id}
+      data-sort-row={draggable ? task.id : undefined}
+      data-sort-title={draggable ? task.title : undefined}
+      className={
+        sortRowClass +
+        " group flex min-h-11 items-center gap-2 rounded-md border-t border-border px-3 first:border-t-0 hover:bg-sunken"
+      }
     >
-      <TaskToggleCheckbox taskId={task.id} completed={task.completed} size={22} />
-      <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-        <div
-          className={`text-body font-semibold leading-snug ${
-            task.completed ? "line-through text-tertiary" : ""
-          }`}
-        >
-          {task.title}
+      <TaskToggleCheckbox taskId={task.id} completed={task.completed} size={19} disabled={readOnly} />
+      <div className="min-w-0 flex-1 items-center justify-between gap-x-3 gap-y-0.5 py-2 @min-[32rem]:flex">
+        <div className="min-w-0">
+          <button
+            type="button"
+            onClick={onOpen}
+            className={`block max-w-full rounded-sm text-left text-sm font-semibold [overflow-wrap:anywhere] hover:underline ${task.completed ? "text-tertiary line-through" : ""}`}
+          >
+            {task.title}
+          </button>
+          {task.description && (
+            <p className="truncate text-xs text-muted-foreground" title={task.description}>
+              {task.description}
+            </p>
+          )}
         </div>
-        {task.description && <div className="text-xs text-tertiary truncate">{task.description}</div>}
-        <TaskDeadline task={task} />
+        {(date || showCategory) && (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground @min-[32rem]:shrink-0">
+            {date && <span className="whitespace-nowrap">{date}</span>}
+            {showCategory && (
+              <span className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-md bg-fill px-1.5 py-0.5 font-semibold @min-[32rem]:max-w-32">
+                <span
+                  className="size-1.5 shrink-0 rounded-full"
+                  style={{ background: resolveCategoryColor(task.category, categories) }}
+                  aria-hidden
+                />
+                <span className="truncate" title={task.category || undefined}>
+                  {task.category || t("tasks.noCategory")}
+                </span>
+              </span>
+            )}
+          </div>
+        )}
       </div>
-      <span className="flex gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-        <EditTaskButton onClick={onEdit} />
-        <DeleteTaskButton taskId={task.id} taskTitle={task.title} />
+      <span className="shrink-0" role="img" aria-label={t(`taskForm.${task.priority}`)}>
+        <PriorityDot priority={task.priority} size={15} aria-hidden />
       </span>
-      <PriorityDot priority={task.priority} size={16} />
-      {/* Fixed width — without it, a longer category name pushed this
-          whole trailing block (and with it the priority icon before it)
-          further left than a shorter one, since the block is flush
-          against the row's right edge via the sibling's flex-1. Fixed
-          width keeps the block's total size constant, so the icon lands
-          in the same column on every row regardless of category name
-          length. */}
-      <span className="hidden sm:inline-flex items-center gap-1.5 w-24 h-7 px-2.5 rounded-md bg-fill text-xs font-semibold text-muted-foreground shrink-0 overflow-hidden">
-        <span className="size-1.5 rounded-full shrink-0" style={{ background: categoryColor }} />
-        <span className="truncate">{task.category}</span>
-      </span>
-    </motion.div>
+      {!readOnly && (
+        <div className="flex shrink-0 items-center gap-0.5">
+          {draggable ? (
+            <PointerSortHandle label={t("tasks.move") + " · " + task.title} disabled={false} />
+          ) : (
+            <button
+              type="button"
+              onClick={onOpen}
+              aria-label={t("tasks.edit")}
+              className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-fill hover:text-foreground"
+            >
+              <Pencil size={14} aria-hidden />
+            </button>
+          )}
+          <DeleteTaskButton taskId={task.id} taskTitle={task.title} />
+        </div>
+      )}
+    </div>
   )
 }

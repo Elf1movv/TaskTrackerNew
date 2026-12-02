@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Plus, X } from "lucide-react"
+import { ArrowDown, ArrowUp, Plus, X } from "lucide-react"
 import { useCategories, type Category } from "@/entities/category"
 import { useTasks } from "@/entities/task"
 import { PALETTE_COLORS } from "@/shared/lib/colors"
@@ -21,12 +21,16 @@ export function CategoryChips({
   value,
   onChange,
   manageOnly = false,
+  desktopManager = false,
+  onDeleted,
 }: {
   value: string
   onChange: (value: string) => void
   manageOnly?: boolean
+  desktopManager?: boolean
+  onDeleted?: (id: string) => void
 }) {
-  const { categories, addCategory, deleteCategory } = useCategories()
+  const { categories, addCategory, deleteCategory, reorderCategories } = useCategories()
   const { tasks } = useTasks()
   const { t } = useLanguage()
   const [isAdding, setIsAdding] = useState(false)
@@ -36,7 +40,7 @@ export function CategoryChips({
 
   function create() {
     const name = newName.trim()
-    if (!name) return
+    if (!name || (desktopManager && categories.some(category => category.name === name))) return
     addCategory(name, newColor)
     setNewName("")
     setNewColor(PALETTE_COLORS[0])
@@ -49,7 +53,8 @@ export function CategoryChips({
     if (!pendingDelete) return
     const { id, name } = pendingDelete
     setPendingDelete(null)
-    await deleteCategory(id)
+    const saved = await deleteCategory(id)
+    if (saved) onDeleted?.(id)
     if (value === name) onChange(ALL)
     // The server deletes the category's tasks; the repository's
     // invalidateRelated reloads the tasks afterwards.
@@ -75,7 +80,7 @@ export function CategoryChips({
             {t("tasks.categoryAll")}
           </button>
         )}
-        {categories.map(category => (
+        {categories.map((category, index) => (
           <CategoryChip
             key={category.id}
             category={category}
@@ -86,6 +91,13 @@ export function CategoryChips({
                 : chipClass(value === category.name)
             }
             manageOnly={manageOnly}
+            desktopManager={desktopManager}
+            moveUp={index > 0 ? () => reorderCategories(category.id, categories[index - 1].id) : undefined}
+            moveDown={
+              index + 1 < categories.length
+                ? () => reorderCategories(category.id, categories[index + 1].id)
+                : undefined
+            }
             onSelect={() => onChange(category.name)}
             onRenamed={name => value === category.name && onChange(name)}
             onDelete={() => setPendingDelete(category)}
@@ -108,6 +120,7 @@ export function CategoryChips({
                 if (e.key === "Escape") setIsAdding(false)
               }}
               placeholder={t("taskForm.newCategoryPlaceholder")}
+              maxLength={desktopManager ? 100 : undefined}
               className="border-0 shadow-none focus-visible:ring-0 text-sm h-8 w-32 px-2"
             />
             <div className={manageOnly ? "grid grid-cols-6 gap-1" : "flex gap-1 flex-wrap max-w-32"}>
@@ -127,6 +140,11 @@ export function CategoryChips({
                 />
               ))}
             </div>
+            {desktopManager && categories.some(category => category.name === newName.trim()) && (
+              <p role="alert" className="text-meta text-destructive">
+                {t("tasks.categoryNameTaken")}
+              </p>
+            )}
             <Button type="button" className="text-meta font-bold h-8 px-3 rounded-full" onClick={create}>
               {t("common.add")}
             </Button>
@@ -179,6 +197,9 @@ function CategoryChip({
   onRenamed,
   onDelete,
   manageOnly,
+  desktopManager,
+  moveUp,
+  moveDown,
 }: {
   category: Category
   selected: boolean
@@ -187,7 +208,11 @@ function CategoryChip({
   onRenamed: (name: string) => void
   onDelete: () => void
   manageOnly: boolean
+  desktopManager: boolean
+  moveUp?: () => void
+  moveDown?: () => void
 }) {
+  const { t } = useLanguage()
   const { categories, updateCategory, reorderCategories } = useCategories()
   const { ref, isDragging } = useDragReorder<HTMLDivElement>({
     type: "category-chip",
@@ -198,7 +223,7 @@ function CategoryChip({
     <div
       ref={ref}
       data-category-chip={category.id}
-      className={`relative group flex items-center gap-2 pl-3.5 pr-7 cursor-grab active:cursor-grabbing ${className}`}
+      className={`relative group flex items-center gap-2 pl-3.5 cursor-grab active:cursor-grabbing ${desktopManager ? "pr-2" : "pr-7"} ${className}`}
       style={{ opacity: isDragging ? 0.4 : 1 }}
     >
       <CategorySettingsPopover
@@ -212,19 +237,53 @@ function CategoryChip({
         }}
       />
       {manageOnly ? (
-        <span className="min-w-0 pr-7 text-sm font-semibold [overflow-wrap:anywhere]">{category.name}</span>
+        <span
+          className={`min-w-0 text-sm font-semibold [overflow-wrap:anywhere] ${desktopManager ? "flex-1" : "pr-7"}`}
+        >
+          {category.name}
+        </span>
       ) : (
         <button type="button" aria-pressed={selected} onClick={onSelect}>
           {category.name}
         </button>
       )}
+      {desktopManager && (
+        <span className="flex shrink-0">
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-8"
+            disabled={!moveUp}
+            onClick={moveUp}
+            aria-label={t("tasks.categoryMoveUp", { name: category.name })}
+          >
+            <ArrowUp size={15} />
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-8"
+            disabled={!moveDown}
+            onClick={moveDown}
+            aria-label={t("tasks.categoryMoveDown", { name: category.name })}
+          >
+            <ArrowDown size={15} />
+          </Button>
+        </span>
+      )}
       <button
         type="button"
         onClick={onDelete}
-        aria-label={`Delete category ${category.name}`}
+        aria-label={
+          desktopManager
+            ? t("tasks.categoryDelete", { name: category.name })
+            : `Delete category ${category.name}`
+        }
         className={
-          "absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full border border-border bg-card shadow-card flex items-center justify-center text-muted-foreground hover:text-destructive transition " +
-          (manageOnly ? "size-9" : "size-5 opacity-0 group-hover:opacity-100")
+          "rounded-full border border-border bg-card shadow-card flex shrink-0 items-center justify-center text-muted-foreground hover:text-destructive transition " +
+          (desktopManager
+            ? "size-8"
+            : `absolute right-1.5 top-1/2 -translate-y-1/2 ${manageOnly ? "size-9" : "size-5 opacity-0 group-hover:opacity-100"}`)
         }
       >
         <X size={9} strokeWidth={3.5} />

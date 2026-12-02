@@ -1,9 +1,7 @@
 import { type Task } from "@/entities/task"
 
-// The Tasks page has one filter left — the category chips (owner decision
-// 2026-11-08: status and deadline filters were too many).
-export function filterTasks(tasks: Task[], categoryFilter: string): Task[] {
-  return tasks.filter(task => categoryFilter === "all" || task.category === categoryFilter)
+export function filterTasks(tasks: Task[], categoryName: string | null): Task[] {
+  return categoryName === null ? tasks : tasks.filter(task => task.category === categoryName)
 }
 
 // Active tasks: dated ones first by deadline (manual order breaks ties),

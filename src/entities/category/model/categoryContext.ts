@@ -3,10 +3,13 @@ import type { Category } from "./category"
 
 export interface CategoryContextValue {
   categories: Category[]
+  hasSnapshot: boolean
+  loadFailed: boolean
+  refreshCategories: () => Promise<void>
   // Returns the new category's id.
   addCategory: (name: string, color: string) => string
   updateCategory: (id: string, patch: Partial<Omit<Category, "id" | "updatedAt">>) => void
-  deleteCategory: (id: string) => Promise<void>
+  deleteCategory: (id: string) => Promise<boolean>
   reorderCategories: (draggedId: string, targetId: string) => void
 }
 

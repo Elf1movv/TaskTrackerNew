@@ -3,13 +3,12 @@ import type { Task } from "@/entities/task"
 
 export interface TasksContextValue {
   allTasks: Task[]
+  selectedTasks: Task[]
   // Active tasks of the chosen category, sorted (see sortActiveTasks).
   activeTasks: Task[]
   // One page of completed tasks, newest first, and how many there are.
   completedPage: Task[]
   completedCount: number
-  categoryFilter: string
-  setCategoryFilter: (category: string) => void
   page: number
   pageCount: number
   setPage: (page: number) => void

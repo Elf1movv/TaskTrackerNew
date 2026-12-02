@@ -3,13 +3,15 @@ import { generateId } from "@/shared/lib/id"
 import { reorderById } from "@/shared/lib/reorder"
 import { usePersistedCollection } from "@/shared/lib/storage"
 import { taskRepository } from "../api/taskRepository"
-import { TaskContext } from "./taskContext"
+import { TaskContext, type TaskDraft } from "./taskContext"
 import type { Task } from "./task"
 
 export function TaskProvider({ children }: { children: ReactNode }) {
   const {
     items: tasks,
     isLoaded,
+    hasSnapshot,
+    loadFailed,
     create,
     update,
     remove,
@@ -29,17 +31,29 @@ export function TaskProvider({ children }: { children: ReactNode }) {
 
   const deleteTask = useCallback((id: string) => remove(id), [remove])
 
-  const addTask = useCallback(
-    (task: Omit<Task, "id" | "updatedAt" | "completedAt" | "createdAt">) => {
+  const createTask = useCallback(
+    (task: TaskDraft) => {
       // updatedAt/createdAt are placeholders here — usePersistedCollection.
       // create replaces them with the server's real values once the
       // request resolves.
       const now = new Date().toISOString()
       const id = generateId()
-      create({ ...task, id, updatedAt: now, createdAt: now, completedAt: null })
-      return id
+      return { id, saved: create({ ...task, id, updatedAt: now, createdAt: now, completedAt: null }) }
     },
     [create],
+  )
+  const addTask = useCallback((task: TaskDraft) => createTask(task).id, [createTask])
+
+  const saveTask = useCallback(
+    async (draft: Omit<TaskDraft, "completed">, id?: string) => {
+      if (!id) return createTask({ ...draft, completed: false }).saved
+      let saved = false
+      await update(id, draft, result => {
+        saved = result
+      })
+      return saved
+    },
+    [createTask, update],
   )
 
   const updateTask = useCallback(
@@ -56,14 +70,29 @@ export function TaskProvider({ children }: { children: ReactNode }) {
     () => ({
       tasks,
       isLoaded,
+      hasSnapshot,
+      loadFailed,
       toggleTask,
       deleteTask,
       addTask,
+      saveTask,
       updateTask,
       reorderTasks,
       refreshTasks: refresh,
     }),
-    [tasks, isLoaded, toggleTask, deleteTask, addTask, updateTask, reorderTasks, refresh],
+    [
+      tasks,
+      isLoaded,
+      hasSnapshot,
+      loadFailed,
+      toggleTask,
+      deleteTask,
+      addTask,
+      saveTask,
+      updateTask,
+      reorderTasks,
+      refresh,
+    ],
   )
 
   return <TaskContext.Provider value={value}>{children}</TaskContext.Provider>

@@ -1,69 +1,165 @@
+import { useEffect, useRef, useState } from "react"
 import { useSearchParams } from "react-router"
+import { useCategories, type Category } from "@/entities/category"
 import { useTasks } from "@/entities/task"
 import { TaskForm } from "@/features/task-form"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog"
 import { useLanguage } from "@/shared/lib/i18n"
+import { checkConnection, useIsOffline } from "@/shared/lib/pwa"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog"
 import { useIsMobile } from "@/shared/ui/use-mobile"
 import { TaskBoard } from "@/widgets/task-board"
 import { TasksProvider, useTasksContext } from "../connectors"
 import { MobileTasksPage } from "./MobileTasksPage"
 
-function TasksPageContent() {
-  const { tasks } = useTasks()
-  const { t } = useLanguage()
-  const [params, setParams] = useSearchParams()
-  const focused = tasks.find(task => task.id === params.get("task"))
-  const close = () =>
-    setParams(
-      previous => {
-        previous.delete("task")
-        return previous
-      },
-      { replace: true },
-    )
-  const {
-    allTasks,
-    activeTasks,
-    completedPage,
-    completedCount,
-    categoryFilter,
-    setCategoryFilter,
-    page,
-    pageCount,
-    setPage,
-  } = useTasksContext()
+function DesktopTaskList({
+  category,
+  categoryId,
+  onSelectCategory,
+  onCategoryDeleted,
+}: {
+  category?: Category
+  categoryId: string
+  onSelectCategory: (id: string) => void
+  onCategoryDeleted: (id: string) => void
+}) {
+  const { hasSnapshot, loadFailed, refreshTasks } = useTasks()
+  const { hasSnapshot: catalogReady, loadFailed: catalogFailed, refreshCategories } = useCategories()
+  const { selectedTasks, activeTasks, completedPage, completedCount, page, pageCount, setPage } =
+    useTasksContext()
+  const offline = useIsOffline()
+  const [retrying, setRetrying] = useState(false)
+  const wasOffline = useRef(offline)
+
+  useEffect(() => {
+    const restored = wasOffline.current && !offline
+    wasOffline.current = offline
+    if (restored && !retrying) {
+      if (loadFailed || !hasSnapshot) void refreshTasks().catch(() => undefined)
+      if (catalogFailed || !catalogReady) void refreshCategories().catch(() => undefined)
+    }
+  }, [
+    offline,
+    loadFailed,
+    hasSnapshot,
+    refreshTasks,
+    catalogFailed,
+    catalogReady,
+    refreshCategories,
+    retrying,
+  ])
+
+  async function retry() {
+    setRetrying(true)
+    try {
+      if (!offline || (await checkConnection())) {
+        await Promise.allSettled([refreshTasks(), refreshCategories()])
+      }
+    } finally {
+      setRetrying(false)
+    }
+  }
+
+  const status =
+    hasSnapshot && (catalogReady || offline || catalogFailed)
+      ? "ready"
+      : !hasSnapshot && (offline || loadFailed)
+        ? "unavailable"
+        : "loading"
 
   return (
-    <div className="px-6 pt-3 pb-6 md:px-10 md:pt-0 md:pb-10 max-w-3xl mx-auto">
-      <Dialog open={!!focused} onOpenChange={open => !open && close()}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("tasks.title")}</DialogTitle>
-          </DialogHeader>
-          {focused && <TaskForm key={focused.id} task={focused} embedded onDone={close} />}
-        </DialogContent>
+    <TaskBoard
+      selectedTasks={selectedTasks}
+      activeTasks={activeTasks}
+      completedPage={completedPage}
+      completedCount={completedCount}
+      category={category}
+      categoryId={categoryId}
+      onSelectCategory={onSelectCategory}
+      onCategoryDeleted={onCategoryDeleted}
+      page={page}
+      pageCount={pageCount}
+      onPageChange={setPage}
+      status={status}
+      catalogReady={catalogReady}
+      offline={offline}
+      retrying={retrying}
+      retry={() => void retry()}
+    />
+  )
+}
+
+function DesktopTasksPage() {
+  const { tasks } = useTasks()
+  const { categories } = useCategories()
+  const { t } = useLanguage()
+  const offline = useIsOffline()
+  const [params, setParams] = useSearchParams()
+  const [deletedCategory, setDeletedCategory] = useState<string>()
+  const categoryId = params.get("category") ?? "all"
+  const category = categories.find(item => item.id === categoryId)
+  const focused = tasks.find(task => task.id === params.get("task"))
+
+  useEffect(() => {
+    if (!deletedCategory || deletedCategory !== categoryId) return
+    const next = new URLSearchParams(params)
+    next.delete("category")
+    setParams(next, { replace: true })
+  }, [deletedCategory, categoryId, params, setParams])
+
+  function selectCategory(id: string) {
+    if (id === categoryId && !params.has("task")) return
+    const next = new URLSearchParams(params)
+    next.set("category", id)
+    next.delete("task")
+    setParams(next)
+  }
+
+  function closeFocused() {
+    const next = new URLSearchParams(params)
+    next.delete("task")
+    setParams(next, { replace: true })
+  }
+
+  return (
+    <>
+      <Dialog open={!!focused} onOpenChange={open => !open && closeFocused()}>
+        {focused && (
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="[overflow-wrap:anywhere]">
+                {offline ? focused.title : t("tasks.editTitle")}
+              </DialogTitle>
+              {offline && (
+                <DialogDescription className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  {focused.description || t("offline.readOnly")}
+                </DialogDescription>
+              )}
+            </DialogHeader>
+            <div hidden={offline}>
+              <TaskForm
+                key={focused.id}
+                task={focused}
+                embedded
+                confirmedSave
+                readOnly={offline}
+                onDone={closeFocused}
+              />
+            </div>
+          </DialogContent>
+        )}
       </Dialog>
-      <TaskBoard
-        allTasks={allTasks}
-        activeTasks={activeTasks}
-        completedPage={completedPage}
-        completedCount={completedCount}
-        categoryFilter={categoryFilter}
-        onCategoryFilterChange={setCategoryFilter}
-        page={page}
-        pageCount={pageCount}
-        onPageChange={setPage}
-      />
-    </div>
+      <TasksProvider categoryName={category?.name ?? null}>
+        <DesktopTaskList
+          category={category}
+          categoryId={categoryId}
+          onSelectCategory={selectCategory}
+          onCategoryDeleted={setDeletedCategory}
+        />
+      </TasksProvider>
+    </>
   )
 }
 
 export function TasksPage() {
-  const mobile = useIsMobile()
-  if (mobile) return <MobileTasksPage />
-  return (
-    <TasksProvider>
-      <TasksPageContent />
-    </TasksProvider>
-  )
+  return useIsMobile() ? <MobileTasksPage /> : <DesktopTasksPage />
 }
