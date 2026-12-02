@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Plus } from "lucide-react"
-import { useSearchParams } from "react-router"
+import { useOutletContext, useSearchParams } from "react-router"
 import { NoteForm } from "@/features/note-form"
 import { EnablePushCard } from "@/features/notifications/push"
 import { useSession } from "@/shared/lib/auth"
@@ -10,14 +10,18 @@ import { HabitTrackerGrid } from "@/widgets/habit-tracker-grid"
 import { NotesCard } from "@/widgets/notes-card"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
+import { useIsMobile } from "@/shared/ui/use-mobile"
 import { TodayProvider, useTodayContext } from "../connectors"
 import { formatHeroDate } from "../lib/formatHeroDate"
 import { GoalReminderSwapCard } from "./components"
+import { MobileToday } from "./MobileToday"
 
 function TodayPageContent() {
   const { goals, habits, reminders, remindersLoaded } = useTodayContext()
   const { language, t } = useLanguage()
   const { data: session } = useSession()
+  const mobile = useIsMobile()
+  const outlet = useOutletContext<{ userId?: string; spotlightHabitId?: string } | null>()
   const heroDate = formatHeroDate(new Date(), language)
   const [isAdding, setIsAdding] = useState(false)
   const [searchParams, setSearchParams] = useSearchParams()
@@ -35,6 +39,18 @@ function TodayPageContent() {
         return next
       },
       { replace: true },
+    )
+  }
+
+  if (mobile) {
+    const userId = outlet?.userId ?? session?.user.id
+    return (
+      <>
+        <MobileToday key={userId} userId={userId} spotlightHabitId={outlet?.spotlightHabitId}>
+          {session && <EnablePushCard userId={session.user.id} />}
+        </MobileToday>
+        {isWelcomeBack && <WelcomeBackGreeting onDone={clearGreetingParam} />}
+      </>
     )
   }
 

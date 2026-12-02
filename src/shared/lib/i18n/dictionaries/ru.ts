@@ -283,6 +283,17 @@ export const ru: Record<keyof typeof en, string> = {
   "reminderSummary.title": "Напоминания",
 
   "today.showReminders": "Показать напоминания",
+  "today.openBlock": "Развернуть {title}",
+  "today.closeBlock": "Свернуть {title}",
+  "today.reorderBlock": "Переместить блок «{title}»",
+  "today.openToStart": "Разверните один из блоков, чтобы начать",
+  "today.doneHabits": "Выполнено · {count}",
+  "today.allHabitsDone": "Все привычки на сегодня выполнены",
+  "today.manageHabits": "Управление привычками",
+  "today.loadingHabits": "Загружаем привычки…",
+  "today.markHabit": "Отметить «{title}»",
+  "today.undoHabit": "Снять отметку «{title}»",
+  "today.editHabit": "Изменить «{title}»",
   "today.showGoals": "Показать цели",
 
   "calendar.noTasksScheduled": "На этот день планов нет",

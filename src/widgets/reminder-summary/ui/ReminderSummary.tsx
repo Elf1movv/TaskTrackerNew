@@ -21,7 +21,7 @@ const PRIORITY_FILTER_LABEL_KEYS: Record<PriorityFilter, TranslationKey> = {
 }
 const REMINDERS_PAGE_SIZE = 5
 
-export function ReminderSummary({ reminders }: { reminders: Reminder[] }) {
+export function ReminderSummary({ reminders, onAdd }: { reminders: Reminder[]; onAdd?: () => void }) {
   const [isAdding, setIsAdding] = useState(false)
   const [editingReminderId, setEditingReminderId] = useState<string | null>(null)
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>("all")
@@ -36,18 +36,31 @@ export function ReminderSummary({ reminders }: { reminders: Reminder[] }) {
   } = paginate(visibleReminders, requestedPage, REMINDERS_PAGE_SIZE)
 
   return (
-    <div className="lg:min-h-[300px] bg-card border border-border rounded-2xl shadow-raised px-5 py-5 pr-9 flex flex-col gap-4">
+    <div
+      className={
+        onAdd
+          ? "flex min-w-0 flex-col gap-3 p-3"
+          : "lg:min-h-[300px] bg-card border border-border rounded-2xl shadow-raised px-5 py-5 pr-9 flex flex-col gap-4"
+      }
+    >
       <div className="flex items-center gap-2">
-        <h2 className="flex-1 text-xl font-bold">{t("reminderSummary.title")}</h2>
+        {!onAdd && <h2 className="flex-1 text-xl font-bold">{t("reminderSummary.title")}</h2>}
         <button
           type="button"
           onClick={() => {
+            if (onAdd) {
+              onAdd()
+              return
+            }
             setEditingReminderId(null)
             setIsAdding(v => !v)
           }}
           aria-label={t("reminders.addReminder")}
           aria-expanded={isAdding}
-          className="size-8 rounded-full bg-primary-soft text-primary flex items-center justify-center transition-colors hover:bg-primary/15"
+          className={
+            (onAdd ? "size-11 ml-auto" : "size-8") +
+            " rounded-full bg-primary-soft text-primary flex items-center justify-center transition-colors hover:bg-primary/15"
+          }
         >
           <Plus size={16} />
         </button>

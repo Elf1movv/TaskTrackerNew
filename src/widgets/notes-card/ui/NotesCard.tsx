@@ -27,7 +27,7 @@ const NOTES_PAGE_SIZE = 5
 // only where a mouse can hover. Phones and tablets keep them visible on a
 // second line (no room beside the title at 390px). Unslop pass 2026-11-08.
 // Notes are undated (iteration 3): only "current" and "archive" tabs.
-export function NotesCard() {
+export function NotesCard({ embedded = false }: { embedded?: boolean }) {
   const { notes, isLoaded } = useNotes()
   const { t } = useLanguage()
   const [tab, setTab] = useState<"current" | "archive">("current")
@@ -38,12 +38,20 @@ export function NotesCard() {
   // arrow keys still work for the first/last row of a page.
   const { page, pageCount, start, items: pageNotes } = paginate(filtered, requestedPage, NOTES_PAGE_SIZE)
   return (
-    <section className="lg:col-span-2 min-w-0 self-start bg-card border border-card-border rounded-xl shadow-card overflow-hidden">
-      <div className="p-5 border-b border-border space-y-3">
-        <h2 className="font-bold text-lg flex gap-2 items-center">
-          <StickyNote size={18} className="text-primary" />
-          {t("notes.title")}
-        </h2>
+    <section
+      className={
+        embedded
+          ? "min-w-0"
+          : "lg:col-span-2 min-w-0 self-start bg-card border border-card-border rounded-xl shadow-card overflow-hidden"
+      }
+    >
+      <div className={embedded ? "px-3 py-2 border-b border-border" : "p-5 border-b border-border space-y-3"}>
+        {!embedded && (
+          <h2 className="font-bold text-lg flex gap-2 items-center">
+            <StickyNote size={18} className="text-primary" />
+            {t("notes.title")}
+          </h2>
+        )}
         <div className="flex gap-2 flex-wrap">
           {(["current", "archive"] as const).map(value => (
             <Button

@@ -1,0 +1,290 @@
+import { useId, useState, type ReactNode } from "react"
+import { Bell, ChevronDown, Plus, Repeat, StickyNote, Target, type LucideIcon } from "lucide-react"
+import { HabitForm } from "@/features/habit-form"
+import { NoteForm } from "@/features/note-form"
+import { GoalForm } from "@/features/goal-form"
+import { ReminderForm } from "@/features/reminder-form"
+import { useHabits, hasCompletion, selectHabitsOnDay } from "@/entities/habit"
+import { summarizeReminders } from "@/entities/reminder"
+import { GoalProgressSummary } from "@/widgets/goal-progress-summary"
+import { HabitTrackerGrid } from "@/widgets/habit-tracker-grid"
+import { ReminderSummary } from "@/widgets/reminder-summary"
+import { NotesCard } from "@/widgets/notes-card"
+import { useLocalDay } from "@/shared/lib/use-local-day"
+import { useLanguage } from "@/shared/lib/i18n"
+import { useIsOffline } from "@/shared/lib/pwa"
+import { reorderById } from "@/shared/lib/reorder"
+import { Button } from "@/shared/ui/button"
+import { PointerSortHandle, PointerSortList, sortRowClass } from "@/shared/ui/pointer-sort-list"
+import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet"
+import { useTodayContext } from "../connectors"
+import {
+  readMobileTodayLayout,
+  saveMobileTodayLayout,
+  type MobileTodayLayout,
+  type TodayBlock,
+  type TodayFocusMode,
+} from "../lib/mobileTodayLayout"
+import { MobileTodayHabits } from "./components/MobileTodayHabits"
+import { formatHeroDate } from "../lib/formatHeroDate"
+
+const addLabels = {
+  note: "notes.add",
+  habit: "habits.addHabit",
+  goal: "goals.addGoal",
+  reminder: "reminders.addReminder",
+} as const
+type AddKind = keyof typeof addLabels
+type Panel = { kind: AddKind | "manage" } | { kind: "editHabit"; id: string }
+
+function MobileTodayBlock({
+  block,
+  title,
+  badge,
+  icon: Icon,
+  open,
+  onToggle,
+  children,
+}: {
+  block: TodayBlock
+  title: string
+  badge?: string
+  icon: LucideIcon
+  open: boolean
+  onToggle: () => void
+  children: ReactNode
+}) {
+  const { t } = useLanguage()
+  const panelId = useId()
+  return (
+    <section
+      data-sort-row={block}
+      data-sort-title={title}
+      data-today-block={block}
+      className={sortRowClass + " min-w-0 rounded-xl border border-card-border bg-card shadow-card"}
+    >
+      <div className="flex min-h-12 items-center gap-1 pr-1">
+        <PointerSortHandle label={t("today.reorderBlock", { title })} disabled={false} />
+        <Icon size={16} className="shrink-0 text-primary" aria-hidden="true" />
+        <h2 className="min-w-0 flex-1 py-1 text-sm font-bold [overflow-wrap:anywhere]">{title}</h2>
+        {badge && <span className="text-meta text-muted-foreground">{badge}</span>}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-11 shrink-0"
+          data-today-collapse
+          aria-expanded={open}
+          aria-controls={panelId}
+          aria-label={t(open ? "today.closeBlock" : "today.openBlock", { title })}
+          onClick={onToggle}
+        >
+          <ChevronDown size={16} className={open ? "rotate-180" : undefined} />
+        </Button>
+      </div>
+      <div id={panelId} hidden={!open} className="min-w-0 border-t border-border">
+        {children}
+      </div>
+    </section>
+  )
+}
+
+export function MobileToday({
+  userId,
+  spotlightHabitId,
+  children,
+}: {
+  userId?: string
+  spotlightHabitId?: string
+  children?: ReactNode
+}) {
+  const { language, t } = useLanguage()
+  const storageKey = "mytracker:today-layout:" + (userId ?? "local")
+  const [layout, setLayout] = useState(() => readMobileTodayLayout(storageKey))
+  const { goals, reminders, remindersLoaded } = useTodayContext()
+  const { habits: allHabits } = useHabits()
+  const today = useLocalDay()
+  const reference = new Date(today + "T12:00:00")
+  const habits = selectHabitsOnDay(allHabits, reference)
+  const offline = useIsOffline()
+  const [panel, setPanel] = useState<Panel | null>(null)
+  const [savingGoal, setSavingGoal] = useState(false)
+  const reminderCount = summarizeReminders(reminders).total
+  const [defaultMode, setDefaultMode] = useState<TodayFocusMode>()
+  if (!defaultMode && remindersLoaded) setDefaultMode(reminderCount > 0 ? "reminders" : "goals")
+  const mode = layout.focusMode ?? defaultMode ?? "goals"
+  const firstOpen = layout.order.find(isOpen)
+  const addKind =
+    firstOpen === "notes"
+      ? "note"
+      : firstOpen === "habits"
+        ? "habit"
+        : firstOpen === "focus"
+          ? mode === "goals"
+            ? "goal"
+            : "reminder"
+          : undefined
+  const editingHabit =
+    panel?.kind === "editHabit" ? allHabits.find(habit => habit.id === panel.id) : undefined
+  const preferencesEditor = panel?.kind === "manage"
+  const panelTitle =
+    panel?.kind === "manage"
+      ? t("today.manageHabits")
+      : panel?.kind === "editHabit"
+        ? t("habits.detail.edit")
+        : panel
+          ? t(addLabels[panel.kind])
+          : ""
+
+  function isOpen(block: TodayBlock) {
+    return !layout.collapsed.includes(block) || (block === "habits" && !!spotlightHabitId)
+  }
+
+  function changeLayout(next: MobileTodayLayout) {
+    setLayout(next)
+    saveMobileTodayLayout(storageKey, next)
+  }
+
+  function toggleBlock(block: TodayBlock) {
+    const collapsed = layout.collapsed.includes(block)
+      ? layout.collapsed.filter(value => value !== block)
+      : [...layout.collapsed, block]
+    changeLayout({ ...layout, collapsed })
+  }
+
+  function moveBlock(from: string, to: string) {
+    const rows = layout.order.map(id => ({ id }))
+    const next = reorderById(rows, from, to)
+    if (next !== rows) changeLayout({ ...layout, order: next.map(row => row.id) })
+  }
+
+  function closePanel() {
+    setPanel(null)
+  }
+
+  function renderFocus() {
+    const modes: TodayFocusMode[] = ["goals", "reminders"]
+    return (
+      <>
+        <div className="grid grid-cols-2 gap-1 px-2 pt-2">
+          {modes.map(value => (
+            <Button
+              key={value}
+              type="button"
+              data-today-focus-mode={value}
+              aria-pressed={mode === value}
+              variant={mode === value ? "secondary" : "ghost"}
+              className="min-h-11 min-w-0 gap-1 px-1 text-xs"
+              onClick={() => changeLayout({ ...layout, focusMode: value })}
+            >
+              {value === "goals" ? <Target size={15} /> : <Bell size={15} />}
+              {t(value === "goals" ? "nav.goals" : "reminderSummary.title")}
+              {value === "reminders" && reminderCount > 0 && (
+                <span className="tabular-nums">{reminderCount}</span>
+              )}
+            </Button>
+          ))}
+        </div>
+        {mode === "goals" ? (
+          <GoalProgressSummary goals={goals} embedded />
+        ) : (
+          <ReminderSummary
+            reminders={reminders}
+            onAdd={() => {
+              if (!offline) setPanel({ kind: "reminder" })
+            }}
+          />
+        )}
+      </>
+    )
+  }
+
+  const done = habits.filter(habit => hasCompletion(habit, today)).length
+  const titles = {
+    notes: t("notes.title"),
+    focus: t(mode === "goals" ? "goalProgress.title" : "reminderSummary.title"),
+    habits: t("habits.sectionLabel"),
+  }
+  const icons = { notes: StickyNote, focus: mode === "goals" ? Target : Bell, habits: Repeat }
+  return (
+    <div data-mobile-today className="mx-auto max-w-lg space-y-3 px-3 py-3">
+      <div className="grid gap-3">
+        <h1 className="text-page-sm">{formatHeroDate(reference, language)}</h1>
+        {addKind ? (
+          <Button
+            type="button"
+            data-today-add={addKind}
+            disabled={offline}
+            className="min-h-11 w-full"
+            onClick={() => setPanel({ kind: addKind })}
+          >
+            <Plus size={18} />
+            {t(addLabels[addKind])}
+          </Button>
+        ) : (
+          <p
+            data-today-empty-action
+            className="rounded-lg border border-border bg-card p-3 text-sm text-muted-foreground"
+          >
+            {t("today.openToStart")}
+          </p>
+        )}
+      </div>
+      {children}
+      <PointerSortList className="space-y-3" onMove={moveBlock}>
+        {layout.order.map(block => (
+          <MobileTodayBlock
+            key={block}
+            block={block}
+            title={titles[block]}
+            icon={icons[block]}
+            open={isOpen(block)}
+            badge={
+              block === "habits" && habits.length
+                ? t("habits.doneToday", { done, total: habits.length })
+                : undefined
+            }
+            onToggle={() => toggleBlock(block)}
+          >
+            {block === "notes" ? (
+              <NotesCard embedded />
+            ) : block === "focus" ? (
+              renderFocus()
+            ) : (
+              <MobileTodayHabits
+                habits={habits}
+                today={today}
+                spotlightHabitId={spotlightHabitId}
+                offline={offline}
+                onEdit={id => setPanel({ kind: "editHabit", id })}
+                onManage={() => setPanel({ kind: "manage" })}
+              />
+            )}
+          </MobileTodayBlock>
+        ))}
+      </PointerSortList>
+      <Sheet
+        open={panel !== null}
+        onOpenChange={open => {
+          if (!open && !savingGoal) closePanel()
+        }}
+      >
+        {panel && (
+          <SheetContent
+            side="bottom"
+            aria-describedby={undefined}
+            className="mx-auto max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-card px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] data-[state=open]:duration-200 data-[state=closed]:duration-150 motion-reduce:animate-none"
+          >
+            <SheetTitle className="pr-7 text-lg [overflow-wrap:anywhere]">{panelTitle}</SheetTitle>
+            {panel.kind === "note" && <NoteForm onDone={closePanel} />}
+            {panel.kind === "goal" && <GoalForm mobile onDone={closePanel} onSavingChange={setSavingGoal} />}
+            {panel.kind === "reminder" && <ReminderForm embedded onDone={closePanel} />}
+            {panel.kind === "habit" && <HabitForm onDone={closePanel} />}
+            {editingHabit && <HabitForm habit={editingHabit} onDone={closePanel} />}
+            {preferencesEditor && <HabitTrackerGrid habits={habits} />}
+          </SheetContent>
+        )}
+      </Sheet>
+    </div>
+  )
+}

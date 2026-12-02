@@ -4,12 +4,18 @@ import { type Goal } from "@/entities/goal"
 import { useLanguage } from "@/shared/lib/i18n"
 import { GoalProgressRow } from "./components"
 
-export function GoalProgressSummary({ goals }: { goals: Goal[] }) {
+export function GoalProgressSummary({ goals, embedded = false }: { goals: Goal[]; embedded?: boolean }) {
   const { t } = useLanguage()
 
   return (
-    <div className="lg:min-h-[300px] bg-card border border-border rounded-2xl shadow-raised px-5 py-5 pr-9 flex flex-col gap-4">
-      <h2 className="text-xl font-bold">{t("goalProgress.title")}</h2>
+    <div
+      className={
+        embedded
+          ? "flex min-w-0 flex-col gap-3 p-3"
+          : "lg:min-h-[300px] bg-card border border-border rounded-2xl shadow-raised px-5 py-5 pr-9 flex flex-col gap-4"
+      }
+    >
+      {!embedded && <h2 className="text-xl font-bold">{t("goalProgress.title")}</h2>}
       {goals.length > 0 ? (
         <>
           <div className="flex flex-col gap-[18px]">

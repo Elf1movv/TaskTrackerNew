@@ -27,7 +27,6 @@ import { TopBar } from "./TopBar"
 export function RootLayout() {
   const { t } = useLanguage()
   const location = useLocation()
-  const element = useOutlet()
   const { data: session, isPending, error } = useSession()
   // Called before the early returns below (hooks can't be skipped); it only
   // starts loading once there is a session.
@@ -43,6 +42,10 @@ export function RootLayout() {
   const phoneOffline = typeof navigator !== "undefined" && navigator.onLine === false
   const lastUser = !session && ((!isPending && error) || (isPending && phoneOffline)) ? readLastUser() : null
   const startsOffline = lastUser !== null
+  const element = useOutlet({
+    userId: session?.user.id ?? lastUser?.id,
+    spotlightHabitId: onboarding.state.phase === "spotlight" ? onboarding.state.created.habitId : undefined,
+  })
   useEffect(() => {
     if (!startsOffline) return
     markStartedOffline()

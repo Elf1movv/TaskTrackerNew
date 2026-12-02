@@ -1,6 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
-import { addDays, startOfDay } from "date-fns"
 import {
   CheckSquare2,
   ChevronDown,
@@ -17,7 +16,7 @@ import { isCompletedToday, PRIORITY_COLORS, useTasks, type Task } from "@/entiti
 import { CategoryChips } from "@/features/category/manage-categories"
 import { TaskForm } from "@/features/task-form"
 import { TaskToggleCheckbox } from "@/features/toggle-task"
-import { formatDateKey, getTodayKey } from "@/shared/lib/date"
+import { useLocalDay } from "@/shared/lib/use-local-day"
 import { formatDay, useLanguage } from "@/shared/lib/i18n"
 import { useIsOffline } from "@/shared/lib/pwa"
 import { Button } from "@/shared/ui/button"
@@ -34,26 +33,6 @@ const confirmClass =
   "top-auto bottom-0 left-0 max-w-none sm:max-w-none translate-x-0 translate-y-0 rounded-t-2xl rounded-b-none pb-[max(1.25rem,env(safe-area-inset-bottom))] data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100 [&_[data-slot=alert-dialog-header]]:text-left [&_[data-slot=alert-dialog-footer]]:grid [&_[data-slot=alert-dialog-footer]]:grid-cols-2"
 
 type Surface = { kind: "new" | "categories" } | { kind: "view" | "menu" | "edit" | "delete"; id: string }
-
-function useLocalDay() {
-  const [day, setDay] = useState(getTodayKey)
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>
-    function refresh() {
-      clearTimeout(timer)
-      const now = new Date()
-      setDay(formatDateKey(now))
-      timer = setTimeout(refresh, +startOfDay(addDays(now, 1)) - +now + 50)
-    }
-    refresh()
-    document.addEventListener("visibilitychange", refresh)
-    return () => {
-      clearTimeout(timer)
-      document.removeEventListener("visibilitychange", refresh)
-    }
-  }, [])
-  return day
-}
 
 function MobileTasksContent({
   category,

@@ -281,6 +281,17 @@ export const en = {
   "reminderSummary.title": "Reminders",
 
   "today.showReminders": "Show reminders",
+  "today.openBlock": "Expand {title}",
+  "today.closeBlock": "Collapse {title}",
+  "today.reorderBlock": "Move the {title} card",
+  "today.openToStart": "Expand a card to get started",
+  "today.doneHabits": "Completed · {count}",
+  "today.allHabitsDone": "All habits for today are complete",
+  "today.manageHabits": "Manage habits",
+  "today.loadingHabits": "Loading habits…",
+  "today.markHabit": "Mark {title} complete",
+  "today.undoHabit": "Unmark {title}",
+  "today.editHabit": "Edit {title}",
   "today.showGoals": "Show goals",
 
   "calendar.noTasksScheduled": "No plans for this day",
