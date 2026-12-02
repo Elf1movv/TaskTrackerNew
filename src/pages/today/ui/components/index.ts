@@ -1,1 +1,0 @@
-export { GoalReminderSwapCard } from "./GoalReminderSwapCard"

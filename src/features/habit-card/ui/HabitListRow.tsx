@@ -32,7 +32,7 @@ export function HabitListRow({ habit }: { habit: Habit }) {
         <HabitIcon emoji={habit.icon} size={17} />
       </span>
       <div className="text-sm font-semibold flex-1 min-w-0 truncate">{habit.title}</div>
-      {/* pr-14 reserves the corner HabitGridItem's absolute-positioned
+      {/* pr-14 reserves the corner TodayHabitRow's absolute-positioned
           edit/delete overlay occupies on hover — without it this row's
           own right-aligned streak label lands directly under those
           icons (see docs/ARCHITECTURE.md gotcha list). */}

@@ -11,29 +11,12 @@ import { getTodayKey } from "@/shared/lib/date"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/shared/ui/accordion"
 import { Button } from "@/shared/ui/button"
-import { HabitGridItem } from "./components"
-import type { HabitViewMode } from "../lib/habitViewMode"
+import { TodayHabitRow } from "./components"
 import { useTodayGroupOpen } from "../lib/todayGroupOpen"
 
-// One block's card on the Today page — a plain header (icon badge tinted
-// in the block's own custom color, bold name, count) and its habits
-// below, in the same compact grid/list style Today always used. Its own
-// independent collapse state and, via reorderHabitsToday/
-// moveHabitToGroupToday, its own independent habit ordering — completely
-// separate from this same block's accordion on /habits
-// (HabitGroupAccordionItem), which uses `order`/`reorderHabitsInGroup`/
-// `moveHabitToGroup` instead. Group membership (groupId) and the blocks'
-// own relative order ARE shared — only per-habit position within a block
-// differs per screen.
-export function TodayHabitGroupCard({
-  group,
-  habits,
-  viewMode,
-}: {
-  group: HabitGroup
-  habits: Habit[]
-  viewMode: HabitViewMode
-}) {
+// Each block has its own collapse state. Habit and block ordering is shared
+// with the Habits page through useHabitGroupDnd.
+export function TodayHabitGroupCard({ group, habits }: { group: HabitGroup; habits: Habit[] }) {
   const { habits: allHabits } = useHabits()
   // Block drag, habit drop into the block, and row-to-row drops — shared with
   // the other two block cards (audit Д3).
@@ -78,11 +61,7 @@ export function TodayHabitGroupCard({
           >
             <AccordionTrigger className="hover:no-underline !py-0 flex-1 justify-start gap-2.5 min-w-0 [&>svg]:hidden">
               <span className="flex-1 flex items-center gap-2.5 min-w-0">
-                {/* Solid color fill + white icon, not a soft tint — same
-                    "color as a small solid accent" treatment already used
-                    for a habit's own done-state tile (HabitListRow/
-                    HabitCard), just applied to the block's icon instead of
-                    spreading the solid color across the whole header. */}
+                {/* Use the block color as a solid accent on its icon. */}
                 <span
                   className="size-9 shrink-0 rounded-md flex items-center justify-center text-white"
                   style={{ background: group.color }}
@@ -141,16 +120,11 @@ export function TodayHabitGroupCard({
                 </div>
               )
             ) : (
-              <div
-                className={
-                  viewMode === "grid" ? "grid grid-cols-2 lg:grid-cols-4 gap-2" : "flex flex-col gap-2"
-                }
-              >
+              <div className="flex flex-col gap-2">
                 {habits.map(habit => (
-                  <HabitGridItem
+                  <TodayHabitRow
                     key={habit.id}
                     habit={habit}
-                    viewMode={viewMode}
                     onDropHabit={draggedId => dropHabitOn(draggedId, habit.id)}
                     onEdit={() => {
                       setIsAdding(false)

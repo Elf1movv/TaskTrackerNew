@@ -5,8 +5,7 @@ import { type HabitGroup } from "@/entities/habit-group"
 import { HABIT_MOVE_TYPE, useHabitGroupDnd } from "@/features/habit/group-dnd"
 import { useIsDragging } from "@/shared/lib/dnd"
 import { useLanguage } from "@/shared/lib/i18n"
-import { HabitGridItem } from "./components"
-import type { HabitViewMode } from "../lib/habitViewMode"
+import { TodayHabitRow } from "./components"
 
 // Habits of the built-in "General" group (HabitGroup.isGeneral) shown as a
 // plain list above the named blocks — no header, lock or counter (owner
@@ -15,18 +14,16 @@ import type { HabitViewMode } from "../lib/habitViewMode"
 // back here; when the list is empty the target only appears during a drag.
 // It also takes part in block reordering ("habit-group"): a block dragged
 // across it swaps places with it, and pressing on the list's empty space
-// drags the whole list among the blocks — a habit card pressed directly is
+// drags the whole list among the blocks — a habit row pressed directly is
 // its own, inner drag source, so it still drags just that habit.
 export function GeneralHabitsList({
   group,
   habits,
-  viewMode,
   isAdding,
   onCloseAdding,
 }: {
   group: HabitGroup
   habits: Habit[]
-  viewMode: HabitViewMode
   isAdding: boolean
   onCloseAdding: () => void
 }) {
@@ -57,14 +54,11 @@ export function GeneralHabitsList({
         />
       )}
       {habits.length > 0 ? (
-        <div
-          className={viewMode === "grid" ? "grid grid-cols-2 lg:grid-cols-4 gap-2" : "flex flex-col gap-2"}
-        >
+        <div className="flex flex-col gap-2">
           {habits.map(habit => (
-            <HabitGridItem
+            <TodayHabitRow
               key={habit.id}
               habit={habit}
-              viewMode={viewMode}
               onDropHabit={draggedId => dropHabitOn(draggedId, habit.id)}
               onEdit={() => {
                 onCloseAdding()

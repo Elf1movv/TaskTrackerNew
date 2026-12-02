@@ -23,9 +23,10 @@ export function NoteProvider({ children }: { children: ReactNode }) {
       deleteNote: remove,
       reorderNotes: (draggedId: string, targetId: string) => reorder(reorderById(notes, draggedId, targetId)),
       refreshNotes: refresh,
-      addNote: (note: Omit<Note, "id" | "createdAt" | "updatedAt">) => {
+      addNote: async (note: Omit<Note, "id" | "createdAt" | "updatedAt">) => {
         const now = new Date().toISOString()
-        return create({ ...note, id: generateId(), createdAt: now, updatedAt: now })
+        const id = generateId()
+        return (await create({ ...note, id, createdAt: now, updatedAt: now })) ? id : null
       },
     }),
     [notes, isLoaded, update, remove, reorder, refresh, create],

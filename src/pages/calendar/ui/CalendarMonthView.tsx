@@ -20,9 +20,7 @@ import { buildMonthGrid } from "@/shared/lib/calendarGrid"
 // Lives in pages/calendar, not widgets — it composes two sibling widgets
 // (calendar-grid + day-detail-panel + calendar-item-popover), and FSD
 // forbids widget-to-widget imports; a component whose whole job is
-// combining several widgets belongs at the page layer, which is allowed
-// to depend on widgets freely (established precedent in this project —
-// see GoalReminderSwapCard).
+// combining several widgets belongs at the page layer.
 // Plain props, not context, since CalendarProvider's context is read by
 // CalendarPage.tsx itself and threaded down from there.
 export function CalendarMonthView({

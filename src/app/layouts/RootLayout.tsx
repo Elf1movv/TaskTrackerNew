@@ -104,9 +104,7 @@ export function RootLayout() {
                           iPhone home-indicator strip under it (MobileNav). */}
                       <main className="flex-1 overflow-y-auto pb-[calc(4rem+max(0px,calc(env(safe-area-inset-bottom)-20px)))] md:pb-0">
                         <TopBar>
-                          {/* No bell on /today — that page has its own (with the
-                              same badge) on the goal/reminder swap card, see
-                              GoalReminderSwapCard.tsx. */}
+                          {/* Today already includes its own reminders view. */}
                           {location.pathname !== "/today" && <ReminderBell />}
                           <SettingsPanel email={user.email} onRestartOnboarding={onboarding.restart} />
                         </TopBar>

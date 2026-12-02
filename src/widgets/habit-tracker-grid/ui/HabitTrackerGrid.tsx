@@ -9,7 +9,6 @@ import { Button } from "@/shared/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group"
 import { GeneralHabitsList } from "./GeneralHabitsList"
 import { TodayHabitGroupCard } from "./TodayHabitGroupCard"
-import { useHabitViewMode, type HabitViewMode } from "../lib/habitViewMode"
 
 // Today's habit widget. Groups render in their shared server order: the
 // built-in General group (habits without a block) as a plain headerless list
@@ -23,7 +22,7 @@ export function HabitTrackerGrid({
   todayView,
 }: {
   habits: Habit[]
-  todayView?: { mode: HabitViewMode; onChange: (mode: HabitViewMode) => void }
+  todayView?: { mode: "list" | "grid"; onChange: (mode: "list" | "grid") => void }
 }) {
   const { habitGroups } = useHabitGroups()
   const [isAddingGroup, setIsAddingGroup] = useState(false)
@@ -31,7 +30,6 @@ export function HabitTrackerGrid({
   const general = habitGroups.find(group => group.isGeneral)
   const blocks = habitGroups.filter(group => !group.isGeneral)
   const generalHabits = general ? habits.filter(h => h.groupId === general.id) : []
-  const [viewMode, setViewMode] = useHabitViewMode()
   const { t } = useLanguage()
 
   const today = getTodayKey()
@@ -47,26 +45,26 @@ export function HabitTrackerGrid({
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            size="sm"
-            value={todayView?.mode ?? viewMode}
-            onValueChange={v => {
-              if (v !== "grid" && v !== "list") return
-              if (todayView) todayView.onChange(v)
-              else setViewMode(v)
-            }}
-          >
-            <ToggleGroupItem value="grid" aria-label={t("habits.viewGrid")} className="h-8 px-2.5 gap-1.5">
-              <LayoutGrid size={17} strokeWidth={1.75} />
-              <span className="text-meta">{t("habits.viewGrid")}</span>
-            </ToggleGroupItem>
-            <ToggleGroupItem value="list" aria-label={t("habits.viewList")} className="h-8 px-2.5 gap-1.5">
-              <List size={17} strokeWidth={1.75} />
-              <span className="text-meta">{t("habits.viewList")}</span>
-            </ToggleGroupItem>
-          </ToggleGroup>
+          {todayView && (
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              size="sm"
+              value={todayView.mode}
+              onValueChange={mode => {
+                if (mode === "grid" || mode === "list") todayView.onChange(mode)
+              }}
+            >
+              <ToggleGroupItem value="grid" aria-label={t("habits.viewGrid")} className="h-8 px-2.5 gap-1.5">
+                <LayoutGrid size={17} strokeWidth={1.75} />
+                <span className="text-meta">{t("habits.viewGrid")}</span>
+              </ToggleGroupItem>
+              <ToggleGroupItem value="list" aria-label={t("habits.viewList")} className="h-8 px-2.5 gap-1.5">
+                <List size={17} strokeWidth={1.75} />
+                <span className="text-meta">{t("habits.viewList")}</span>
+              </ToggleGroupItem>
+            </ToggleGroup>
+          )}
           {general && (
             <Button
               variant="outline"
@@ -102,7 +100,6 @@ export function HabitTrackerGrid({
                 key={group.id}
                 group={group}
                 habits={generalHabits}
-                viewMode={todayView ? "list" : viewMode}
                 isAdding={isAddingHabit}
                 onCloseAdding={() => setIsAddingHabit(false)}
               />
@@ -111,7 +108,6 @@ export function HabitTrackerGrid({
                 key={group.id}
                 group={group}
                 habits={habits.filter(h => h.groupId === group.id)}
-                viewMode={todayView ? "list" : viewMode}
               />
             ),
           )}

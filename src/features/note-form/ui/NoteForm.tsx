@@ -6,7 +6,17 @@ import { Textarea } from "@/shared/ui/textarea"
 import { Button } from "@/shared/ui/button"
 // Notes are undated on purpose (iteration 3): a dated "don't forget" is a
 // Reminder, so this form only asks for the text.
-export function NoteForm({ note, onDone }: { note?: Note; onDone: () => void }) {
+export function NoteForm({
+  note,
+  onDone,
+  onCreated,
+  focusDescription = false,
+}: {
+  note?: Note
+  onDone: () => void
+  onCreated?: (id: string) => void
+  focusDescription?: boolean
+}) {
   const { t } = useLanguage()
   const { addNote, updateNote } = useNotes()
   const [title, setTitle] = useState(note?.title ?? "")
@@ -17,16 +27,20 @@ export function NoteForm({ note, onDone }: { note?: Note; onDone: () => void }) 
     setSaving(true)
     const fields = { title: title.trim(), description: description.trim() || null }
     if (note) updateNote(note.id, fields)
-    else if (!(await addNote({ ...fields, archivedAt: null, completed: false }))) {
-      setSaving(false)
-      return
+    else {
+      const id = await addNote({ ...fields, archivedAt: null, completed: false })
+      if (!id) {
+        setSaving(false)
+        return
+      }
+      onCreated?.(id)
     }
     onDone()
   }
   return (
     <div className="bg-card border border-primary/25 rounded-xl p-5 space-y-3 min-w-0">
       <Input
-        autoFocus
+        autoFocus={!focusDescription}
         aria-label={t("notes.placeholder")}
         placeholder={t("notes.placeholder")}
         value={title}
@@ -34,6 +48,7 @@ export function NoteForm({ note, onDone }: { note?: Note; onDone: () => void }) 
         onChange={e => setTitle(e.target.value)}
       />
       <Textarea
+        autoFocus={focusDescription}
         aria-label={t("notes.description")}
         placeholder={t("notes.description")}
         value={description}

@@ -28,6 +28,12 @@ const ok = message => {
 const row = id => `document.querySelector('[data-note-id="${id}"]')`
 const rowButton = (id, label) => `${row(id)}?.querySelector('[aria-label="${label}"]')`
 const grip = id => rowButton(id, "Переместить заметку (стрелки вверх/вниз)")
+const board = "document.querySelector('[data-today-board]')"
+const pane = "document.querySelector('[data-note-pane-toggle]')"
+async function desktopNoteAction(id, label) {
+  await click(`${row(id)}?.querySelector('[data-note-select]')`)
+  await click(`document.querySelector('[data-note-detail="${id}"] [aria-label="${label}"]')`)
+}
 try {
   await send("Emulation.setDeviceMetricsOverride", {
     width: 1440,
@@ -54,6 +60,7 @@ try {
     await api("auth/sign-in/email", "POST", login)
     const session = await api("auth/get-session")
     assert.equal(session.user.email, login.email, "Refuse cleanup outside this QA account")
+    await evaluate(`localStorage.removeItem(${JSON.stringify("mytracker:desktop-today-layout:" + session.user.id)})`)
     for (const path of ["notes", "plans", "tasks", "goals"])
       for (const item of await api(path)) await api(`${path}/${item.id}`, "DELETE")
     await navigate("/today", "document.body.innerText.includes('Заметки')")
@@ -64,12 +71,34 @@ try {
     await saved(async () => (await api("notes")).length === 1)
     const first = (await api("notes"))[0]
     await wait(row(first.id))
-    assert(!(await evaluate("document.body.innerText.includes('Одна строка описания')")))
-    await click(`${row(first.id)}.querySelector('[aria-expanded]')`)
     await wait("document.body.innerText.includes('Одна строка описания')")
-    await click(`${row(first.id)}.querySelector('[aria-expanded]')`)
+    const bounds = key =>
+      `Array.from(${board}.children).find(e=>e.dataset.block==='${key}').getBoundingClientRect()`
+    await wait(`Math.abs(${bounds("reminders")}.right-${board}.getBoundingClientRect().right)<2`)
+    await screenshot("today-web-notebook-open")
+    await click(pane)
     assert(!(await evaluate("document.body.innerText.includes('Одна строка описания')")))
-    ok("Short description opens and closes")
+    assert(await evaluate(`Math.abs(${bounds("notes")}.top-${bounds("goals")}.top)<2 && Math.abs(${bounds("notes")}.top-${bounds("reminders")}.top)<2`))
+    assert(await evaluate(`Math.abs(${bounds("goals")}.right-${board}.getBoundingClientRect().right)<2`))
+    await screenshot("today-web-notebook-compact")
+    await navigate("/today", row(first.id))
+    assert.equal(await evaluate(`${pane}.getAttribute('aria-expanded')`), "false")
+    await click("document.querySelector('[data-today-arrange]')")
+    const position = "document.querySelector('[data-block=goals] select')"
+    await evaluate(`(() => { const select = ${position}; select.value = '0'; select.dispatchEvent(new Event('change', { bubbles: true })); })()`)
+    await wait(`${board}.dataset.leading === 'goals'`)
+    await click(button("Отмена"))
+    assert.equal(await evaluate(`${board}.dataset.leading`), "notes")
+    await click("document.querySelector('[data-today-arrange]')")
+    await evaluate(`(() => { const select = ${position}; select.value = '0'; select.dispatchEvent(new Event('change', { bubbles: true })); })()`)
+    await click(button("Готово"))
+    await click(pane)
+    await wait("document.body.innerText.includes('Одна строка описания')")
+    await navigate("/today", row(first.id))
+    assert.equal(await evaluate(`${board}.dataset.leading`), "goals")
+    await evaluate(`localStorage.removeItem(${JSON.stringify("mytracker:desktop-today-layout:" + session.user.id)})`)
+    await navigate("/today", row(first.id))
+    ok("Notebook expands, compacts, and remembers layout after reload")
     await click(rowButton(first.id, "Выполнить заметку"))
     await saved(async () => (await api("notes"))[0].completed)
     await navigate("/today", row(first.id))
@@ -129,17 +158,17 @@ try {
       deviceScaleFactor: 1,
       mobile: false,
     })
-    await click(rowButton(first.id, "Удалить заметку"))
+    await desktopNoteAction(first.id, "Удалить заметку")
     await click(
       "[...document.querySelectorAll('[role=alertdialog] button')].find(e=>e.textContent==='Отмена')",
     )
     assert.equal((await api("notes")).length, 2)
     ok("Cancel deletion preserves note")
-    await click(rowButton(first.id, "В архив"))
+    await desktopNoteAction(first.id, "В архив")
     await saved(async () => !!(await api("notes")).find(n => n.id === first.id).archivedAt)
     await click(button("Архив"))
     await wait(row(first.id))
-    await click(rowButton(first.id, "Восстановить"))
+    await desktopNoteAction(first.id, "Восстановить")
     await click(button("Актуальные"))
     await wait(row(first.id))
     ok("Archive and restore")
@@ -154,7 +183,7 @@ try {
       await navigate("/today", "document.body.innerText.includes('Заметки')")
       await click(button(tab))
       await wait(row(n.id))
-      await click(rowButton(n.id, "Удалить заметку"))
+      await desktopNoteAction(n.id, "Удалить заметку")
       await click(
         "[...document.querySelectorAll('[role=alertdialog] button')].find(e=>e.textContent==='Удалить')",
       )
@@ -168,7 +197,7 @@ try {
       archivedAt: null,
     })
     await navigate("/today", row(toMove.id))
-    await click(rowButton(toMove.id, "Перенести в задачи"))
+    await desktopNoteAction(toMove.id, "Перенести в задачи")
     await wait(
       "document.querySelector('input[placeholder=\"Что нужно сделать?\"]')?.value==='Заметка в задачу'",
     )

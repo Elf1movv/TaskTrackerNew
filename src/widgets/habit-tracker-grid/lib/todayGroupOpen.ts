@@ -3,7 +3,7 @@ import { useCallback, useState } from "react"
 // Today's habit blocks start collapsed (owner feedback 2026-11-08). Opening
 // or closing one is remembered per block for the current browser session
 // only — sessionStorage, deliberately not localStorage, so a new session
-// starts tidy again. try/catch for the same reason as habitViewMode.ts.
+// starts with the blocks collapsed.
 const STORAGE_KEY = "mytracker-today-habit-groups-open"
 
 function readOpenMap(): Record<string, boolean> {

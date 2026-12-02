@@ -1,0 +1,71 @@
+.workspace {
+  container-type: inline-size;
+}
+
+.board {
+  display: grid;
+  gap: var(--spacing-4, 1rem);
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container (min-width: 700px) {
+  .board[data-description-open="true"] {
+    grid-template-columns: minmax(0, 1fr) min(36%, 26rem);
+    grid-template-rows: min-content auto auto;
+  }
+
+  .board[data-description-open="true"]:is([data-leading="goals"], [data-leading="reminders"]) {
+    grid-template-columns: min(43%, 26rem) minmax(0, 1fr);
+  }
+
+  .board[data-description-open="true"][data-leading="habits"] {
+    grid-template-columns: min(61%, 39rem) minmax(0, 1fr);
+  }
+
+  .board[data-description-open="true"] > [data-slot="0"] {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+
+  .board[data-description-open="true"] > [data-slot="1"] {
+    grid-area: 1 / 2 / 2 / 3;
+  }
+
+  .board[data-description-open="true"] > [data-slot="2"] {
+    grid-area: 2 / 2 / 3 / 3;
+  }
+
+  .board[data-description-open="true"] > [data-slot="3"] {
+    grid-area: 3 / 1 / 4 / 3;
+  }
+
+  .board[data-description-open="true"] > :is([data-block="goals"], [data-block="reminders"]) {
+    width: 100%;
+    max-width: 26rem;
+  }
+
+  .board[data-description-open="true"] > :is([data-slot="1"], [data-slot="2"]) {
+    width: 100%;
+    justify-self: end;
+  }
+
+  .board[data-description-open="false"] {
+    --summary: min(29%, 26rem);
+  }
+
+  .board[data-description-open="false"][data-note-column="0"] {
+    grid-template-columns: minmax(0, 1fr) var(--summary) var(--summary);
+  }
+
+  .board[data-description-open="false"][data-note-column="1"] {
+    grid-template-columns: var(--summary) minmax(0, 1fr) var(--summary);
+  }
+
+  .board[data-description-open="false"][data-note-column="2"] {
+    grid-template-columns: var(--summary) var(--summary) minmax(0, 1fr);
+  }
+
+  .board[data-description-open="false"] > [data-block="habits"] {
+    grid-column: 1 / -1;
+  }
+}

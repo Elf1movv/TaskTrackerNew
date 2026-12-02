@@ -21,6 +21,7 @@ import { HabitIcon, useHabits, type Habit } from "@/entities/habit"
 import { PALETTE_COLORS } from "@/shared/lib/colors"
 import { useLanguage, type TranslationKey } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
+import { useIsMobile } from "@/shared/ui/use-mobile"
 import { cn } from "@/shared/ui/utils"
 import type { OnboardingController } from "../../model/useOnboarding"
 import { HABIT_PRESETS } from "../../model/steps"
@@ -161,6 +162,7 @@ function ViewSlider({ habits }: { habits: Habit[] }) {
 
 export function HabitFeaturesStep({ ob }: StepProps) {
   const { t } = useLanguage()
+  const mobile = useIsMobile()
   const { habits } = useHabits()
   const own = habits.find(h => h.id === ob.state.created.habitId)
   // The person's own habit first, then ready-made ones it isn't a copy of.
@@ -183,13 +185,24 @@ export function HabitFeaturesStep({ ob }: StepProps) {
         >
           {t("onboarding.habitFeatures.streakBody")}
         </FeatureRow>
-        <FeatureRow
-          icon={<LayoutGrid size={18} strokeWidth={1.75} className="text-primary" />}
-          title={t("onboarding.habitFeatures.viewsTitle")}
-        >
-          {t("onboarding.habitFeatures.viewsBody")}
-          <ViewSlider habits={examples} />
-        </FeatureRow>
+        {mobile ? (
+          <FeatureRow
+            icon={<LayoutGrid size={18} strokeWidth={1.75} className="text-primary" />}
+            title={t("onboarding.habitFeatures.viewsTitle")}
+          >
+            {t("onboarding.habitFeatures.viewsBody")}
+            <ViewSlider habits={examples} />
+          </FeatureRow>
+        ) : (
+          <div
+            className="flex flex-col gap-1.5 [&_button>div:last-child]:pr-0"
+            ref={element => element?.setAttribute("inert", "")}
+          >
+            {examples.map(habit => (
+              <HabitListRow key={habit.id} habit={habit} />
+            ))}
+          </div>
+        )}
         <FeatureRow
           icon={<Folder size={18} strokeWidth={1.75} style={{ color: PALETTE_COLORS[6] }} />}
           title={t("onboarding.habitFeatures.blocksTitle")}

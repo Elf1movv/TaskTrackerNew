@@ -5,9 +5,7 @@ const PERIOD_KEY = "mytracker-habit-period"
 const COLLAPSED_KEY = "mytracker-habit-collapsed"
 const PERIODS: HabitHistoryPeriod[] = ["day", "week", "month", "year"]
 
-// Same read/write-with-try/catch shape as habit-tracker-grid's
-// habitViewMode.ts: a per-device convenience, so a failed read just means the
-// default and a failed write just means it isn't remembered.
+// Storage failures fall back to the default without blocking the current view.
 function read(key: string): string | null {
   try {
     return localStorage.getItem(key)

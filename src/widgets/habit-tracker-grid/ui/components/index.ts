@@ -1,1 +1,1 @@
-export { HabitGridItem } from "./HabitGridItem"
+export { TodayHabitRow } from "./TodayHabitRow"

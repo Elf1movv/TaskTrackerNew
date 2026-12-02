@@ -5,6 +5,7 @@ import type { Reminder } from "@/entities/reminder"
 
 export interface TodayContextValue {
   goals: Goal[]
+  goalsLoaded: boolean
   habits: Habit[]
   reminders: Reminder[]
   remindersLoaded: boolean
