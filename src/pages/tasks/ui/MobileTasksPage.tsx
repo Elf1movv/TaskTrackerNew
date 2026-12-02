@@ -16,7 +16,7 @@ import { isCompletedToday, PRIORITY_COLORS, useTasks, type Task } from "@/entiti
 import { CategoryChips } from "@/features/category/manage-categories"
 import { TaskForm } from "@/features/task-form"
 import { TaskToggleCheckbox } from "@/features/toggle-task"
-import { useLocalDay } from "@/shared/lib/use-local-day"
+import { useLocalDay } from "@/shared/lib/date"
 import { formatDay, useLanguage } from "@/shared/lib/i18n"
 import { useIsOffline } from "@/shared/lib/pwa"
 import { Button } from "@/shared/ui/button"
