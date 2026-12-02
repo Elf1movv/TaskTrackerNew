@@ -1,11 +1,13 @@
 export const todayBlocks = ["notes", "focus", "habits"] as const
 export type TodayBlock = (typeof todayBlocks)[number]
 export type TodayFocusMode = "goals" | "reminders"
+export type TodayHabitView = "grid" | "list"
 
 export type MobileTodayLayout = {
   order: TodayBlock[]
   collapsed: TodayBlock[]
   focusMode?: TodayFocusMode
+  habitView?: TodayHabitView
 }
 
 function blockList(value: unknown): TodayBlock[] {
@@ -22,6 +24,7 @@ export function readMobileTodayLayout(key: string): MobileTodayLayout {
       collapsed: blockList(saved?.collapsed),
       focusMode:
         saved?.focusMode === "goals" || saved?.focusMode === "reminders" ? saved.focusMode : undefined,
+      habitView: saved?.habitView === "grid" ? "grid" : "list",
     }
   } catch {
     return { order: [...todayBlocks], collapsed: [] }

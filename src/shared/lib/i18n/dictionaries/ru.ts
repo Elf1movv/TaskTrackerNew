@@ -287,8 +287,6 @@ export const ru: Record<keyof typeof en, string> = {
   "today.closeBlock": "Свернуть {title}",
   "today.reorderBlock": "Переместить блок «{title}»",
   "today.openToStart": "Разверните один из блоков, чтобы начать",
-  "today.doneHabits": "Выполнено · {count}",
-  "today.allHabitsDone": "Все привычки на сегодня выполнены",
   "today.manageHabits": "Управление привычками",
   "today.loadingHabits": "Загружаем привычки…",
   "today.markHabit": "Отметить «{title}»",

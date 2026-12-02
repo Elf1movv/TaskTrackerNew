@@ -285,8 +285,6 @@ export const en = {
   "today.closeBlock": "Collapse {title}",
   "today.reorderBlock": "Move the {title} card",
   "today.openToStart": "Expand a card to get started",
-  "today.doneHabits": "Completed · {count}",
-  "today.allHabitsDone": "All habits for today are complete",
   "today.manageHabits": "Manage habits",
   "today.loadingHabits": "Loading habits…",
   "today.markHabit": "Mark {title} complete",

@@ -254,7 +254,7 @@ export function MobileToday({
               <MobileTodayHabits
                 habits={habits}
                 today={today}
-                spotlightHabitId={spotlightHabitId}
+                view={layout.habitView ?? "list"}
                 offline={offline}
                 onEdit={id => setPanel({ kind: "editHabit", id })}
                 onManage={() => setPanel({ kind: "manage" })}
@@ -281,7 +281,15 @@ export function MobileToday({
             {panel.kind === "reminder" && <ReminderForm embedded onDone={closePanel} />}
             {panel.kind === "habit" && <HabitForm onDone={closePanel} />}
             {editingHabit && <HabitForm habit={editingHabit} onDone={closePanel} />}
-            {preferencesEditor && <HabitTrackerGrid habits={habits} />}
+            {preferencesEditor && (
+              <HabitTrackerGrid
+                habits={habits}
+                todayView={{
+                  mode: layout.habitView ?? "list",
+                  onChange: habitView => changeLayout({ ...layout, habitView }),
+                }}
+              />
+            )}
           </SheetContent>
         )}
       </Sheet>

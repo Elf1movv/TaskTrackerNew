@@ -1,21 +1,22 @@
-import { useState } from "react"
-import { Check, ChevronDown, Pencil, Settings2 } from "lucide-react"
+import { Check, Pencil, Settings2 } from "lucide-react"
 import { getStreak, HabitIcon, hasCompletion, useHabits, type Habit } from "@/entities/habit"
+import { HabitCard } from "@/features/habit-card"
 import { getHabitGroupTitle, useHabitGroups } from "@/entities/habit-group"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
+import type { TodayHabitView } from "../../lib/mobileTodayLayout"
 
 export function MobileTodayHabits({
   habits,
   today,
-  spotlightHabitId,
+  view,
   offline,
   onEdit,
   onManage,
 }: {
   habits: Habit[]
   today: string
-  spotlightHabitId?: string
+  view: TodayHabitView
   offline: boolean
   onEdit: (id: string) => void
   onManage: () => void
@@ -23,10 +24,21 @@ export function MobileTodayHabits({
   const { t } = useLanguage()
   const { isLoaded, toggleHabit } = useHabits()
   const { habitGroups } = useHabitGroups()
-  const [showDone, setShowDone] = useState(false)
-  const pending = habits.filter(habit => !hasCompletion(habit, today))
-  const done = habits.filter(habit => hasCompletion(habit, today) && habit.id !== spotlightHabitId)
-  const spotlightDone = habits.find(habit => habit.id === spotlightHabitId && hasCompletion(habit, today))
+
+  function editButton(habit: Habit, className: string) {
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        className={className}
+        disabled={offline}
+        aria-label={t("today.editHabit", { title: habit.title })}
+        onClick={() => onEdit(habit.id)}
+      >
+        <Pencil size={15} />
+      </Button>
+    )
+  }
 
   function row(habit: Habit) {
     const marked = hasCompletion(habit, today)
@@ -37,7 +49,10 @@ export function MobileTodayHabits({
         key={habit.id}
         data-today-habit={habit.id}
         data-onboarding-habit={habit.id}
-        className="flex min-w-0 items-center gap-1 border-b border-border last:border-b-0"
+        className="flex min-w-0 items-center gap-1 rounded-md border-b border-border last:border-b-0"
+        style={
+          marked ? { backgroundColor: `color-mix(in srgb, ${habit.color} 13%, var(--card))` } : undefined
+        }
       >
         <button
           type="button"
@@ -57,13 +72,7 @@ export function MobileTodayHabits({
           </span>
         </button>
         <div className="min-w-0 flex-1 py-2">
-          <p
-            className={
-              "text-sm font-bold [overflow-wrap:anywhere] " + (marked ? "text-tertiary line-through" : "")
-            }
-          >
-            {habit.title}
-          </p>
+          <p className={"text-sm font-bold [overflow-wrap:anywhere]"}>{habit.title}</p>
           <p className="flex flex-wrap items-center gap-x-1.5 text-meta text-muted-foreground">
             <span className="inline-flex items-center gap-1">
               <span
@@ -80,58 +89,39 @@ export function MobileTodayHabits({
             </span>
           </p>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          className="size-11 shrink-0"
-          disabled={offline}
-          aria-label={t("today.editHabit", { title: habit.title })}
-          onClick={() => onEdit(habit.id)}
-        >
-          <Pencil size={15} />
-        </Button>
+        {editButton(habit, "size-11 shrink-0")}
       </div>
     )
   }
 
   return (
-    <div className="min-w-0 space-y-3 px-2 py-2">
+    <div data-today-habit-view={view} className="min-w-0 space-y-3 px-2 py-2">
       {!isLoaded && !offline ? (
         <p className="p-3 text-meta text-muted-foreground" role="status">
           {t("today.loadingHabits")}
         </p>
-      ) : (
-        <>
-          {pending.length > 0 || spotlightDone ? (
-            <div>
-              {pending.map(row)}
-              {spotlightDone && row(spotlightDone)}
+      ) : habits.length === 0 ? (
+        <p className="p-2 text-sm text-muted-foreground">{t("habits.group.noneToday")}</p>
+      ) : view === "grid" ? (
+        <div className="grid grid-cols-2 gap-2">
+          {habits.map(habit => (
+            <div
+              key={habit.id}
+              data-today-habit={habit.id}
+              data-onboarding-habit={habit.id}
+              className="relative min-w-0"
+            >
+              <HabitCard habit={habit} dateKey={today} disabled={offline} />
+              {editButton(habit, "absolute right-0 top-0 size-11")}
             </div>
-          ) : (
-            <p className="p-2 text-sm text-muted-foreground">
-              {t(done.length ? "today.allHabitsDone" : "habits.group.noneToday")}
-            </p>
-          )}
-          {done.length > 0 && (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                aria-expanded={showDone}
-                data-today-show-done
-                className="min-h-11 w-full justify-between"
-                onClick={() => setShowDone(value => !value)}
-              >
-                {t("today.doneHabits", { count: done.length })}
-                <ChevronDown size={16} className={showDone ? "rotate-180" : undefined} />
-              </Button>
-              {showDone && <div>{done.map(row)}</div>}
-            </>
-          )}
-        </>
+          ))}
+        </div>
+      ) : (
+        <div>{habits.map(row)}</div>
       )}
       <Button
         type="button"
+        data-today-manage-habits
         variant="ghost"
         className="min-h-11 w-full justify-start text-muted-foreground"
         onClick={onManage}

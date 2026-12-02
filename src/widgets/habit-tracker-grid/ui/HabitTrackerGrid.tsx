@@ -9,7 +9,7 @@ import { Button } from "@/shared/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group"
 import { GeneralHabitsList } from "./GeneralHabitsList"
 import { TodayHabitGroupCard } from "./TodayHabitGroupCard"
-import { useHabitViewMode } from "../lib/habitViewMode"
+import { useHabitViewMode, type HabitViewMode } from "../lib/habitViewMode"
 
 // Today's habit widget. Groups render in their shared server order: the
 // built-in General group (habits without a block) as a plain headerless list
@@ -18,7 +18,13 @@ import { useHabitViewMode } from "../lib/habitViewMode"
 // the blocks — drag a block across it, or drag the list by its empty space
 // (owner request 2026-11-08: no extra handle). "Add habit" here adds a habit
 // without a block; a named block's own "+" adds into that block.
-export function HabitTrackerGrid({ habits }: { habits: Habit[] }) {
+export function HabitTrackerGrid({
+  habits,
+  todayView,
+}: {
+  habits: Habit[]
+  todayView?: { mode: HabitViewMode; onChange: (mode: HabitViewMode) => void }
+}) {
   const { habitGroups } = useHabitGroups()
   const [isAddingGroup, setIsAddingGroup] = useState(false)
   const [isAddingHabit, setIsAddingHabit] = useState(false)
@@ -45,8 +51,12 @@ export function HabitTrackerGrid({ habits }: { habits: Habit[] }) {
             type="single"
             variant="outline"
             size="sm"
-            value={viewMode}
-            onValueChange={v => v && setViewMode(v as "grid" | "list")}
+            value={todayView?.mode ?? viewMode}
+            onValueChange={v => {
+              if (v !== "grid" && v !== "list") return
+              if (todayView) todayView.onChange(v)
+              else setViewMode(v)
+            }}
           >
             <ToggleGroupItem value="grid" aria-label={t("habits.viewGrid")} className="h-8 px-2.5 gap-1.5">
               <LayoutGrid size={17} strokeWidth={1.75} />
@@ -92,7 +102,7 @@ export function HabitTrackerGrid({ habits }: { habits: Habit[] }) {
                 key={group.id}
                 group={group}
                 habits={generalHabits}
-                viewMode={viewMode}
+                viewMode={todayView ? "list" : viewMode}
                 isAdding={isAddingHabit}
                 onCloseAdding={() => setIsAddingHabit(false)}
               />
@@ -101,7 +111,7 @@ export function HabitTrackerGrid({ habits }: { habits: Habit[] }) {
                 key={group.id}
                 group={group}
                 habits={habits.filter(h => h.groupId === group.id)}
-                viewMode={viewMode}
+                viewMode={todayView ? "list" : viewMode}
               />
             ),
           )}
