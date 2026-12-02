@@ -3,25 +3,16 @@ import { getStreak, HabitIcon, useHabits, type Habit } from "@/entities/habit"
 import { getTodayKey } from "@/shared/lib/date"
 import { useLanguage } from "@/shared/lib/i18n"
 
-export function HabitCard({
-  habit,
-  dateKey,
-  disabled,
-}: {
-  habit: Habit
-  dateKey?: string
-  disabled?: boolean
-}) {
+export function HabitCard({ habit }: { habit: Habit }) {
   const { toggleHabit } = useHabits()
   const { t } = useLanguage()
-  const today = dateKey ?? getTodayKey()
+  const today = getTodayKey()
   const doneToday = habit.completedDates.includes(today)
   const streak = getStreak(habit.completedDates, habit.activeDays)
 
   return (
     <button
       type="button"
-      disabled={disabled}
       onClick={() => toggleHabit(habit.id, today)}
       className="w-full h-full min-h-[150px] p-3.5 rounded-xl border shadow-card text-left transition active:scale-[0.98] flex flex-col items-start gap-2.5"
       aria-pressed={doneToday}

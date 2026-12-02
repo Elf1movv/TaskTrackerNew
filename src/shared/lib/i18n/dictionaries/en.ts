@@ -290,6 +290,10 @@ export const en = {
   "today.markHabit": "Mark {title} complete",
   "today.undoHabit": "Unmark {title}",
   "today.editHabit": "Edit {title}",
+  "today.week.done": "completed",
+  "today.week.unscheduled": "not scheduled",
+  "today.week.missed": "missed",
+  "today.week.pending": "not marked yet",
   "today.showGoals": "Show goals",
 
   "calendar.noTasksScheduled": "No plans for this day",

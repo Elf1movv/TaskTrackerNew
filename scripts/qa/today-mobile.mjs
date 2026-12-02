@@ -42,6 +42,9 @@ async function reload() {
 let disposable = false
 let layoutKey
 let previousLayout
+let namedGroup
+let emptyGroup
+let weeklyHabit
 try {
   const session = await api("auth/get-session")
   assert.match(session?.user?.email ?? "", /^independence-[a-f0-9-]+@example\.invalid$/, "Disposable QA session required")
@@ -49,6 +52,12 @@ try {
   layoutKey = JSON.stringify("mytracker:today-layout:" + session.user.id)
   previousLayout = await evaluate(`localStorage.getItem(${layoutKey})`)
   await evaluate(`localStorage.removeItem(${layoutKey})`)
+  namedGroup = await api("habit-groups", "POST", { id: randomUUID(), title: "QA morning", icon: "☀️", color: "#f59e0b" })
+  emptyGroup = await api("habit-groups", "POST", { id: randomUUID(), title: "QA empty", icon: "☾", color: "#818cf8" })
+  weeklyHabit = await api("habits", "POST", {
+    id: randomUUID(), title: "QA weekly", icon: "☀️", color: "#f59e0b",
+    activeDays: [await evaluate("new Date().getDay()")], completedDates: [], groupId: namedGroup.id,
+  })
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
   await navigate("/today", element(page))
   const initial = await evaluate(order)
@@ -105,15 +114,29 @@ try {
   const habitOrder = "[...document.querySelectorAll('[data-today-habit]')].map(e=>e.dataset.todayHabit)"
   await wait(check)
   const originalOrder = await evaluate(habitOrder)
+  const groups = "[...document.querySelectorAll('[data-today-habit-group]')].map(e=>e.dataset.todayHabitGroup)"
+  const originalGroups = await evaluate(groups)
+  assert(originalGroups.length > 0)
+  assert(originalGroups.includes(namedGroup.id))
+  assert(!originalGroups.includes(emptyGroup.id))
+  assert(await evaluate(element(habitRow) + ".closest('[data-today-habit-group]') !== null"))
   await click(check)
   await saved(async () => (await findHabit())?.completedDates.length === 1)
   await wait(check + "?.getAttribute('aria-pressed') === 'true'")
+  await wait(element(habitRow) + ".dataset.todayHabitCompleted === 'true'")
   assert.deepEqual(await evaluate(habitOrder), originalOrder)
   const manage = () => element(block("habits") + " [data-today-manage-habits]")
   const view = mode => element(block("habits") + ` [data-today-habit-view="${mode}"]`)
   await click(manage())
+  await wait(`document.querySelector('[role=dialog]')?.textContent.includes('QA empty')`)
   await click(element('[role=dialog] button[aria-label="Плитка"]'))
   await wait(view("grid"))
+  assert.deepEqual(await evaluate(groups), originalGroups)
+  const week = element(habitRow)
+  assert.equal(await evaluate(week + ".querySelectorAll('[data-today-week-mark]').length"), 7)
+  assert.equal(await evaluate(week + ".querySelector('[data-today-week-current]').dataset.todayWeekMark"), "done")
+  const weeklyTile = element(`[data-today-habit="${weeklyHabit.id}"]`)
+  assert.equal(await evaluate(weeklyTile + ".querySelectorAll('[data-today-week-mark=unscheduled]').length"), 6)
   await reload()
   await wait(view("grid"))
   await wait(check + "?.getAttribute('aria-pressed') === 'true'")
@@ -121,9 +144,12 @@ try {
   await click(check)
   await saved(async () => (await findHabit())?.completedDates.length === 0)
   await wait(check + "?.getAttribute('aria-pressed') === 'false'")
+  await wait(week + ".querySelector('[data-today-week-current]')?.dataset.todayWeekMark === 'missed'")
   await click(manage())
   await click(element('[role=dialog] button[aria-label="Список"]'))
   await wait(view("list"))
+  assert.deepEqual(await evaluate(groups), originalGroups)
+  assert.equal(await evaluate("document.querySelectorAll('[data-today-week-mark]').length"), 0)
   await reload()
   await wait(view("list"))
   await screenshot("today-mobile-checklist")
@@ -140,6 +166,9 @@ try {
       else if (previousLayout !== undefined) await evaluate(`localStorage.setItem(${layoutKey}, ${JSON.stringify(previousLayout)})`)
       const fixture = (await api("habits")).find(habit => habit.title === habitTitle)
       if (fixture) await api("habits/" + fixture.id, "DELETE")
+      if (weeklyHabit) await api("habits/" + weeklyHabit.id, "DELETE")
+      if (namedGroup) await api("habit-groups/" + namedGroup.id, "DELETE")
+      if (emptyGroup) await api("habit-groups/" + emptyGroup.id, "DELETE")
     }
   } finally {
     close()

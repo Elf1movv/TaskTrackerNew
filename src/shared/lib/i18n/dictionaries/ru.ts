@@ -292,6 +292,10 @@ export const ru: Record<keyof typeof en, string> = {
   "today.markHabit": "Отметить «{title}»",
   "today.undoHabit": "Снять отметку «{title}»",
   "today.editHabit": "Изменить «{title}»",
+  "today.week.done": "выполнено",
+  "today.week.unscheduled": "вне расписания",
+  "today.week.missed": "пропущено",
+  "today.week.pending": "ещё не отмечено",
   "today.showGoals": "Показать цели",
 
   "calendar.noTasksScheduled": "На этот день планов нет",
