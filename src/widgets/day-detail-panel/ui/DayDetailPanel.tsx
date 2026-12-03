@@ -93,14 +93,19 @@ export function DayDetailPanel({
       </div>
 
       <InlineDayForm open={isAddingTask} compact={compact}>
-        <PlanForm defaultDate={dueDate} onDone={() => setIsAddingTask(false)} />
+        <PlanForm defaultDate={dueDate} confirmedSave={!compact} onDone={() => setIsAddingTask(false)} />
       </InlineDayForm>
 
       {tasks.length > 0 ? (
         <div className="space-y-3 mb-6">
           {tasks.map(task =>
             editingTaskId === task.id ? (
-              <PlanForm key={task.id} plan={task} onDone={() => setEditingTaskId(null)} />
+              <PlanForm
+                key={task.id}
+                plan={task}
+                confirmedSave={!compact}
+                onDone={() => setEditingTaskId(null)}
+              />
             ) : (
               <DayPlanRow
                 key={task.id}
@@ -156,7 +161,11 @@ export function DayDetailPanel({
       </div>
 
       <InlineDayForm open={isAddingReminder} compact={compact}>
-        <ReminderForm lockedDate={dueDate} onDone={() => setIsAddingReminder(false)} />
+        <ReminderForm
+          lockedDate={dueDate}
+          confirmedSave={!compact}
+          onDone={() => setIsAddingReminder(false)}
+        />
       </InlineDayForm>
 
       {reminders.length > 0 ? (
@@ -165,6 +174,7 @@ export function DayDetailPanel({
             editingReminderId === reminder.id ? (
               <ReminderForm
                 key={reminder.id}
+                confirmedSave={!compact}
                 reminder={reminder}
                 lockedDate={dueDate}
                 onDone={() => setEditingReminderId(null)}

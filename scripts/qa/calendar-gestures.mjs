@@ -38,6 +38,70 @@ try {
     mobile: false,
   })
   await send("Emulation.setTouchEmulationEnabled", { enabled: false })
+  const shelfToggle = "document.querySelector('[data-plan-hold] > button')"
+  const weekButton = "document.querySelector('[data-calendar-desktop] [data-calendar-mode-button=week]')"
+  const dateButton = "document.querySelector('[data-calendar-desktop] h1 button')"
+  const untimed =
+    "[...document.querySelectorAll('[data-all-day-strip] button')].find(e=>e.textContent.includes('План выбранного дня'))"
+  await navigate("/calendar?view=week&date=2030-01-15", untimed)
+  assert.equal(await evaluate(`${shelfToggle}.getAttribute('aria-expanded')`), "false")
+  assert.equal(await evaluate(`${weekButton}.getAttribute('aria-pressed')`), "true")
+  assert.equal(await evaluate(`(${untimed}).closest('[data-plan-day]').dataset.planDay`), "2030-01-15")
+  assert.equal(
+    await evaluate("document.querySelector('[data-calendar-toolbar]').innerText.includes('Новый план')"),
+    true,
+  )
+  await click(untimed)
+  await wait(`document.querySelector('[role=dialog] input[placeholder="Что запланировать?"]')`)
+  await fill('[role="dialog"] textarea', "Черновик после ошибки календаря")
+  await evaluate(`(() => {
+    const fetch = window.fetch
+    window.fetch = (input, init) => {
+      if (init?.method === 'PATCH' && String(input).includes('/api/plans/')) {
+        window.fetch = fetch
+        return Promise.resolve(new Response('{"error":"QA"}', {status:500, headers:{'Content-Type':'application/json'}}))
+      }
+      return fetch(input, init)
+    }
+  })()`)
+  await click(button("Сохранить"))
+  await wait(`document.querySelector('[role="dialog"] [role="alert"]')`)
+  assert.equal(
+    await evaluate(`document.querySelector('[role="dialog"] textarea').value`),
+    "Черновик после ошибки календаря",
+  )
+  await click(button("Сохранить"))
+  await saved(async () =>
+    (await api("plans")).some(plan => plan.description === "Черновик после ошибки календаря"),
+  )
+  await wait("!document.querySelector('[role=dialog]')")
+  ok("Desktop plan editing keeps the draft after a failed save and retries")
+  await click(dateButton)
+  await fill('[role="dialog"] input[type="date"]', "2030-01-16")
+  await click("document.querySelector('[role=dialog] button[type=submit]')")
+  await wait("location.search.includes('view=week') && location.search.includes('2030-01-16')")
+  ok("Desktop week has a compact header, an actionable date and untimed plans in their day columns")
+  await send("Emulation.setDeviceMetricsOverride", {
+    width: 1280,
+    height: 800,
+    deviceScaleFactor: 1,
+    mobile: false,
+  })
+  const gridFits = `(() => {
+    const header = document.querySelector('[data-week-day="2030-01-16"]').getBoundingClientRect()
+    const day = document.querySelector('[data-calendar-day="2030-01-16"]').getBoundingClientRect()
+    const grid = document.querySelector('[data-calendar-day]').parentElement.parentElement
+    return Math.abs(header.x - day.x) < 1 && grid.scrollWidth <= grid.clientWidth
+  })()`
+  await wait(gridFits)
+  await screenshot("calendar-desktop-wide-week")
+  await send("Emulation.setDeviceMetricsOverride", {
+    width: 1440,
+    height: 1200,
+    deviceScaleFactor: 1,
+    mobile: false,
+  })
+  ok("All seven desktop columns fit and line up with their headers at 1280px")
   const plan = (await api("plans")).find(p => p.title === "План 20 минут")
   assert(plan)
   await api(`plans/${plan.id}`, "PATCH", {
@@ -69,6 +133,7 @@ try {
   ok("Drag from timeline to On hold")
   const held =
     "[...document.querySelectorAll('[data-plan-hold] button')].find(e=>e.textContent.includes('План 20 минут'))"
+  await click(shelfToggle)
   await wait(held)
   const fromHold = await evaluate(
     `(()=>{(${held}).scrollIntoView({block:'center'});const r=document.querySelector('[data-calendar-day="2030-01-17"]').getBoundingClientRect();return {x:r.x+r.width/2,y:r.top+15*64}})()`,

@@ -23,9 +23,11 @@ export type CalendarItemDraft =
 export function CalendarItemPopover({
   draft,
   onClose,
+  confirmedSave = false,
 }: {
   draft: CalendarItemDraft | null
   onClose: () => void
+  confirmedSave?: boolean
 }) {
   const { t } = useLanguage()
 
@@ -63,6 +65,7 @@ export function CalendarItemPopover({
             {type === "task" ? (
               <PlanForm
                 embedded
+                confirmedSave={confirmedSave}
                 defaultDate={formatDateKey(draft.day)}
                 defaultTime={draft.defaultTime}
                 defaultEndTime={draft.defaultEndTime}
@@ -71,6 +74,7 @@ export function CalendarItemPopover({
             ) : (
               <ReminderForm
                 embedded
+                confirmedSave={confirmedSave}
                 lockedDate={formatDateKey(draft.day)}
                 defaultTime={draft.defaultTime}
                 onDone={onClose}
@@ -79,11 +83,14 @@ export function CalendarItemPopover({
           </>
         )}
 
-        {draft?.mode === "edit-plan" && <PlanForm embedded plan={draft.task} onDone={onClose} />}
+        {draft?.mode === "edit-plan" && (
+          <PlanForm embedded confirmedSave={confirmedSave} plan={draft.task} onDone={onClose} />
+        )}
 
         {draft?.mode === "edit-reminder" && (
           <ReminderForm
             embedded
+            confirmedSave={confirmedSave}
             reminder={draft.reminder}
             onDone={onClose}
             onDelete={() => {

@@ -9,6 +9,9 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
   const {
     items: reminders,
     isLoaded,
+    hasSnapshot,
+    loadFailed,
+    refresh,
     create,
     update,
     remove,
@@ -16,13 +19,14 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
 
   const addReminder = useCallback(
     (reminder: Omit<Reminder, "id" | "updatedAt" | "completedAt">) => {
-      create({ ...reminder, id: generateId(), completedAt: null, updatedAt: new Date().toISOString() })
+      return create({ ...reminder, id: generateId(), completedAt: null, updatedAt: new Date().toISOString() })
     },
     [create],
   )
 
   const updateReminder = useCallback(
-    (id: string, patch: Partial<Omit<Reminder, "id" | "updatedAt">>) => update(id, patch),
+    (id: string, patch: Partial<Omit<Reminder, "id" | "updatedAt">>, onResult?: (saved: boolean) => void) =>
+      update(id, patch, onResult),
     [update],
   )
 
@@ -43,8 +47,28 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo(
-    () => ({ reminders, isLoaded, addReminder, updateReminder, deleteReminder, toggleReminder }),
-    [reminders, isLoaded, addReminder, updateReminder, deleteReminder, toggleReminder],
+    () => ({
+      reminders,
+      isLoaded,
+      hasSnapshot,
+      loadFailed,
+      refreshReminders: refresh,
+      addReminder,
+      updateReminder,
+      deleteReminder,
+      toggleReminder,
+    }),
+    [
+      reminders,
+      isLoaded,
+      hasSnapshot,
+      loadFailed,
+      refresh,
+      addReminder,
+      updateReminder,
+      deleteReminder,
+      toggleReminder,
+    ],
   )
 
   return <ReminderContext.Provider value={value}>{children}</ReminderContext.Provider>

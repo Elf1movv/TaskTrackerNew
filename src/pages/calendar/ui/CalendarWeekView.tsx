@@ -1,13 +1,12 @@
 import { useState } from "react"
-import { format, isToday } from "date-fns"
+import { format, isSameDay, isToday } from "date-fns"
 import { selectRemindersOnDay, type Reminder } from "@/entities/reminder"
-import type { Goal } from "@/entities/goal"
-import type { Task as DeadlineTask } from "@/entities/task"
+import { isGoalDueOnDay, type Goal } from "@/entities/goal"
+import { isTaskOnDay, type Task as DeadlineTask } from "@/entities/task"
 import { isPlanOnDay, type CalendarEntry as Plan } from "@/entities/calendar-plan"
 import { buildWeekRange } from "@/shared/lib/calendarGrid"
 import { formatDateKey } from "@/shared/lib/date"
 import { getDateLocale, useLanguage } from "@/shared/lib/i18n"
-import { useIsMobile } from "@/shared/ui/use-mobile"
 import { AllDayStrip, HourGrid } from "@/widgets/calendar-timeline"
 import { CalendarItemPopover, type CalendarItemDraft } from "@/widgets/calendar-item-popover"
 
@@ -35,18 +34,19 @@ export function CalendarWeekView({
   onRescheduleTaskTime,
   onResizePlan,
   onOpenDay,
+  readOnly = false,
 }: {
   anchorDate: Date
   allPlans: Plan[]
   allReminders: Reminder[]
   allDeadlines: DeadlineTask[]
   allGoals: Goal[]
-  onRescheduleTaskTime: (taskId: string, day: Date, time: string) => void
+  onRescheduleTaskTime: (taskId: string, day: Date, time: string | null) => void
   onResizePlan: (taskId: string, endTime: string) => void
   onOpenDay: (day: Date, from: DOMRect) => void
+  readOnly?: boolean
 }) {
   const { language, t } = useLanguage()
-  const compact = useIsMobile()
   const locale = getDateLocale(language)
   const [draft, setDraft] = useState<CalendarItemDraft | null>(null)
 
@@ -64,6 +64,15 @@ export function CalendarWeekView({
       reminders: selectRemindersOnDay(allReminders, dayKey).filter(reminder => reminder.time),
     }
   })
+  const empty = days.every(day => {
+    const key = formatDateKey(day)
+    return (
+      !allPlans.some(plan => isPlanOnDay(plan, key)) &&
+      !selectRemindersOnDay(allReminders, key).length &&
+      !allDeadlines.some(task => isTaskOnDay(task, key)) &&
+      !allGoals.some(goal => isGoalDueOnDay(goal, key))
+    )
+  })
 
   // Week has 7 day arrays, not Day's single one — look items up directly
   // in the full collections by id rather than a per-column array.
@@ -80,59 +89,73 @@ export function CalendarWeekView({
   }
 
   return (
-    <div className="min-w-0">
-      <div className="flex mb-1">
-        <div className={`${compact ? "w-7" : "w-12"} shrink-0`} />
-        <div className="flex-1 grid grid-cols-7 min-w-0">
-          {days.map(day => (
-            <button
-              key={day.toISOString()}
-              type="button"
-              data-week-day={formatDateKey(day)}
-              onClick={e => onOpenDay(day, e.currentTarget.getBoundingClientRect())}
-              aria-label={t("calendar.openDay", { day: format(day, "EEEE d MMMM", { locale }) })}
-              className="text-center min-w-0 rounded-md py-0.5 hover:bg-fill transition-colors"
-            >
-              <div
-                className={`tabular-nums text-caption uppercase tracking-wider font-bold ${
-                  isToday(day) ? "text-primary" : "text-tertiary"
-                }`}
+    <div className="min-w-0 space-y-3">
+      {empty && (
+        <p className="rounded-lg border border-border bg-card px-3 py-2 text-sm text-muted-foreground">
+          {t("calendar.agendaEmpty")}
+        </p>
+      )}
+      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
+        <div className="flex overflow-hidden border-b border-border [scrollbar-gutter:stable]">
+          <div className="w-12 shrink-0" />
+          <div className="flex-1 grid grid-cols-7 min-w-0">
+            {days.map(day => (
+              <button
+                key={day.toISOString()}
+                type="button"
+                data-week-day={formatDateKey(day)}
+                onClick={e => onOpenDay(day, e.currentTarget.getBoundingClientRect())}
+                aria-label={t("calendar.openDay", { day: format(day, "EEEE d MMMM", { locale }) })}
+                aria-current={isToday(day) ? "date" : undefined}
+                className={`min-w-0 border-l border-border py-1 text-center transition-colors hover:bg-fill ${isSameDay(day, anchorDate) ? "bg-primary-soft" : ""}`}
               >
-                {format(day, compact ? "EEEEEE" : "EEE", { locale })}
-              </div>
-              <div
-                className={`inline-flex items-center justify-center size-7 rounded-full text-sm font-bold ${
-                  isToday(day) ? "bg-primary text-primary-foreground" : ""
-                }`}
-              >
-                {format(day, "d")}
-              </div>
-            </button>
-          ))}
+                <div
+                  className={`tabular-nums text-caption uppercase tracking-wider font-bold ${
+                    isToday(day) ? "text-primary" : "text-tertiary"
+                  }`}
+                >
+                  {format(day, "EEE", { locale })}
+                </div>
+                <div
+                  className={`inline-flex items-center justify-center size-7 rounded-full text-sm font-bold ${
+                    isToday(day) ? "bg-primary text-primary-foreground" : ""
+                  }`}
+                >
+                  {format(day, "d")}
+                </div>
+              </button>
+            ))}
+          </div>
         </div>
+
+        <AllDayStrip
+          days={days}
+          reminders={allReminders}
+          deadlines={allDeadlines}
+          goals={allGoals}
+          onEditReminder={openEditReminder}
+          untimedPlans={{
+            plans: allPlans,
+            onEdit: openEditPlan,
+            onReschedule: onRescheduleTaskTime,
+            readOnly,
+          }}
+        />
+
+        <HourGrid
+          columns={hourGridColumns}
+          wide
+          readOnly={readOnly}
+          onEditPlan={openEditPlan}
+          onEditReminder={openEditReminder}
+          onReschedulePlan={onRescheduleTaskTime}
+          onResizePlan={onResizePlan}
+          onCreateDraft={(day, startTime, endTime) => {
+            setDraft({ mode: "create", day, defaultTime: startTime, defaultEndTime: endTime })
+          }}
+        />
       </div>
-
-      <AllDayStrip
-        days={days}
-        compact={compact}
-        reminders={allReminders}
-        deadlines={allDeadlines}
-        goals={allGoals}
-        onEditReminder={openEditReminder}
-      />
-
-      <HourGrid
-        columns={hourGridColumns}
-        compact={compact}
-        onEditPlan={openEditPlan}
-        onEditReminder={openEditReminder}
-        onReschedulePlan={onRescheduleTaskTime}
-        onResizePlan={onResizePlan}
-        onCreateDraft={(day, startTime, endTime) => {
-          setDraft({ mode: "create", day, defaultTime: startTime, defaultEndTime: endTime })
-        }}
-      />
-      <CalendarItemPopover draft={draft} onClose={closeDraft} />
+      <CalendarItemPopover draft={draft} onClose={closeDraft} confirmedSave />
     </div>
   )
 }

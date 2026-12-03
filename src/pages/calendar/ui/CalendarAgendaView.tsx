@@ -122,7 +122,12 @@ export function CalendarAgendaView({
             time: task.time,
             element:
               editing?.kind === "task" && editing.id === task.id ? (
-                <PlanForm key={task.id} plan={task} onDone={() => setEditing(null)} />
+                <PlanForm
+                  key={task.id}
+                  plan={task}
+                  confirmedSave={!mobileView}
+                  onDone={() => setEditing(null)}
+                />
               ) : (
                 <DayPlanRow
                   key={task.id}
@@ -144,6 +149,7 @@ export function CalendarAgendaView({
               editing?.kind === "reminder" && editing.id === reminder.id ? (
                 <ReminderForm
                   key={reminder.id}
+                  confirmedSave={!mobileView}
                   reminder={reminder}
                   lockedDate={dayKey}
                   onDone={() => setEditing(null)}
@@ -184,7 +190,7 @@ export function CalendarAgendaView({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="ml-auto min-h-11"
+                  className={mobileView ? "ml-auto min-h-11" : "ml-auto"}
                   aria-label={t("calendar.openDay", { day: formatDay(group.day, language) })}
                   onClick={() => onOpenDay(group.day)}
                 >

@@ -5,12 +5,15 @@ import { PlanContext } from "./planContext"
 import type { CalendarPlan } from "./plan"
 const repository = createRestRepository<CalendarPlan>(`${import.meta.env.VITE_API_URL}/plans`)
 export function PlanProvider({ children }: { children: ReactNode }) {
-  const { items, isLoaded, create, update, remove, refresh } = usePersistedCollection(repository, "plan")
+  const { items, isLoaded, hasSnapshot, loadFailed, create, update, remove, refresh } =
+    usePersistedCollection(repository, "plan")
   const value = useMemo(() => {
     const plans = items.map(plan => ({ ...plan, dueDate: plan.date, completedAt: null }))
     return {
       plans,
       isLoaded,
+      hasSnapshot,
+      loadFailed,
       updatePlan: update,
       deletePlan: remove,
       refreshPlans: refresh,
@@ -24,6 +27,6 @@ export function PlanProvider({ children }: { children: ReactNode }) {
         void update(id, { completed: !plan.completed })
       },
     }
-  }, [items, isLoaded, create, update, remove, refresh])
+  }, [items, isLoaded, hasSnapshot, loadFailed, create, update, remove, refresh])
   return <PlanContext.Provider value={value}>{children}</PlanContext.Provider>
 }

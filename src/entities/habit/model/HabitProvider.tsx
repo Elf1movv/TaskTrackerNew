@@ -10,6 +10,8 @@ export function HabitProvider({ children }: { children: ReactNode }) {
   const {
     items: habits,
     isLoaded,
+    hasSnapshot,
+    loadFailed,
     isSynced,
     create,
     update,
@@ -97,6 +99,8 @@ export function HabitProvider({ children }: { children: ReactNode }) {
     () => ({
       habits,
       isLoaded,
+      hasSnapshot,
+      loadFailed,
       isSynced,
       addHabit,
       updateHabit,
@@ -109,6 +113,8 @@ export function HabitProvider({ children }: { children: ReactNode }) {
     [
       habits,
       isLoaded,
+      hasSnapshot,
+      loadFailed,
       isSynced,
       addHabit,
       updateHabit,

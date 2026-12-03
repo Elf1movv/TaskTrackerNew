@@ -60,7 +60,9 @@ try {
     await api("auth/sign-in/email", "POST", login)
     const session = await api("auth/get-session")
     assert.equal(session.user.email, login.email, "Refuse cleanup outside this QA account")
-    await evaluate(`localStorage.removeItem(${JSON.stringify("mytracker:desktop-today-layout:" + session.user.id)})`)
+    await evaluate(
+      `localStorage.removeItem(${JSON.stringify("mytracker:desktop-today-layout:" + session.user.id)})`,
+    )
     for (const path of ["notes", "plans", "tasks", "goals"])
       for (const item of await api(path)) await api(`${path}/${item.id}`, "DELETE")
     await navigate("/today", "document.body.innerText.includes('Заметки')")
@@ -78,14 +80,20 @@ try {
     await screenshot("today-web-notebook-open")
     await click(pane)
     assert(!(await evaluate("document.body.innerText.includes('Одна строка описания')")))
-    assert(await evaluate(`Math.abs(${bounds("notes")}.top-${bounds("goals")}.top)<2 && Math.abs(${bounds("notes")}.top-${bounds("reminders")}.top)<2`))
+    assert(
+      await evaluate(
+        `Math.abs(${bounds("notes")}.top-${bounds("goals")}.top)<2 && Math.abs(${bounds("notes")}.top-${bounds("reminders")}.top)<2`,
+      ),
+    )
     assert(await evaluate(`Math.abs(${bounds("goals")}.right-${board}.getBoundingClientRect().right)<2`))
     await screenshot("today-web-notebook-compact")
     await navigate("/today", row(first.id))
     assert.equal(await evaluate(`${pane}.getAttribute('aria-expanded')`), "false")
     await click("document.querySelector('[data-today-arrange]')")
     const position = "document.querySelector('[data-block=goals] select')"
-    await evaluate(`(() => { const select = ${position}; select.value = '0'; select.dispatchEvent(new Event('change', { bubbles: true })); })()`)
+    await evaluate(
+      `(() => { const select = ${position}; select.value = '0'; select.dispatchEvent(new Event('change', { bubbles: true })); })()`,
+    )
     await wait(`${board}.dataset.leading === 'goals'`)
     await click(button("Отмена"))
     assert.equal(await evaluate(`${board}.dataset.leading`), "notes")
@@ -100,7 +108,9 @@ try {
     await wait("document.body.innerText.includes('Одна строка описания')")
     await navigate("/today", row(first.id))
     assert.equal(await evaluate(`${board}.dataset.leading`), "goals")
-    await evaluate(`localStorage.removeItem(${JSON.stringify("mytracker:desktop-today-layout:" + session.user.id)})`)
+    await evaluate(
+      `localStorage.removeItem(${JSON.stringify("mytracker:desktop-today-layout:" + session.user.id)})`,
+    )
     await navigate("/today", row(first.id))
     ok("Notebook expands, compacts, and remembers layout after reload")
     await click(rowButton(first.id, "Выполнить заметку"))
@@ -308,8 +318,10 @@ try {
     assert.equal(held.date, null)
     await navigate(
       "/calendar?view=day&date=2030-01-16",
-      "document.querySelector('[data-plan-hold]')?.innerText.includes('План 20 минут')",
+      "document.querySelector('[data-plan-hold] > button')",
     )
+    await click("document.querySelector('[data-plan-hold] > button')")
+    await wait("document.querySelector('[data-plan-hold]')?.innerText.includes('План 20 минут')")
     ok("On hold persists across days with duration and description")
     await click(
       "[...document.querySelectorAll('[data-plan-hold] button')].find(e=>e.textContent.includes('План 20 минут'))",

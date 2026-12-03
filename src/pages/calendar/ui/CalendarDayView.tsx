@@ -30,15 +30,17 @@ export function CalendarDayView({
   onRescheduleTaskTime,
   onResizePlan,
   timelineOnly = false,
+  readOnly = false,
 }: {
   anchorDate: Date
   allPlans: Plan[]
   allReminders: Reminder[]
   allDeadlines: DeadlineTask[]
   allGoals: Goal[]
-  onRescheduleTaskTime: (taskId: string, day: Date, time: string) => void
+  onRescheduleTaskTime: (taskId: string, day: Date, time: string | null) => void
   onResizePlan: (taskId: string, endTime: string) => void
   timelineOnly?: boolean
+  readOnly?: boolean
 }) {
   const [draft, setDraft] = useState<CalendarItemDraft | null>(null)
   const dayKey = formatDateKey(anchorDate)
@@ -66,7 +68,13 @@ export function CalendarDayView({
   }
 
   return (
-    <div className="min-w-0">
+    <div
+      className={
+        timelineOnly
+          ? "min-w-0"
+          : "min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-card"
+      }
+    >
       {!timelineOnly && (
         <AllDayStrip
           days={[anchorDate]}
@@ -74,9 +82,17 @@ export function CalendarDayView({
           deadlines={allDeadlines}
           goals={allGoals}
           onEditReminder={openEditReminder}
+          untimedPlans={{
+            plans: dayPlans,
+            onEdit: openEditPlan,
+            onReschedule: onRescheduleTaskTime,
+            readOnly,
+          }}
         />
       )}
       <HourGrid
+        wide={!timelineOnly}
+        readOnly={readOnly}
         columns={[{ day: anchorDate, tasks: timedPlans, reminders: timedReminders }]}
         onEditPlan={openEditPlan}
         onEditReminder={openEditReminder}
@@ -86,7 +102,7 @@ export function CalendarDayView({
           setDraft({ mode: "create", day, defaultTime: startTime, defaultEndTime: endTime })
         }}
       />
-      <CalendarItemPopover draft={draft} onClose={closeDraft} />
+      <CalendarItemPopover draft={draft} onClose={closeDraft} confirmedSave={!timelineOnly} />
     </div>
   )
 }

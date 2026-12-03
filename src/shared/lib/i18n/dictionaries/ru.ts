@@ -328,6 +328,11 @@ export const ru: Record<keyof typeof en, string> = {
   "calendar.noGoalsScheduled": "Нет целей со сроком на этот день",
   "calendar.noHabitsScheduled": "Привычек на этот день нет",
   "calendar.agendaEmpty": "Ничего не запланировано",
+  "calendar.loading": "Загружаем календарь…",
+  "calendar.unavailable": "Не удалось загрузить календарь",
+  "calendar.noSavedCopy": "Сохранённой копии на этом устройстве пока нет.",
+  "calendar.partialFailure": "Часть записей календаря не загрузилась.",
+  "calendar.saveFailed": "Не удалось сохранить запись. Черновик остался в форме.",
   "calendar.agendaHint":
     "Повестка — список ближайших дней, в которые что-то есть: планы, сроки задач и целей, напоминания. Пустые дни пропускаются, «Показать ещё» добавляет {count} дней. Отмечать и править можно прямо здесь.",
   "calendar.agendaLoadMore": "Показать ещё {count} день|Показать ещё {count} дня|Показать ещё {count} дней",

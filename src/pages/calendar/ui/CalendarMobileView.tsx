@@ -132,7 +132,7 @@ export function CalendarMobileView({
       </div>
       {/* Keep the hold drop target reachable while a plan is dragged from the hour grid. */}
       <div className="sticky top-[60px] z-20 bg-background py-1">
-        <PlanShelf compact anchorDate={dateKey} days={[]} onReschedule={reschedulePlanTime} />
+        <PlanShelf compact anchorDate={dateKey} onReschedule={reschedulePlanTime} />
       </div>
 
       {/* One keyed panel owns both the active view and its collapsible hour scale. */}

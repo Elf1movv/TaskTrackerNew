@@ -70,6 +70,8 @@ export interface HourGridColumn {
 export function HourGrid({
   columns,
   compact = false,
+  wide = false,
+  readOnly = false,
   onEditPlan,
   onEditReminder,
   onReschedulePlan,
@@ -78,6 +80,8 @@ export function HourGrid({
 }: {
   columns: HourGridColumn[]
   compact?: boolean
+  wide?: boolean
+  readOnly?: boolean
   onEditPlan: (taskId: string, anchorRect: DOMRect) => void
   onEditReminder: (reminderId: string, anchorRect: DOMRect) => void
   onReschedulePlan: (taskId: string, day: Date, time: string) => void
@@ -116,7 +120,7 @@ export function HourGrid({
   return (
     <div
       ref={scrollRef}
-      className="flex bg-card border border-card-border rounded-xl shadow-card overflow-auto max-h-[65vh]"
+      className={`flex max-h-[65vh] overflow-auto bg-card ${wide ? "[scrollbar-gutter:stable]" : "rounded-xl border border-card-border shadow-card"}`}
     >
       <div
         className={`shrink-0 border-r border-border ${compact ? "w-7" : "w-12"}`}
@@ -142,6 +146,8 @@ export function HourGrid({
             key={column.day.toISOString()}
             column={column}
             compact={compact}
+            wide={wide}
+            readOnly={readOnly}
             nowTop={isToday(column.day) ? nowTop : null}
             movePreview={movePreview?.day === formatDateKey(column.day) ? movePreview : null}
             onMovePreviewChange={setMovePreview}
@@ -160,6 +166,8 @@ export function HourGrid({
 function TimelineDayColumn({
   column,
   compact,
+  wide,
+  readOnly,
   nowTop,
   movePreview,
   onMovePreviewChange,
@@ -171,6 +179,8 @@ function TimelineDayColumn({
 }: {
   column: HourGridColumn
   compact: boolean
+  wide: boolean
+  readOnly: boolean
   nowTop: number | null
   // Already filtered to this column by HourGrid (movePreview.day matched
   // against this column's own day) — null here just means "no move-drag
@@ -222,10 +232,10 @@ function TimelineDayColumn({
       // find which column the pointer is over mid-drag, without needing a
       // column ref threaded down from HourGrid — see that hook's comment.
       data-calendar-day={formatDateKey(column.day)}
-      onPointerDown={onCreateDraft ? onCreatePointerDown : undefined}
-      className={`relative flex-1 border-r ${compact ? "min-w-0" : "min-w-[120px]"} border-border last:border-r-0 data-[calendar-drop-active]:bg-primary-soft data-[calendar-drop-active]:ring-2 data-[calendar-drop-active]:ring-inset data-[calendar-drop-active]:ring-primary ${
+      onPointerDown={onCreateDraft && !readOnly ? onCreatePointerDown : undefined}
+      className={`relative flex-1 border-r ${compact || wide ? "min-w-0" : "min-w-[120px]"} border-border last:border-r-0 data-[calendar-drop-active]:bg-primary-soft data-[calendar-drop-active]:ring-2 data-[calendar-drop-active]:ring-inset data-[calendar-drop-active]:ring-primary ${
         movePreview ? "bg-primary/5" : ""
-      } ${onCreateDraft ? "cursor-crosshair" : ""}`}
+      } ${onCreateDraft && !readOnly ? "cursor-crosshair" : ""}`}
       style={{ height: GRID_HEIGHT_PX }}
     >
       {HOURS.slice(1).map(hour => (
@@ -253,11 +263,13 @@ function TimelineDayColumn({
           key={task.id}
           task={task}
           compact={compact}
+          wide={wide}
+          readOnly={readOnly}
           categoryColor={PLAN_COLOR}
           lane={laneById.get(`task:${task.id}`) ?? { id: "", laneIndex: 0, laneCount: 1 }}
           columnRef={columnEl}
           onEdit={rect => onEditPlan(task.id, rect)}
-          onResizePlan={onResizePlan ? endTime => onResizePlan(task.id, endTime) : undefined}
+          onResizePlan={onResizePlan && !readOnly ? endTime => onResizePlan(task.id, endTime) : undefined}
           onReschedulePlan={onReschedulePlan}
           onMovePreviewChange={onMovePreviewChange}
         />
@@ -318,6 +330,8 @@ function taskDurationMinutes(task: Task): number {
 function TimedPlanBlock({
   task,
   compact,
+  wide,
+  readOnly,
   categoryColor,
   lane,
   columnRef,
@@ -328,6 +342,8 @@ function TimedPlanBlock({
 }: {
   task: Task
   compact: boolean
+  wide: boolean
+  readOnly: boolean
   categoryColor: string
   lane: LaneAssignment
   columnRef: React.RefObject<HTMLDivElement | null>
@@ -355,6 +371,9 @@ function TimedPlanBlock({
   const height = draftEndTime
     ? Math.max(MIN_BLOCK_HEIGHT_PX, timeToOffsetPx(draftEndTime) - timeToOffsetPx(task.time!))
     : blockHeightPx(task)
+  const stacked = wide && height >= 36
+  const clockLabel =
+    wide && (draftEndTime || task.endTime) ? `${task.time}–${draftEndTime ?? task.endTime}` : task.time
 
   return (
     // A resize-handle child needs its own pointer handlers, which is
@@ -369,7 +388,7 @@ function TimedPlanBlock({
       // hands off to the whole-block move gesture (useMoveDrag).
       onPointerDown={e => {
         e.stopPropagation()
-        onMovePointerDown(e)
+        if (!readOnly) onMovePointerDown(e)
       }}
       // The browser fires `click` right after `pointerup` regardless of
       // whether the pointer moved — a plain tap needs this to open the
@@ -382,7 +401,10 @@ function TimedPlanBlock({
         onEdit(e.currentTarget.getBoundingClientRect())
       }}
       onKeyDown={e => {
-        if (e.key === "Enter" || e.key === " ") onEdit(e.currentTarget.getBoundingClientRect())
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault()
+          onEdit(e.currentTarget.getBoundingClientRect())
+        }
       }}
       style={{
         top: timeToOffsetPx(task.time!),
@@ -409,10 +431,10 @@ function TimedPlanBlock({
       // the browser this element has no native touch behavior of its own;
       // JS gets the whole gesture. Direct user feedback, 2026-09-28 (twice
       // — once for the selection, once for this).
-      className={`absolute flex gap-1 rounded-md text-left text-caption shadow-sm cursor-grab ${
+      className={`absolute flex gap-1 rounded-md text-left text-caption shadow-sm ${readOnly ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"} ${
         compact ? "items-start px-0.5 py-0.5 leading-tight" : "items-center px-1.5"
-      } active:cursor-grabbing overflow-hidden select-none touch-none [-webkit-touch-callout:none]`}
-      title={`${task.time} · ${task.title}`}
+      } overflow-hidden select-none touch-none [-webkit-touch-callout:none] ${wide ? "border-l-2 border-primary/60" : ""}`}
+      title={`${clockLabel} · ${task.title}`}
     >
       {/* Compact: a ~45px column has room for the title only — no checkbox,
           no time; tapping opens the plan with everything. */}
@@ -424,18 +446,23 @@ function TimedPlanBlock({
           >
             <GripVertical size={14} aria-hidden="true" />
           </span>
-          <div onPointerDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
-            <PlanToggleCheckbox taskId={task.id} completed={task.completed} size={14} />
-          </div>
-          <span className="tabular-nums shrink-0 text-muted-foreground">{task.time}</span>
+          {!readOnly && (
+            <div onPointerDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
+              <PlanToggleCheckbox taskId={task.id} completed={task.completed} size={14} />
+            </div>
+          )}
+          {!wide && <span className="tabular-nums shrink-0 text-muted-foreground">{task.time}</span>}
         </>
       )}
       <span
-        className={`font-semibold ${compact ? "min-w-0 [overflow-wrap:anywhere]" : "truncate"} ${
+        className={`min-w-0 font-semibold ${compact ? "[overflow-wrap:anywhere]" : "truncate"} ${stacked ? "leading-tight" : ""} ${
           task.completed ? "text-tertiary" : ""
         }`}
       >
-        <span className={task.completed ? "line-through" : ""}>{task.title}</span>
+        {stacked && <span className="block truncate tabular-nums text-muted-foreground">{clockLabel}</span>}
+        <span className={`${stacked ? "block truncate" : ""} ${task.completed ? "line-through" : ""}`}>
+          {task.title}
+        </span>
       </span>
       {onResizePlan && (
         <div
@@ -452,7 +479,7 @@ function TimedPlanBlock({
           // one stopPropagation is enough on its own.)
           onClick={e => e.stopPropagation()}
           draggable={false}
-          className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize"
+          className={`absolute inset-x-0 bottom-0 h-2 cursor-ns-resize ${wide ? "after:absolute after:bottom-0.5 after:left-1/2 after:h-0.5 after:w-4 after:-translate-x-1/2 after:rounded-full after:bg-primary/45" : ""}`}
         />
       )}
     </div>

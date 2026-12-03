@@ -2,6 +2,7 @@ import { useState } from "react"
 import { usePlans, type CalendarPlan } from "@/entities/calendar-plan"
 import { formatDateKey } from "@/shared/lib/date"
 import { useLanguage } from "@/shared/lib/i18n"
+import { useIsOffline } from "@/shared/lib/pwa"
 import { minutesFromMidnight } from "@/shared/lib/timeOffset"
 import { Button } from "@/shared/ui/button"
 import { Input } from "@/shared/ui/input"
@@ -14,6 +15,7 @@ export function PlanForm({
   defaultTime = null,
   defaultEndTime = null,
   embedded,
+  confirmedSave = false,
   onDone,
 }: {
   plan?: CalendarPlan
@@ -21,9 +23,12 @@ export function PlanForm({
   defaultTime?: string | null
   defaultEndTime?: string | null
   embedded?: boolean
+  confirmedSave?: boolean
   onDone: () => void
 }) {
   const { t } = useLanguage()
+  const offline = useIsOffline()
+  const readOnly = confirmedSave && offline
   const { addPlan, updatePlan, deletePlan } = usePlans()
   const [title, setTitle] = useState(plan?.title ?? "")
   const [description, setDescription] = useState(plan?.description ?? "")
@@ -32,6 +37,7 @@ export function PlanForm({
   const [endTime, setEndTime] = useState(plan ? plan.endTime : defaultEndTime)
   const [onHold, setOnHold] = useState(plan?.onHold ?? false)
   const [saving, setSaving] = useState(false)
+  const [saveFailed, setSaveFailed] = useState(false)
   const [previousDefault, setPreviousDefault] = useState(defaultDate)
   if (previousDefault !== defaultDate) {
     setPreviousDefault(defaultDate)
@@ -42,8 +48,9 @@ export function PlanForm({
   }
   const invalidTime = !onHold && !!time && !!endTime && endTime <= time
   async function save() {
-    if (saving || invalidTime || !title.trim() || (!onHold && !date)) return
+    if (readOnly || saving || invalidTime || !title.trim() || (!onHold && !date)) return
     setSaving(true)
+    setSaveFailed(false)
     const fields = {
       title: title.trim(),
       description: description.trim() || null,
@@ -57,9 +64,17 @@ export function PlanForm({
       onHold,
       completed: plan?.completed ?? false,
     }
-    if (plan) updatePlan(plan.id, fields)
-    else if (!(await addPlan(fields))) {
+    if (plan && !confirmedSave) {
+      updatePlan(plan.id, fields)
+      onDone()
+      return
+    }
+    const saved = plan
+      ? await new Promise<boolean>(resolve => updatePlan(plan.id, fields, resolve))
+      : await addPlan(fields)
+    if (!saved) {
       setSaving(false)
+      setSaveFailed(confirmedSave)
       return
     }
     onDone()
@@ -71,43 +86,57 @@ export function PlanForm({
         placeholder={t("plans.placeholder")}
         aria-label={t("plans.placeholder")}
         maxLength={500}
+        readOnly={readOnly}
         value={title}
         onChange={e => setTitle(e.target.value)}
       />
       <Textarea
         placeholder={t("notes.description")}
+        readOnly={readOnly}
         value={description}
         onChange={e => setDescription(e.target.value)}
       />
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant={onHold ? "default" : "outline"}
-          size="sm"
-          onClick={() => {
-            setOnHold(v => !v)
-            if (!date) setDate(defaultDate ?? formatDateKey(new Date()))
-          }}
-        >
-          {t("plans.hold")}
-        </Button>
-        {!onHold && (
-          <DateTimeField
-            date={date}
-            onDateChange={setDate}
-            clearable={false}
-            time={time}
-            onTimeChange={value => {
-              setTime(value)
-              if (!value) setEndTime(null)
+      {readOnly && date && (
+        <p className="text-sm text-muted-foreground">
+          {[date, [time, endTime].filter(Boolean).join("–")].filter(Boolean).join(" · ")}
+        </p>
+      )}
+      {!readOnly && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant={onHold ? "default" : "outline"}
+            size="sm"
+            onClick={() => {
+              setOnHold(v => !v)
+              if (!date) setDate(defaultDate ?? formatDateKey(new Date()))
             }}
-            endTime={endTime}
-            onEndTimeChange={setEndTime}
-          />
-        )}
-      </div>
+          >
+            {t("plans.hold")}
+          </Button>
+          {!onHold && (
+            <DateTimeField
+              date={date}
+              onDateChange={setDate}
+              clearable={false}
+              time={time}
+              onTimeChange={value => {
+                setTime(value)
+                if (!value) setEndTime(null)
+              }}
+              endTime={endTime}
+              onEndTimeChange={setEndTime}
+            />
+          )}
+        </div>
+      )}
       {invalidTime && <p className="text-xs text-destructive">{t("plans.invalidTime")}</p>}
+      {saveFailed && (
+        <p role="alert" className="text-sm text-destructive">
+          {t("calendar.saveFailed")}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2 justify-end">
-        {plan && (
+        {plan && !readOnly && (
           <ConfirmAction
             title={t("delete.planTitle")}
             description={t("plans.deleteBody")}
@@ -125,9 +154,11 @@ export function PlanForm({
         <Button variant="ghost" size="sm" onClick={onDone}>
           {t("common.cancel")}
         </Button>
-        <Button size="sm" disabled={saving || invalidTime || !title.trim()} onClick={() => void save()}>
-          {t("common.save")}
-        </Button>
+        {!readOnly && (
+          <Button size="sm" disabled={saving || invalidTime || !title.trim()} onClick={() => void save()}>
+            {t("common.save")}
+          </Button>
+        )}
       </div>
     </div>
   )

@@ -326,6 +326,11 @@ export const en = {
   "calendar.noGoalsScheduled": "No goals due this day",
   "calendar.noHabitsScheduled": "No habits on this day",
   "calendar.agendaEmpty": "Nothing scheduled",
+  "calendar.loading": "Loading calendar…",
+  "calendar.unavailable": "Could not load the calendar",
+  "calendar.noSavedCopy": "There is no saved copy on this device yet.",
+  "calendar.partialFailure": "Some calendar entries could not be loaded.",
+  "calendar.saveFailed": "Could not save the entry. Your draft is still in the form.",
   "calendar.agendaHint":
     'Agenda lists the coming days that have something in them: plans, task and goal deadlines, reminders. Empty days are skipped; "Show more" adds {count} days. You can check off and edit right here.',
   "calendar.agendaLoadMore": "Show {count} more day|Show {count} more days",

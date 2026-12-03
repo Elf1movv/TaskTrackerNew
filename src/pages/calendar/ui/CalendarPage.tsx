@@ -2,7 +2,7 @@ import { useTasks } from "@/entities/task"
 import { PlanShelf } from "@/widgets/calendar-timeline"
 import { useEffect, useState } from "react"
 import { format, isSameDay, isSameMonth, isSameWeek, isValid, parseISO } from "date-fns"
-import { ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useSearchParams } from "react-router"
 import { buildWeekRange } from "@/shared/lib/calendarGrid"
@@ -17,6 +17,17 @@ import {
   type TranslationKey,
 } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/shared/ui/dialog"
+import { Input } from "@/shared/ui/input"
+import { Skeleton } from "@/shared/ui/skeleton"
+import { useDesktopCalendarAvailability } from "../lib/useDesktopCalendarAvailability"
 import { useIsMobile } from "@/shared/ui/use-mobile"
 import { CalendarYear } from "@/widgets/calendar-year"
 import { CalendarProvider, useCalendarContext, type CalendarView } from "../connectors"
@@ -95,6 +106,8 @@ function CalendarPageContent({ mobile }: { mobile: boolean }) {
   const { language, t } = useLanguage()
   const [, setSearchParams] = useSearchParams()
   const reduceMotion = useReducedMotion()
+  const { offline, loading, unavailable, partialFailure, retrying, retry } =
+    useDesktopCalendarAvailability(!mobile)
   // Where the Day view grows from after a tap on a day in Week (percent of
   // the page width); null — an ordinary switch, a soft fade.
   const [zoomFromX, setZoomFromX] = useState<number | null>(null)
@@ -120,6 +133,17 @@ function CalendarPageContent({ mobile }: { mobile: boolean }) {
     selectDay(day)
   }
 
+  function openDay(day: Date) {
+    setZoomFromX(null)
+    goToDate(day)
+    setView("day")
+  }
+
+  function movePeriod(move: () => void) {
+    if (view === "month") selectDay(null)
+    move()
+  }
+
   if (mobile) {
     return (
       <CalendarMobileView
@@ -131,169 +155,284 @@ function CalendarPageContent({ mobile }: { mobile: boolean }) {
   }
 
   return (
-    <div className="px-4 pt-3 pb-4 md:px-6 md:pt-0 md:pb-6">
-      {/* Phones: the switcher takes its own full-width row; from md it
-          shrinks back to its own width. (The bell and gear moved into the top
-          bar on 2026-11-18, so this row no longer has to dodge them.) */}
-      <div className="flex gap-0.5 bg-fill rounded-md p-0.5 mb-5 w-full md:w-fit">
-        {BUILT_VIEWS.map(v => (
-          <button
-            key={v}
-            onClick={() => {
-              setZoomFromX(null)
-              setView(v)
-            }}
-            className={`h-8 flex-1 md:flex-none px-1 md:px-3 rounded-lg text-xs transition truncate ${
-              view === v
-                ? "bg-seg text-foreground font-bold shadow-card"
-                : "text-muted-foreground font-medium hover:text-foreground"
-            }`}
-          >
-            {t(`calendar.view.${v}` as TranslationKey)}
-          </button>
-        ))}
-      </div>
-
-      {/* Everything under the view switcher changes with the view, so it all
-          animates together: a soft fade between views, and a day opened from
-          Week grows out of the tapped day's column (owner, 2026-11-15:
-          "открывается через анимацию"). "Reduce motion": fade only. */}
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={view}
-          style={zoomFromX !== null ? { transformOrigin: `${zoomFromX}% 35%` } : undefined}
-          initial={
-            reduceMotion
-              ? { opacity: 0 }
-              : zoomFromX !== null && view === "day"
-                ? { opacity: 0, scale: 0.3 }
-                : { opacity: 0, scale: 0.97 }
-          }
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.1 } }}
-          transition={
-            zoomFromX !== null && view === "day"
-              ? { duration: 0.45, ease: [0.22, 1, 0.36, 1] }
-              : { duration: 0.18 }
-          }
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-8">
-            <h1 className="text-page-sm sm:text-page">{formatPeriodTitle(view, anchorDate, language)}</h1>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={goToPrev}
-                className="rounded-md text-muted-foreground hover:text-foreground"
+    <div className="px-6 pb-6" data-calendar-desktop>
+      <PlanShelf
+        anchorDate={formatDateKey(anchorDate)}
+        onReschedule={reschedulePlanTime}
+        readOnly={offline || loading || unavailable}
+        showHold={!loading && !unavailable}
+        renderHeader={newPlan => (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-2" data-calendar-toolbar>
+              <div
+                className="flex gap-0.5 rounded-lg bg-fill p-0.5"
+                role="group"
+                aria-label={t("nav.calendar")}
               >
-                <ChevronLeft size={16} />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={goToToday}
-                className="tabular-nums rounded-md h-9 px-4 text-xs font-semibold shadow-card bg-card text-foreground hover:bg-card"
-              >
-                {isViewingCurrentPeriod(view, anchorDate) ? t("common.today") : t("calendar.backToToday")}
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={goToNext}
-                className="rounded-md text-muted-foreground hover:text-foreground"
-              >
-                <ChevronRight size={16} />
-              </Button>
+                {BUILT_VIEWS.map(nextView => (
+                  <button
+                    key={nextView}
+                    type="button"
+                    aria-pressed={view === nextView}
+                    data-calendar-mode-button={nextView}
+                    onClick={() => {
+                      setZoomFromX(null)
+                      setView(nextView)
+                    }}
+                    className={`h-8 rounded-lg px-2.5 text-xs transition-colors lg:px-3 ${
+                      view === nextView
+                        ? "bg-seg font-bold text-foreground shadow-card"
+                        : "font-medium text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {t(`calendar.view.${nextView}` as TranslationKey)}
+                  </button>
+                ))}
+              </div>
+              {newPlan}
             </div>
-          </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CalendarDateTitle
+                title={formatPeriodTitle(view, anchorDate, language)}
+                date={anchorDate}
+                onSelect={day => {
+                  goToDate(day)
+                  if (view === "month") selectDay(day)
+                }}
+              />
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("calendar.previousPeriod")}
+                  onClick={() => movePeriod(goToPrev)}
+                >
+                  <ChevronLeft size={16} aria-hidden="true" />
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={goToToday}>
+                  {isViewingCurrentPeriod(view, anchorDate) ? t("common.today") : t("calendar.backToToday")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("calendar.nextPeriod")}
+                  onClick={() => movePeriod(goToNext)}
+                >
+                  <ChevronRight size={16} aria-hidden="true" />
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+      />
 
-          <PlanShelf
-            anchorDate={formatDateKey(anchorDate)}
-            days={
-              view === "day"
-                ? [formatDateKey(anchorDate)]
-                : view === "week"
-                  ? buildWeekRange(anchorDate).map(formatDateKey)
-                  : []
+      {loading && (
+        <div
+          role="status"
+          aria-busy="true"
+          data-calendar-loading
+          className="grid min-h-72 grid-cols-7 gap-3 rounded-xl border border-border bg-card p-4"
+        >
+          <span className="sr-only">{t("calendar.loading")}</span>
+          {[2, 5, 3, 1, 4, 2, 5].map((row, index) => (
+            <Skeleton key={index} className="h-9" style={{ marginTop: row * 28 }} />
+          ))}
+        </div>
+      )}
+      {unavailable && (
+        <div role="status" className="rounded-xl border border-border bg-card p-4">
+          <h2>{t("calendar.unavailable")}</h2>
+          {offline && <p className="mt-1 text-sm text-muted-foreground">{t("calendar.noSavedCopy")}</p>}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-3"
+            disabled={retrying}
+            onClick={() => void retry()}
+          >
+            {t("offline.retry")}
+          </Button>
+        </div>
+      )}
+      {partialFailure && (
+        <div
+          role="status"
+          className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2"
+        >
+          <p className="text-sm text-muted-foreground">{t("calendar.partialFailure")}</p>
+          <Button type="button" variant="outline" size="sm" disabled={retrying} onClick={() => void retry()}>
+            {t("offline.retry")}
+          </Button>
+        </div>
+      )}
+
+      <AnimatePresence mode="wait" initial={false}>
+        {!loading && !unavailable && (
+          <motion.div
+            key={view}
+            style={zoomFromX !== null ? { transformOrigin: `${zoomFromX}% 35%` } : undefined}
+            initial={
+              reduceMotion
+                ? { opacity: 0 }
+                : zoomFromX !== null && view === "day"
+                  ? { opacity: 0, scale: 0.3 }
+                  : { opacity: 0, scale: 0.97 }
             }
-            onReschedule={reschedulePlanTime}
-          />
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, transition: { duration: 0.1 } }}
+            transition={
+              zoomFromX !== null && view === "day"
+                ? { duration: 0.45, ease: [0.22, 1, 0.36, 1] }
+                : { duration: 0.18 }
+            }
+          >
+            {view === "month" && (
+              <CalendarMonthView
+                anchorDate={anchorDate}
+                selectedDay={selectedDay}
+                selectedPlans={selectedPlans}
+                selectedReminders={selectedReminders}
+                selectedGoals={selectedGoals}
+                selectedHabits={selectedHabits}
+                allPlans={allPlans}
+                allDeadlines={allDeadlines}
+                selectedDeadlines={selectedDeadlines}
+                allReminders={allReminders}
+                allGoals={allGoals}
+                onSelectDay={handleSelectDay}
+                onCloseDayPanel={() => selectDay(null)}
+                onMovePlanToDay={movePlanToDay}
+                onOpenDay={openDay}
+              />
+            )}
 
-          {view === "month" && (
-            <CalendarMonthView
-              anchorDate={anchorDate}
-              selectedDay={selectedDay}
-              selectedPlans={selectedPlans}
-              selectedReminders={selectedReminders}
-              selectedGoals={selectedGoals}
-              selectedHabits={selectedHabits}
-              allPlans={allPlans}
-              allDeadlines={allDeadlines}
-              selectedDeadlines={selectedDeadlines}
-              allReminders={allReminders}
-              allGoals={allGoals}
-              onSelectDay={handleSelectDay}
-              onCloseDayPanel={() => selectDay(null)}
-              onMovePlanToDay={movePlanToDay}
-            />
-          )}
+            {view === "agenda" && (
+              <CalendarAgendaView
+                anchorDate={anchorDate}
+                allPlans={allPlans}
+                allDeadlines={allDeadlines}
+                allReminders={allReminders}
+                allGoals={allGoals}
+                onOpenDay={openDay}
+              />
+            )}
 
-          {view === "agenda" && (
-            <CalendarAgendaView
-              anchorDate={anchorDate}
-              allPlans={allPlans}
-              allDeadlines={allDeadlines}
-              allReminders={allReminders}
-              allGoals={allGoals}
-            />
-          )}
+            {view === "day" && (
+              <CalendarDayView
+                anchorDate={anchorDate}
+                allPlans={allPlans}
+                allReminders={allReminders}
+                allDeadlines={allDeadlines}
+                allGoals={allGoals}
+                onRescheduleTaskTime={reschedulePlanTime}
+                onResizePlan={resizePlan}
+                readOnly={offline}
+              />
+            )}
 
-          {view === "day" && (
-            <CalendarDayView
-              anchorDate={anchorDate}
-              allPlans={allPlans}
-              allReminders={allReminders}
-              allDeadlines={allDeadlines}
-              allGoals={allGoals}
-              onRescheduleTaskTime={reschedulePlanTime}
-              onResizePlan={resizePlan}
-            />
-          )}
+            {view === "week" && (
+              <CalendarWeekView
+                anchorDate={anchorDate}
+                allPlans={allPlans}
+                allReminders={allReminders}
+                allDeadlines={allDeadlines}
+                allGoals={allGoals}
+                onRescheduleTaskTime={reschedulePlanTime}
+                onResizePlan={resizePlan}
+                readOnly={offline}
+                onOpenDay={(day, from) => {
+                  const pageWidth = document.documentElement.clientWidth || 1
+                  setZoomFromX(Math.round(((from.left + from.width / 2) / pageWidth) * 100))
+                  goToDate(day)
+                  setView("day")
+                }}
+              />
+            )}
 
-          {view === "week" && (
-            <CalendarWeekView
-              anchorDate={anchorDate}
-              allPlans={allPlans}
-              allReminders={allReminders}
-              allDeadlines={allDeadlines}
-              allGoals={allGoals}
-              onRescheduleTaskTime={reschedulePlanTime}
-              onResizePlan={resizePlan}
-              onOpenDay={(day, from) => {
-                const pageWidth = document.documentElement.clientWidth || 1
-                setZoomFromX(Math.round(((from.left + from.width / 2) / pageWidth) * 100))
-                goToDate(day)
-                setView("day")
-              }}
-            />
-          )}
-
-          {view === "year" && (
-            <CalendarYear
-              year={anchorDate}
-              tasks={canonicalTasks}
-              plans={allPlans}
-              goals={allGoals}
-              habits={allHabits}
-              onSelectDay={day => {
-                goToDate(day)
-                setView("day")
-              }}
-            />
-          )}
-        </motion.div>
+            {view === "year" && (
+              <CalendarYear
+                year={anchorDate}
+                tasks={canonicalTasks}
+                plans={allPlans}
+                goals={allGoals}
+                habits={allHabits}
+                onSelectDay={day => {
+                  goToDate(day)
+                  setView("day")
+                }}
+              />
+            )}
+          </motion.div>
+        )}
       </AnimatePresence>
     </div>
+  )
+}
+
+function CalendarDateTitle({
+  title,
+  date,
+  onSelect,
+}: {
+  title: string
+  date: Date
+  onSelect: (date: Date) => void
+}) {
+  const { t } = useLanguage()
+  const [open, setOpen] = useState(false)
+  const [input, setInput] = useState("")
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={next => {
+        if (next) setInput(formatDateKey(date))
+        setOpen(next)
+      }}
+    >
+      <h1 className="text-page">
+        <DialogTrigger asChild>
+          <button
+            type="button"
+            aria-label={`${title} · ${t("calendar.chooseDate")}`}
+            className="inline-flex items-center gap-2 rounded-md text-left [font:inherit] hover:text-primary"
+          >
+            {title}
+            <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+          </button>
+        </DialogTrigger>
+      </h1>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t("calendar.chooseDate")}</DialogTitle>
+          <DialogDescription className="sr-only">{t("calendar.chooseDate")}</DialogDescription>
+        </DialogHeader>
+        <form
+          className="space-y-3"
+          onSubmit={event => {
+            event.preventDefault()
+            const next = parseISO(input)
+            if (!isValid(next)) return
+            onSelect(next)
+            setOpen(false)
+          }}
+        >
+          <Input
+            type="date"
+            required
+            aria-label={t("calendar.chooseDate")}
+            value={input}
+            onChange={event => setInput(event.target.value)}
+          />
+          <div className="flex justify-end">
+            <Button type="submit">{t("calendar.chooseDate")}</Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }
 

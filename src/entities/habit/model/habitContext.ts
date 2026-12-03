@@ -6,6 +6,8 @@ export interface HabitContextValue {
   // False until the first load from the server finishes — lets the habit
   // screen tell "still loading" from "no such habit" (2026-11-16).
   isLoaded: boolean
+  hasSnapshot: boolean
+  loadFailed: boolean
   // The server has answered at least once (isLoaded can be true from the copy
   // kept on the phone alone) — wait for this before deciding a habit is gone.
   isSynced: boolean

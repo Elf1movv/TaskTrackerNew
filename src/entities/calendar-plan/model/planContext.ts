@@ -3,8 +3,10 @@ import type { CalendarEntry, CalendarPlan } from "./plan"
 export interface PlanContextValue {
   plans: CalendarEntry[]
   isLoaded: boolean
+  hasSnapshot: boolean
+  loadFailed: boolean
   addPlan: (plan: Omit<CalendarPlan, "id" | "updatedAt" | "createdAt">) => Promise<boolean>
-  updatePlan: (id: string, patch: Partial<CalendarPlan>) => void
+  updatePlan: (id: string, patch: Partial<CalendarPlan>, onResult?: (saved: boolean) => void) => void
   deletePlan: (id: string) => void
   togglePlan: (id: string) => void
   refreshPlans: () => Promise<void>

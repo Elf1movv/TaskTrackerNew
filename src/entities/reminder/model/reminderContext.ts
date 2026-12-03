@@ -4,8 +4,15 @@ import type { Reminder } from "./reminder"
 export interface ReminderContextValue {
   reminders: Reminder[]
   isLoaded: boolean
-  addReminder: (reminder: Omit<Reminder, "id" | "updatedAt" | "completedAt">) => void
-  updateReminder: (id: string, patch: Partial<Omit<Reminder, "id" | "updatedAt">>) => void
+  hasSnapshot: boolean
+  loadFailed: boolean
+  refreshReminders: () => Promise<void>
+  addReminder: (reminder: Omit<Reminder, "id" | "updatedAt" | "completedAt">) => Promise<boolean>
+  updateReminder: (
+    id: string,
+    patch: Partial<Omit<Reminder, "id" | "updatedAt">>,
+    onResult?: (saved: boolean) => void,
+  ) => void
   deleteReminder: (id: string) => void
   toggleReminder: (id: string) => void
 }

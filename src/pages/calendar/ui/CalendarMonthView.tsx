@@ -137,7 +137,7 @@ export function CalendarMonthView({
           )}
         </AnimatePresence>
       </motion.div>
-      <CalendarItemPopover draft={draft} onClose={closeDraft} />
+      <CalendarItemPopover draft={draft} onClose={closeDraft} confirmedSave={!compact} />
     </div>
   )
 }
