@@ -359,6 +359,10 @@ export const ru: Record<keyof typeof en, string> = {
   "calendar.entryStart": "Начало",
   "calendar.entryTime": "Время",
   "calendar.entryCompleted": "Выполнено",
+  "calendar.editPlan": "Редактировать план",
+  "calendar.editReminder": "Редактировать напоминание",
+  "schedule.hours": "Часы",
+  "schedule.minutes": "Минуты",
 
   "toast.entityTask": "задачу",
   "toast.entityGoal": "цель",

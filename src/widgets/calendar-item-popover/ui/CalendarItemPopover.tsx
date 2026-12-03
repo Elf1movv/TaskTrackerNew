@@ -1,9 +1,9 @@
 import { useState } from "react"
-import { CalendarCreateDialog, PlanForm } from "@/features/plan-form"
+import { CalendarEntryDialog, PlanForm } from "@/features/plan-form"
 import { ReminderForm } from "@/features/reminder-form"
 import { useReminders, type Reminder } from "@/entities/reminder"
 import type { CalendarEntry as Task } from "@/entities/calendar-plan"
-import { formatDateKey } from "@/shared/lib/date"
+import { formatDateKey, getTodayKey } from "@/shared/lib/date"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog"
 import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group"
@@ -36,10 +36,29 @@ export function CalendarItemPopover({
 
   if (confirmedSave && draft?.mode === "create") {
     return (
-      <CalendarCreateDialog
+      <CalendarEntryDialog
         date={formatDateKey(draft.day)}
         startTime={draft.defaultTime}
         endTime={draft.defaultEndTime}
+        onClose={onClose}
+      />
+    )
+  }
+
+  if (confirmedSave && draft?.mode === "edit-plan") {
+    return (
+      <CalendarEntryDialog
+        date={draft.task.date ?? getTodayKey()}
+        entry={{ kind: "plan", record: draft.task }}
+        onClose={onClose}
+      />
+    )
+  }
+  if (confirmedSave && draft?.mode === "edit-reminder") {
+    return (
+      <CalendarEntryDialog
+        date={draft.reminder.date}
+        entry={{ kind: "reminder", record: draft.reminder }}
         onClose={onClose}
       />
     )

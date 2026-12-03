@@ -1,7 +1,7 @@
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { chartAnimation } from "@/shared/ui/chart-animation"
 
-type HistoryPoint = { label: string; value: number | null }
+type HistoryPoint = { label: string; value: number; future?: boolean }
 
 export function HabitHistoryChart({
   data,
@@ -21,7 +21,7 @@ export function HabitHistoryChart({
           accessibilityLayer
           onClick={state => {
             const index = state?.activeTooltipIndex
-            if (index !== undefined && data[index]?.value != null) onPoint?.(index)
+            if (index !== undefined && data[index] && !data[index].future) onPoint?.(index)
           }}
         >
           <CartesianGrid vertical={false} stroke="var(--border)" strokeOpacity={0.7} />
@@ -34,7 +34,7 @@ export function HabitHistoryChart({
           />
           <YAxis
             allowDecimals={false}
-            domain={[0, "dataMax"]}
+            domain={[0, (max: number) => Math.max(1, max)]}
             width={28}
             tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
             axisLine={false}

@@ -77,8 +77,8 @@ try {
   await wait("!document.querySelector('[role=dialog]')")
   ok("Desktop plan editing keeps the draft after a failed save and retries")
   await click(dateButton)
-  await fill('[role="dialog"] input[type="date"]', "2030-01-16")
-  await click("document.querySelector('[role=dialog] button[type=submit]')")
+  await fill("[data-schedule-date-input]", "2030-01-16")
+  await click(button("Готово"))
   await wait("location.search.includes('view=week') && location.search.includes('2030-01-16')")
   ok("Desktop week has a compact header, an actionable date and untimed plans in their day columns")
   await send("Emulation.setDeviceMetricsOverride", {

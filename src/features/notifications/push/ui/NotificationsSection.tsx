@@ -5,6 +5,8 @@ import { useLanguage } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
 import { Checkbox } from "@/shared/ui/checkbox"
 import { Input } from "@/shared/ui/input"
+import { TimePickerField } from "@/shared/ui/schedule-picker"
+import { useIsMobile } from "@/shared/ui/use-mobile"
 import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group"
 import {
   fetchNotificationSettings,
@@ -18,6 +20,7 @@ import { usePushNotifications } from "../model/usePushNotifications"
 // reminders and the digest), the digest itself, and a test notification.
 export function NotificationsSection() {
   const { t } = useLanguage()
+  const mobile = useIsMobile()
   const { status, busy, enable, disable } = usePushNotifications()
   const [settings, setSettings] = useState<NotificationSettings | null>(null)
 
@@ -93,16 +96,33 @@ export function NotificationsSection() {
 
           {status === "on" && settings && (
             <div className="space-y-4">
-              <label className="flex flex-col gap-2">
-                <span className="text-meta font-semibold text-tertiary">{t("push.morningTime")}</span>
-                <Input
-                  type="time"
-                  value={settings.notifyTime}
-                  onChange={e => e.target.value && save({ notifyTime: e.target.value })}
-                  className="h-10 w-32 rounded-md bg-sunken"
-                />
+              <div className="flex flex-col gap-2">
+                <label htmlFor="notification-morning-time" className="text-meta font-semibold text-tertiary">
+                  {t("push.morningTime")}
+                </label>
+                {mobile ? (
+                  <Input
+                    id="notification-morning-time"
+                    type="time"
+                    value={settings.notifyTime}
+                    onChange={e => e.target.value && save({ notifyTime: e.target.value })}
+                    className="h-10 w-32 rounded-md bg-sunken"
+                  />
+                ) : (
+                  <div className="w-36">
+                    <TimePickerField
+                      id="notification-morning-time"
+                      label={t("push.morningTime")}
+                      value={settings.notifyTime}
+                      clearable={false}
+                      onChange={value => {
+                        if (value) void save({ notifyTime: value })
+                      }}
+                    />
+                  </div>
+                )}
                 <span className="text-meta text-muted-foreground">{t("push.morningTimeHint")}</span>
-              </label>
+              </div>
               <label className="flex items-center gap-2.5 text-sm">
                 <Checkbox
                   checked={settings.notifyDigest}

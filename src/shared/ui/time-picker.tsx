@@ -1,6 +1,8 @@
 import { Button } from "./button"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./select"
+import { TimePickerField } from "./schedule-picker"
+import { useIsMobile } from "./use-mobile"
 
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"))
 // 5-minute steps — a native minute-by-minute list would be 60 rows, most of
@@ -23,7 +25,10 @@ export function TimePicker({
   onChange: (value: string | null) => void
 }) {
   const { t } = useLanguage()
+  const mobile = useIsMobile()
   const [hour, minute] = (value ?? DEFAULT_TIME).split(":")
+
+  if (!mobile) return <TimePickerField value={value} onChange={onChange} label={t("calendar.entryTime")} />
 
   return (
     <div className="flex items-center gap-2">

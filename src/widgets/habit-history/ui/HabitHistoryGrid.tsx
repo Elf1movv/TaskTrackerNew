@@ -63,7 +63,8 @@ export function HabitHistoryGrid({ habits }: { habits: Habit[] }) {
         }))
       : chartData.map((point, index) => ({
           label: period === "year" ? format(dates[index], "LLL", { locale }) : point.label,
-          value: formatDateKey(dates[index]) > todayKey ? null : point.value,
+          value: point.value,
+          future: formatDateKey(dates[index]) > todayKey,
         }))
 
   const periodLabel =

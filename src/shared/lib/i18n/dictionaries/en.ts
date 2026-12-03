@@ -357,6 +357,10 @@ export const en = {
   "calendar.entryStart": "Start",
   "calendar.entryTime": "Time",
   "calendar.entryCompleted": "Completed",
+  "calendar.editPlan": "Edit plan",
+  "calendar.editReminder": "Edit reminder",
+  "schedule.hours": "Hours",
+  "schedule.minutes": "Minutes",
 
   "toast.entityTask": "task",
   "toast.entityGoal": "goal",

@@ -2,7 +2,7 @@ import { useTasks } from "@/entities/task"
 import { PlanShelf } from "@/widgets/calendar-timeline"
 import { useEffect, useState } from "react"
 import { format, isSameDay, isSameMonth, isSameWeek, isValid, parseISO } from "date-fns"
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronLeft, ChevronRight } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useSearchParams } from "react-router"
 import { buildWeekRange } from "@/shared/lib/calendarGrid"
@@ -17,15 +17,7 @@ import {
   type TranslationKey,
 } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/shared/ui/dialog"
-import { Input } from "@/shared/ui/input"
+import { DatePickerField } from "@/shared/ui/schedule-picker"
 import { Skeleton } from "@/shared/ui/skeleton"
 import { useDesktopCalendarAvailability } from "../lib/useDesktopCalendarAvailability"
 import { useIsMobile } from "@/shared/ui/use-mobile"
@@ -382,57 +374,18 @@ function CalendarDateTitle({
   onSelect: (date: Date) => void
 }) {
   const { t } = useLanguage()
-  const [open, setOpen] = useState(false)
-  const [input, setInput] = useState("")
-
   return (
-    <Dialog
-      open={open}
-      onOpenChange={next => {
-        if (next) setInput(formatDateKey(date))
-        setOpen(next)
-      }}
-    >
-      <h1 className="text-page">
-        <DialogTrigger asChild>
-          <button
-            type="button"
-            aria-label={`${title} · ${t("calendar.chooseDate")}`}
-            className="inline-flex items-center gap-2 rounded-md text-left [font:inherit] hover:text-primary"
-          >
-            {title}
-            <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-          </button>
-        </DialogTrigger>
-      </h1>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t("calendar.chooseDate")}</DialogTitle>
-          <DialogDescription className="sr-only">{t("calendar.chooseDate")}</DialogDescription>
-        </DialogHeader>
-        <form
-          className="space-y-3"
-          onSubmit={event => {
-            event.preventDefault()
-            const next = parseISO(input)
-            if (!isValid(next)) return
-            onSelect(next)
-            setOpen(false)
-          }}
-        >
-          <Input
-            type="date"
-            required
-            aria-label={t("calendar.chooseDate")}
-            value={input}
-            onChange={event => setInput(event.target.value)}
-          />
-          <div className="flex justify-end">
-            <Button type="submit">{t("calendar.chooseDate")}</Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <h1 className="text-page">
+      <DatePickerField
+        value={formatDateKey(date)}
+        label={t("calendar.chooseDate")}
+        triggerText={title}
+        className="h-auto gap-2 px-0 text-left [font:inherit] hover:bg-transparent hover:text-primary"
+        onChange={value => {
+          if (value) onSelect(parseISO(value))
+        }}
+      />
+    </h1>
   )
 }
 

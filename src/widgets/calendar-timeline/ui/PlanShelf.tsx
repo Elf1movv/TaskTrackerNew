@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { parseISO } from "date-fns"
 import { ChevronDown, GripVertical, Inbox, Plus } from "lucide-react"
 import { usePlans, type CalendarEntry } from "@/entities/calendar-plan"
-import { CalendarCreateDialog, PlanForm } from "@/features/plan-form"
+import { CalendarEntryDialog, PlanForm } from "@/features/plan-form"
 import { formatDay, useLanguage } from "@/shared/lib/i18n"
 import { useDropTarget } from "@/shared/lib/dnd"
 import { Button } from "@/shared/ui/button"
@@ -112,13 +112,14 @@ export function PlanShelf({
           {t("plans.returnDrop", { date: formatDay(parseISO(anchorDate), language) })}
         </div>
       )}
-      {!compact && editing === "new" && (
-        <CalendarCreateDialog date={anchorDate} onClose={() => setEditing(null)} />
+      {!compact && editing && (
+        <CalendarEntryDialog
+          date={anchorDate}
+          entry={editing === "new" ? undefined : { kind: "plan", record: editing }}
+          onClose={() => setEditing(null)}
+        />
       )}
-      <Dialog
-        open={!!editing && (compact || editing !== "new")}
-        onOpenChange={open => !open && setEditing(null)}
-      >
+      <Dialog open={compact && !!editing} onOpenChange={open => !open && setEditing(null)}>
         <DialogContent
           className={
             compact

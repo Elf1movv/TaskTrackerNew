@@ -5,6 +5,8 @@ import { getDateLocale, useLanguage } from "@/shared/lib/i18n"
 import { Calendar } from "./calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "./popover"
 import { TimePicker } from "./time-picker"
+import { DatePickerField, TimePickerField } from "./schedule-picker"
+import { useIsMobile } from "./use-mobile"
 import { cn } from "./utils"
 
 // Replaces a stacked row of separate toggle-buttons (due-date toggle +
@@ -48,6 +50,7 @@ export function DateTimeField({
   className?: string
 }) {
   const { language, t } = useLanguage()
+  const mobile = useIsMobile()
   const locale = getDateLocale(language)
   const selected = date ? parseISO(date) : undefined
   const hasTimeField = onTimeChange !== undefined
@@ -61,6 +64,40 @@ export function DateTimeField({
         .filter(Boolean)
         .join(", ")
     : (placeholder ?? t("taskForm.pickDate"))
+
+  if (!mobile) {
+    return (
+      <div className={cn("flex w-full flex-wrap gap-2", className)}>
+        <div className="min-w-[7rem] flex-1">
+          <DatePickerField
+            id={id}
+            value={date}
+            onChange={onDateChange}
+            label={placeholder ?? t("taskForm.pickDate")}
+            clearable={clearable}
+          />
+        </div>
+        {date && onTimeChange && (
+          <div className="min-w-[7rem] flex-1">
+            <TimePickerField
+              value={time ?? null}
+              onChange={onTimeChange}
+              label={t(hasEndTimeField ? "calendar.entryStart" : "calendar.entryTime")}
+            />
+          </div>
+        )}
+        {date && time && onEndTimeChange && (
+          <div className="min-w-[7rem] flex-1">
+            <TimePickerField
+              value={endTime ?? null}
+              onChange={onEndTimeChange}
+              label={t("taskForm.endTime")}
+            />
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <Popover>

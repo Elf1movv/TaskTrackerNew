@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from "react"
 import { format } from "date-fns"
 import { ChevronDown, Plus, X } from "lucide-react"
-import { CalendarCreateDialog, PlanForm } from "@/features/plan-form"
+import { CalendarEntryDialog, PlanForm } from "@/features/plan-form"
 import { ReminderForm } from "@/features/reminder-form"
 import { type Goal } from "@/entities/goal"
 import type { Task as DeadlineTask } from "@/entities/task"
@@ -43,6 +43,8 @@ export function DayDetailPanel({
   const { language, t } = useLanguage()
   const locale = getDateLocale(language)
   const dueDate = formatDateKey(day)
+  const editedPlan = tasks.find(task => task.id === editingTaskId)
+  const editedReminder = reminders.find(reminder => reminder.id === editingReminderId)
 
   return (
     <div
@@ -104,7 +106,7 @@ export function DayDetailPanel({
         {tasks.length > 0 ? (
           <div className="space-y-3 mb-6">
             {tasks.map(task =>
-              editingTaskId === task.id ? (
+              compact && editingTaskId === task.id ? (
                 <PlanForm
                   key={task.id}
                   plan={task}
@@ -176,7 +178,7 @@ export function DayDetailPanel({
         {reminders.length > 0 ? (
           <div className="space-y-3 mb-6">
             {reminders.map(reminder =>
-              editingReminderId === reminder.id ? (
+              compact && editingReminderId === reminder.id ? (
                 <ReminderForm
                   key={reminder.id}
                   confirmedSave={!compact}
@@ -225,13 +227,27 @@ export function DayDetailPanel({
         </DaySection>
       )}
       {!compact && (isAddingTask || isAddingReminder) && (
-        <CalendarCreateDialog
+        <CalendarEntryDialog
           date={dueDate}
           initialKind={isAddingReminder ? "reminder" : "plan"}
           onClose={() => {
             setIsAddingTask(false)
             setIsAddingReminder(false)
           }}
+        />
+      )}
+      {!compact && editedPlan && (
+        <CalendarEntryDialog
+          date={dueDate}
+          entry={{ kind: "plan", record: editedPlan }}
+          onClose={() => setEditingTaskId(null)}
+        />
+      )}
+      {!compact && editedReminder && (
+        <CalendarEntryDialog
+          date={dueDate}
+          entry={{ kind: "reminder", record: editedReminder }}
+          onClose={() => setEditingReminderId(null)}
         />
       )}
     </div>

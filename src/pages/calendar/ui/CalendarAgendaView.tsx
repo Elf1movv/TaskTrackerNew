@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { format, isToday } from "date-fns"
-import { PlanForm } from "@/features/plan-form"
+import { CalendarEntryDialog, PlanForm } from "@/features/plan-form"
 import { ReminderForm } from "@/features/reminder-form"
 import { DayDeadlineRow, DayGoalRow, DayReminderRow, DayPlanRow } from "@/widgets/day-detail-panel"
 import { isGoalDueOnDay, type Goal } from "@/entities/goal"
@@ -121,7 +121,7 @@ export function CalendarAgendaView({
           ...group.tasks.map(task => ({
             time: task.time,
             element:
-              editing?.kind === "task" && editing.id === task.id ? (
+              mobileView && editing?.kind === "task" && editing.id === task.id ? (
                 <PlanForm
                   key={task.id}
                   plan={task}
@@ -146,7 +146,7 @@ export function CalendarAgendaView({
           ...group.reminders.map(reminder => ({
             time: reminder.time,
             element:
-              editing?.kind === "reminder" && editing.id === reminder.id ? (
+              mobileView && editing?.kind === "reminder" && editing.id === reminder.id ? (
                 <ReminderForm
                   key={reminder.id}
                   confirmedSave={!mobileView}
@@ -221,6 +221,30 @@ export function CalendarAgendaView({
           </Button>
         </div>
       )}
+      {!mobileView &&
+        editing?.kind === "task" &&
+        allPlans
+          .filter(plan => plan.id === editing.id)
+          .map(plan => (
+            <CalendarEntryDialog
+              key={plan.id}
+              date={plan.date ?? formatDateKey(anchorDate)}
+              entry={{ kind: "plan", record: plan }}
+              onClose={() => setEditing(null)}
+            />
+          ))}
+      {!mobileView &&
+        editing?.kind === "reminder" &&
+        allReminders
+          .filter(reminder => reminder.id === editing.id)
+          .map(reminder => (
+            <CalendarEntryDialog
+              key={reminder.id}
+              date={reminder.date}
+              entry={{ kind: "reminder", record: reminder }}
+              onClose={() => setEditing(null)}
+            />
+          ))}
     </div>
   )
 }
