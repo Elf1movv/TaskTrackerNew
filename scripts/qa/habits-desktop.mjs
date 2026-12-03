@@ -21,10 +21,14 @@ try {
     /^independence-[a-f0-9-]+@example\.invalid$/,
     "Disposable QA session required",
   )
-  const date = await evaluate(`(() => {
+  const dateKey = daysAgo => evaluate(`(() => {
     const now = new Date();
+    now.setDate(now.getDate() - ${daysAgo});
     return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, "0")).join("-");
   })()`)
+  const date = await dateKey(0)
+  const yesterday = await dateKey(1)
+  const lastWeek = await dateKey(7)
   for (const [label, color, icon] of [
     ["Утро", "#f59e0b", "☀️"],
     ["Вечер", "#a78bfa", "☾"],
@@ -110,6 +114,29 @@ try {
   await click(selector(toggle))
   assert.equal(await attr(root, "data-habit-layout"), "top")
   assert.equal(await text("[data-period-label]"), previous)
+
+  const markOn = (key, separator = " ") =>
+    `${group(groups[0].id)} button[aria-label="${habits[0].title}${separator}${key}"]`
+  const verifyMark = async (target, key, done) => {
+    await click(selector(target))
+    await saved(async () => {
+      const habit = (await api("habits")).find(item => item.id === habits[0].id)
+      return habit?.completedDates.includes(key) === done
+    })
+    assert.equal(await attr(target, "aria-pressed"), String(done))
+  }
+  await verifyMark(markOn(lastWeek), lastWeek, true)
+  await navigate("/habits", selector(group(groups[0].id)))
+  const previousPeriod = selector('button[aria-label="Предыдущий период"]')
+  await click(previousPeriod)
+  assert.equal(await attr(markOn(lastWeek), "aria-pressed"), "true")
+  await click(selector(period("month")))
+  if (lastWeek.slice(0, 7) !== date.slice(0, 7)) await click(previousPeriod)
+  await verifyMark(markOn(lastWeek), lastWeek, false)
+  await click(selector(period("day")))
+  await click(previousPeriod)
+  await verifyMark(markOn(yesterday, ": "), yesterday, true)
+  await verifyMark(markOn(yesterday, ": "), yesterday, false)
 
   await size(768)
   await click(selector(period("month")))

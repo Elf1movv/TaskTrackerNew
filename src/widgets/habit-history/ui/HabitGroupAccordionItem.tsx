@@ -48,11 +48,6 @@ export function HabitGroupAccordionItem({
   const [isEditingGroup, setIsEditingGroup] = useState(false)
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null)
   const { ref: headerRef, isDragging, isOver, dropHabitOn } = useHabitGroupDnd(group)
-  const anchorKey = formatDateKey(anchor)
-  const dayHabits =
-    period === "day"
-      ? habits.filter(habit => !habit.createdAt || formatDateKey(new Date(habit.createdAt)) <= anchorKey)
-      : habits
 
   function closeHabitForm() {
     setIsAdding(false)
@@ -124,7 +119,7 @@ export function HabitGroupAccordionItem({
               </p>
             )
           ) : period === "day" ? (
-            <DayHabitList habits={dayHabits} date={anchor} today={today} onDropHabit={dropHabitOn} />
+            <DayHabitList habits={habits} date={anchor} today={today} onDropHabit={dropHabitOn} />
           ) : (
             <div
               className="grid items-center gap-y-1.5"
@@ -184,7 +179,6 @@ function HabitGridRow({
   )
 
   const streak = getStreak(habit.completedDates, habit.activeDays)
-  const created = habit.createdAt ? formatDateKey(new Date(habit.createdAt)) : ""
   const navigate = useNavigate()
 
   return (
@@ -237,7 +231,7 @@ function HabitGridRow({
       </div>
       {days?.map(date => {
         const dateKey = formatDateKey(date)
-        const state = dateKey < created ? "unscheduled" : getDayCellState(habit, date, today)
+        const state = getDayCellState(habit, date, today)
         const clickable = state === "done" || state === "pending"
         return (
           <button
