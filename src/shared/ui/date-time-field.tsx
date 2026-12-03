@@ -70,12 +70,14 @@ export function DateTimeField({
     return (
       <div className={cn("flex w-full flex-wrap gap-2", className)}>
         <div className="flex min-w-[7rem] flex-1 items-center gap-1">
-          <DatePickerField
-            id={id}
-            value={date}
-            onChange={onDateChange}
-            label={placeholder ?? t("taskForm.pickDate")}
-          />
+          <div className="min-w-0 flex-1">
+            <DatePickerField
+              id={id}
+              value={date}
+              onChange={onDateChange}
+              label={placeholder ?? t("taskForm.pickDate")}
+            />
+          </div>
           {clearable && date && (
             <Button
               type="button"
