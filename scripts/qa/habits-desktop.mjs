@@ -1,0 +1,134 @@
+import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
+import { api, click, close, errors, evaluate, navigate, saved, screenshot, send, wait } from "./cdp.mjs"
+
+const root = "[data-desktop-habits]"
+const matrix = "[data-habit-matrix]"
+const overview = "[data-habit-overview]"
+const toggle = "[data-habit-layout-toggle]"
+const selector = value => `document.querySelector(${JSON.stringify(value)})`
+const period = name => `[data-habit-period-choice="${name}"]`
+const group = id => `[data-habit-block="${id}"]`
+const attr = (element, key) => evaluate(selector(element) + `.getAttribute(${JSON.stringify(key)})`)
+const text = element => evaluate(selector(element) + ".textContent.trim()")
+const groups = []
+const habits = []
+
+try {
+  const session = await api("auth/get-session")
+  assert.match(
+    session?.user?.email ?? "",
+    /^independence-[a-f0-9-]+@example\.invalid$/,
+    "Disposable QA session required",
+  )
+  const date = await evaluate(`(() => {
+    const now = new Date();
+    return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, "0")).join("-");
+  })()`)
+  for (const [label, color, icon] of [
+    ["Утро", "#f59e0b", "☀️"],
+    ["Вечер", "#a78bfa", "☾"],
+  ]) {
+    const g = await api("habit-groups", "POST", { id: randomUUID(), title: "QA " + label, color, icon })
+    groups.push(g)
+    habits.push(
+      await api("habits", "POST", {
+        id: randomUUID(),
+        title: "QA привычка " + label,
+        icon,
+        color,
+        groupId: g.id,
+        activeDays: [0, 1, 2, 3, 4, 5, 6],
+        completedDates: [],
+      }),
+    )
+  }
+  const size = width =>
+    send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height: 900,
+      deviceScaleFactor: 1,
+      mobile: width < 768,
+    })
+  await size(1440)
+  await navigate("/habits", selector(group(groups[1].id)))
+  await wait(selector(overview + " .recharts-area"))
+  assert.equal(await attr(root, "data-habit-layout"), "top")
+  assert.equal(await text(toggle), "")
+  assert.equal(await attr(toggle, "aria-label"), "Показать график справа")
+  assert.equal(await evaluate("document.querySelectorAll('[data-habit-period-choice]').length"), 4)
+  assert.equal(await evaluate("document.querySelectorAll('[data-habit-overview] .recharts-area').length"), 1)
+  assert.equal(await evaluate("document.querySelectorAll('.recharts-bar, .recharts-line').length"), 0)
+  assert(
+    await evaluate(
+      `${selector(overview)}.getBoundingClientRect().bottom <= ${selector(matrix)}.getBoundingClientRect().top + 1`,
+    ),
+  )
+  const mark = `${group(groups[0].id)} button[aria-label="${habits[0].title} ${date}"]`
+  const countSelector = "[data-habit-overview-count]"
+  const completedBefore = Number((await text(countSelector)).match(/\d+/)[0])
+  await click(selector(mark))
+  await saved(async () =>
+    (await api("habits")).find(habit => habit.id === habits[0].id)?.completedDates.includes(date),
+  )
+  const completedAfter = await text(countSelector)
+  assert.equal(Number(completedAfter.match(/\d+/)[0]), completedBefore + 1)
+  await screenshot("habits-desktop-matrix")
+
+  const secondHeading = group(groups[1].id) + " [data-slot=accordion-trigger]"
+  await click(selector(secondHeading))
+  assert.equal(await attr(secondHeading, "aria-expanded"), "false")
+  assert.equal(await text(countSelector), completedAfter)
+  const weekLabel = await text("[data-period-label]")
+  await click(selector(toggle))
+  assert.equal(await attr(root, "data-habit-layout"), "side")
+  assert.equal(await attr(toggle, "aria-label"), "Показать график сверху")
+  assert.equal(await text("[data-period-label]"), weekLabel)
+  assert.equal(await text(countSelector), completedAfter)
+  assert.equal(await attr(mark, "aria-pressed"), "true")
+  assert.equal(await attr(secondHeading, "aria-expanded"), "false")
+  assert(
+    await evaluate(
+      `${selector(matrix)}.getBoundingClientRect().right <= ${selector(overview)}.getBoundingClientRect().left + 1`,
+    ),
+  )
+  await click(selector(secondHeading))
+  await screenshot("habits-desktop-side")
+
+  for (const name of ["month", "year", "day", "week"]) {
+    await click(selector(period(name)))
+    assert.equal(await attr(period(name), "aria-pressed"), "true")
+    for (const item of groups) assert.equal(await attr(group(item.id), "data-habit-period"), name)
+  }
+  await click(selector(overview + " .recharts-area-dot"))
+  assert.equal(await attr(period("day"), "aria-pressed"), "true")
+  for (const item of groups) assert.equal(await attr(group(item.id), "data-habit-period"), "day")
+  await click(selector(period("week")))
+  await click(selector('button[aria-label="Предыдущий период"]'))
+  const previous = await text("[data-period-label]")
+  assert.notEqual(previous, weekLabel)
+  await click(selector(toggle))
+  assert.equal(await attr(root, "data-habit-layout"), "top")
+  assert.equal(await text("[data-period-label]"), previous)
+
+  await size(768)
+  await click(selector(period("month")))
+  assert(
+    await evaluate(
+      "document.querySelector('main').scrollWidth <= document.querySelector('main').clientWidth + 1",
+    ),
+  )
+  await size(390)
+  await wait(`!${selector(root)}`)
+  await click("[...document.querySelectorAll('main button')].find(b => b.textContent.trim() === 'Неделя')")
+  for (const habit of habits)
+    await wait(`document.querySelector('main').innerText.includes(${JSON.stringify(habit.title)})`)
+  assert.equal(await evaluate(`Boolean(${selector(toggle)})`), false)
+  assert(await evaluate("document.documentElement.scrollWidth <= innerWidth"))
+  assert.deepEqual(errors, [])
+  console.log("habits-desktop: ok")
+} finally {
+  for (const habit of habits) await api("habits/" + habit.id, "DELETE").catch(() => undefined)
+  for (const item of groups) await api("habit-groups/" + item.id, "DELETE").catch(() => undefined)
+  close()
+}

@@ -69,6 +69,7 @@ if [ "${1:-}" = "--full" ]; then
   node scripts/qa/goals-mobile.mjs
   node scripts/qa/tasks-mobile.mjs
   node scripts/qa/tasks-desktop.mjs
+  node scripts/qa/habits-desktop.mjs
   node scripts/qa/today-mobile.mjs
 fi
 echo "QA output: $QA_TMP"

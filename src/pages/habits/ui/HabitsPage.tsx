@@ -27,16 +27,7 @@ export function HabitsPage() {
   }
 
   return (
-    // max-w-7xl, not 4xl — a block's grid in month view has far more
-    // columns than week/year and needs the extra room; each block now
-    // renders its own fixed-width card (see HabitGroupAccordionItem), the
-    // page just has to be wide enough for the widest of them. Top padding
-    // is small: the top bar (app/layouts/TopBar) is above it now.
     <div className="p-6 md:px-10 md:pt-0 md:pb-10 max-w-7xl mx-auto">
-      {/* No max-w-4xl here (unlike the "add block" form below) — this
-          row's own button needs to reach the same right edge as the
-          block grid beneath it (max-w-7xl on the page wrapper), not a
-          narrower column of its own; direct feedback, 2026-09-28. */}
       <div className="mb-6 flex items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <h1>{t("habits.page.title")}</h1>
