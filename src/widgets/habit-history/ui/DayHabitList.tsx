@@ -7,10 +7,8 @@ import { formatDateKey } from "@/shared/lib/date"
 import { useLanguage } from "@/shared/lib/i18n"
 import { HabitDragHandle } from "./HabitDragHandle"
 
-// The "День" mode, shared by the phone view and the desktop table
-// (2026-11-16): one block's habits scheduled on `date`, a row each — tap the
-// name to open the habit screen, tap the round button to mark the day.
-// `onDropHabit` (phone only) adds the six-dot handle: drag a habit onto
+// Phone "День" mode: tap the name to open the habit screen, tap the
+// round button to mark the day. `onDropHabit` adds the six-dot handle: drag a habit onto
 // another row to reorder or move it into that row's block.
 export function DayHabitList({
   habits,

@@ -3,21 +3,24 @@ import { DeleteHabitButton } from "@/features/delete-habit"
 import { EditHabitButton } from "@/features/edit-habit"
 import { HabitListRow } from "@/features/habit-card"
 import { type Habit } from "@/entities/habit"
-import { HABIT_MOVE_TYPE } from "@/features/habit/group-dnd"
+import { DesktopHabitRow, HABIT_MOVE_TYPE } from "@/features/habit/group-dnd"
+import { getTodayKey } from "@/shared/lib/date"
 import { useDragItem, useDropTarget } from "@/shared/lib/dnd"
-export function TodayHabitRow({
-  habit,
-  onDropHabit,
-  onEdit,
-}: {
+type TodayHabitRowProps = {
   habit: Habit
-  onDropHabit: (draggedId: string) => void
+  onDropHabit: (draggedId: string, targetId: string) => void
   onEdit: () => void
-}) {
+}
+
+export function TodayHabitRow({ desktop, ...props }: TodayHabitRowProps & { desktop: boolean }) {
+  return desktop ? <DesktopHabitRow {...props} dateKey={getTodayKey()} /> : <MobileTodayHabitRow {...props} />
+}
+
+function MobileTodayHabitRow({ habit, onDropHabit, onEdit }: TodayHabitRowProps) {
   const { ref: dragRef, isDragging } = useDragItem<HTMLDivElement>({ type: HABIT_MOVE_TYPE, id: habit.id })
   const { ref: dropRef, isOver } = useDropTarget<HTMLDivElement>({
     type: HABIT_MOVE_TYPE,
-    onDrop: onDropHabit,
+    onDrop: draggedId => onDropHabit(draggedId, habit.id),
   })
   const ref = useCallback(
     (node: HTMLDivElement | null) => {

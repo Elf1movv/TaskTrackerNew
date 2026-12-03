@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
-import { api, click, close, errors, evaluate, navigate, saved, screenshot, send, wait } from "./cdp.mjs"
+import { api, click, close, drag, errors, evaluate, navigate, saved, screenshot, send, wait } from "./cdp.mjs"
 
 const root = "[data-desktop-habits]"
 const matrix = "[data-habit-matrix]"
@@ -21,7 +21,8 @@ try {
     /^independence-[a-f0-9-]+@example\.invalid$/,
     "Disposable QA session required",
   )
-  const dateKey = daysAgo => evaluate(`(() => {
+  const dateKey = daysAgo =>
+    evaluate(`(() => {
     const now = new Date();
     now.setDate(now.getDate() - ${daysAgo});
     return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, "0")).join("-");
@@ -135,10 +136,48 @@ try {
   await verifyMark(markOn(lastWeek), lastWeek, false)
   await click(selector(period("day")))
   await click(previousPeriod)
-  await verifyMark(markOn(yesterday, ": "), yesterday, true)
+  const dayRow = `${group(groups[0].id)} [data-habit-toggle]`
+  await verifyMark(dayRow, yesterday, true)
+  assert.equal(await attr(markOn(yesterday, ": "), "aria-pressed"), "true")
+  assert.equal(await text(`${group(groups[0].id)} [data-habit-block-summary]`), "1 / 1")
+  await click(selector(`${group(groups[0].id)} [aria-label="Действия с привычкой"]`))
+  await click(
+    "[...document.querySelectorAll('[data-slot=popover-content] button')].find(b => b.textContent.trim() === 'Удалить')",
+  )
+  await wait(
+    `[...document.querySelectorAll('[role=alertdialog]')].some(dialog => dialog.textContent.includes("Удалить привычку?"))`,
+  )
+  await click(
+    "[...document.querySelectorAll('[role=alertdialog] button')].find(b => b.textContent.trim() === 'Отмена')",
+  )
+  assert.equal(await attr(markOn(yesterday, ": "), "aria-pressed"), "true")
   await verifyMark(markOn(yesterday, ": "), yesterday, false)
+  await screenshot("habits-desktop-day")
+
+  await navigate("/today", selector("[data-today-habits]"))
+  assert(await evaluate(`!${selector("[data-today-habits] h2 + span")}`))
+  const todayHeading = group(groups[0].id) + " [data-slot=accordion-trigger]"
+  if ((await attr(todayHeading, "aria-expanded")) === "false") await click(selector(todayHeading))
+  await verifyMark(dayRow, date, false)
+  await verifyMark(markOn(date, ": "), date, true)
+  assert.equal(await text(`${group(groups[0].id)} [data-habit-block-summary]`), "1 / 1")
+  await screenshot("today-desktop-habit-blocks")
+  if ((await attr(secondHeading, "aria-expanded")) === "false") await click(selector(secondHeading))
+  const secondHandle = `${group(groups[1].id)} button[draggable=true]`
+  await drag(selector(secondHandle), selector(todayHeading))
+  await saved(
+    async () => (await api("habits")).find(item => item.id === habits[1].id)?.groupId === groups[0].id,
+  )
+  assert.equal(await text(`${group(groups[0].id)} [data-habit-block-summary]`), "1 / 2")
+  await click(selector(`${group(groups[0].id)} [aria-label="Edit habit block"]`))
+  await wait(`${selector(group(groups[0].id) + " input")}`)
+  assert.equal(await attr(markOn(date, ": "), "aria-pressed"), "true")
+  await click(selector(`${group(groups[0].id)} a[aria-label="Открыть привычку ${habits[0].title}"]`))
+  await wait(`location.pathname === ${JSON.stringify("/habits/" + habits[0].id)}`)
+  assert((await api("habits")).find(item => item.id === habits[0].id)?.completedDates.includes(date))
 
   await size(768)
+  await navigate("/habits", selector(group(groups[0].id)))
   await click(selector(period("month")))
   assert(
     await evaluate(

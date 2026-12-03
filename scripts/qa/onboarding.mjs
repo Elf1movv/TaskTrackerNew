@@ -111,7 +111,7 @@ try {
   ok("Spotlight tip stays on screen; the wheel scrolls the page over the dim area")
   const habit = (await api("habits")).findLast(h => h.title === "Бег")
   assert(habit, "habit saved")
-  await click(`document.querySelector('[data-onboarding-habit="${habit.id}"] button')`)
+  await click(`document.querySelector('[data-onboarding-habit="${habit.id}"] [data-habit-toggle]')`)
   await saved(async () => (await api("habits")).find(h => h.id === habit.id)?.completedDates.includes(todayKey()))
   await wait(`!${text("Сделали сегодня?")}`)
   assert.equal((await api("me/onboarding")).status, "completed")

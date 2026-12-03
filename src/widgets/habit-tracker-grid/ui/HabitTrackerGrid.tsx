@@ -20,9 +20,11 @@ import { TodayHabitGroupCard } from "./TodayHabitGroupCard"
 export function HabitTrackerGrid({
   habits,
   todayView,
+  desktop = false,
 }: {
   habits: Habit[]
   todayView?: { mode: "list" | "grid"; onChange: (mode: "list" | "grid") => void }
+  desktop?: boolean
 }) {
   const { habitGroups } = useHabitGroups()
   const [isAddingGroup, setIsAddingGroup] = useState(false)
@@ -36,13 +38,18 @@ export function HabitTrackerGrid({
   const doneToday = habits.filter(h => h.completedDates.includes(today)).length
 
   return (
-    <div className="bg-card border border-card-border rounded-xl shadow-card p-6 flex flex-col gap-5">
+    <div
+      className="bg-card border border-card-border rounded-xl shadow-card p-6 flex flex-col gap-5"
+      data-today-habits
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-baseline gap-3">
           <h2 className="text-xl font-bold">{t("habits.sectionLabel")}</h2>
-          <span className="text-meta font-semibold text-muted-foreground">
-            {t("habits.doneToday", { done: doneToday, total: habits.length })}
-          </span>
+          {!desktop && (
+            <span className="text-meta font-semibold text-muted-foreground">
+              {t("habits.doneToday", { done: doneToday, total: habits.length })}
+            </span>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {todayView && (
@@ -93,13 +100,14 @@ export function HabitTrackerGrid({
       )}
 
       {generalHabits.length > 0 || blocks.length > 0 || isAddingHabit ? (
-        <div className="flex flex-col gap-5">
+        <div className={desktop ? "flex flex-col gap-2.5" : "flex flex-col gap-5"}>
           {habitGroups.map(group =>
             group.isGeneral ? (
               <GeneralHabitsList
                 key={group.id}
                 group={group}
                 habits={generalHabits}
+                desktop={desktop}
                 isAdding={isAddingHabit}
                 onCloseAdding={() => setIsAddingHabit(false)}
               />
@@ -108,6 +116,7 @@ export function HabitTrackerGrid({
                 key={group.id}
                 group={group}
                 habits={habits.filter(h => h.groupId === group.id)}
+                desktop={desktop}
               />
             ),
           )}

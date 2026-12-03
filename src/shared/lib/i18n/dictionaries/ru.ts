@@ -217,6 +217,8 @@ export const ru: Record<keyof typeof en, string> = {
   "habits.percentYear": "{percent}% за год",
   "habits.noneOnDay": "На этот день привычек нет",
   "habits.openHabit": "Открыть привычку {title}",
+  "habits.rowActions": "Действия с привычкой",
+  "habits.editHabit": "Редактировать привычку",
   "habits.markDay": "{title}: {date}",
   "habits.blockActions": "Действия с блоком",
   "habits.yearMonthOpen": "Открыть {month}",

@@ -119,7 +119,7 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
         )}
       </section>
     ),
-    habits: <HabitTrackerGrid habits={habits} />,
+    habits: <HabitTrackerGrid habits={habits} desktop />,
   }
 
   return (

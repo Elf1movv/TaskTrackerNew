@@ -19,11 +19,13 @@ import { TodayHabitRow } from "./components"
 export function GeneralHabitsList({
   group,
   habits,
+  desktop,
   isAdding,
   onCloseAdding,
 }: {
   group: HabitGroup
   habits: Habit[]
+  desktop: boolean
   isAdding: boolean
   onCloseAdding: () => void
 }) {
@@ -54,12 +56,13 @@ export function GeneralHabitsList({
         />
       )}
       {habits.length > 0 ? (
-        <div className="flex flex-col gap-2">
+        <div className={desktop ? "flex flex-col gap-1.5" : "flex flex-col gap-2"}>
           {habits.map(habit => (
             <TodayHabitRow
               key={habit.id}
               habit={habit}
-              onDropHabit={draggedId => dropHabitOn(draggedId, habit.id)}
+              desktop={desktop}
+              onDropHabit={dropHabitOn}
               onEdit={() => {
                 onCloseAdding()
                 setEditingHabit(habit)
