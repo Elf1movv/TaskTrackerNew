@@ -16,7 +16,6 @@ export function DatePickerField({
   value,
   onChange,
   label,
-  clearable = false,
   disabled,
   id,
   triggerText,
@@ -25,7 +24,6 @@ export function DatePickerField({
   value: string | null
   onChange: (value: string | null) => void
   label: string
-  clearable?: boolean
   disabled?: boolean
   id?: string
   triggerText?: string
@@ -40,8 +38,8 @@ export function DatePickerField({
   const parsedDraft = parseISO(draftDate)
   const validDraft = isValid(parsedDraft) && formatDateKey(parsedDraft) === draftDate
   const Icon = triggerText ? ChevronDown : CalendarDays
-  function choose(date: Date | null) {
-    onChange(date ? formatDateKey(date) : null)
+  function choose(date: Date) {
+    onChange(formatDateKey(date))
     setOpen(false)
   }
   return (
@@ -112,11 +110,6 @@ export function DatePickerField({
           <Button type="button" variant="ghost" size="sm" onClick={() => choose(new Date())}>
             {t("common.today")}
           </Button>
-          {clearable && value && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => choose(null)}>
-              {t("common.clear")}
-            </Button>
-          )}
         </div>
       </PopoverContent>
     </Popover>

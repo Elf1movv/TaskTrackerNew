@@ -8,7 +8,7 @@ import assert from "node:assert/strict"
 import { execSync } from "node:child_process"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { api, button, click, evaluate, fill, pause, qaFile, screenshot, send, wait, navigate, close, errors, origin } from "./cdp.mjs"
+import { api, button, click, evaluate, fill, pause, qaFile, saved, screenshot, send, wait, navigate, close, errors, origin } from "./cdp.mjs"
 assert.equal(origin, "http://localhost:3002", "local only: the check stops the server")
 const serverDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "server")
 const text = v => `document.body.innerText.includes(${JSON.stringify(v)})`
@@ -79,8 +79,10 @@ out.pushTimeZone = (await api("me/notifications")).timeZone
 await click(button("Отправить тестовое уведомление"))
 await wait(`${text("Отправили")} || ${text("Не получилось отправить")}`)
 out.pushTest = (await evaluate(text("Отправили"))) ? "delivered" : "failed"
-await fill("input[type=time]", "07:45")
-await pause(800)
+await click("document.getElementById('notification-morning-time')")
+await fill("[data-schedule-time-input]", "07:45")
+await click(button("Готово"))
+await saved(async () => (await api("me/notifications")).notifyTime === "07:45")
 out.pushTime = (await api("me/notifications")).notifyTime
 await api("me/notifications", "PUT", { notifyTime: "09:00" })
 await click(button("Выключены"))

@@ -3,6 +3,7 @@ import { format, parseISO } from "date-fns"
 import { formatDateKey } from "@/shared/lib/date"
 import { getDateLocale, useLanguage } from "@/shared/lib/i18n"
 import { Calendar } from "./calendar"
+import { Button } from "./button"
 import { Popover, PopoverContent, PopoverTrigger } from "./popover"
 import { TimePicker } from "./time-picker"
 import { DatePickerField, TimePickerField } from "./schedule-picker"
@@ -68,14 +69,24 @@ export function DateTimeField({
   if (!mobile) {
     return (
       <div className={cn("flex w-full flex-wrap gap-2", className)}>
-        <div className="min-w-[7rem] flex-1">
+        <div className="flex min-w-[7rem] flex-1 items-center gap-1">
           <DatePickerField
             id={id}
             value={date}
             onChange={onDateChange}
             label={placeholder ?? t("taskForm.pickDate")}
-            clearable={clearable}
           />
+          {clearable && date && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t("common.clear")}
+              onClick={() => onDateChange(null)}
+            >
+              <X size={15} aria-hidden="true" />
+            </Button>
+          )}
         </div>
         {date && onTimeChange && (
           <div className="min-w-[7rem] flex-1">
