@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { PlanForm } from "@/features/plan-form"
+import { CalendarCreateDialog, PlanForm } from "@/features/plan-form"
 import { ReminderForm } from "@/features/reminder-form"
 import { useReminders, type Reminder } from "@/entities/reminder"
 import type { CalendarEntry as Task } from "@/entities/calendar-plan"
@@ -33,6 +33,17 @@ export function CalendarItemPopover({
 
   const { deleteReminder } = useReminders()
   const [type, setType] = useState<"task" | "reminder">("task")
+
+  if (confirmedSave && draft?.mode === "create") {
+    return (
+      <CalendarCreateDialog
+        date={formatDateKey(draft.day)}
+        startTime={draft.defaultTime}
+        endTime={draft.defaultEndTime}
+        onClose={onClose}
+      />
+    )
+  }
 
   return (
     <Dialog open={!!draft} onOpenChange={open => !open && onClose()}>

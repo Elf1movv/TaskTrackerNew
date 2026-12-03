@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { format } from "date-fns"
 import { ChevronDown, Plus, X } from "lucide-react"
-import { PlanForm } from "@/features/plan-form"
+import { CalendarCreateDialog, PlanForm } from "@/features/plan-form"
 import { ReminderForm } from "@/features/reminder-form"
 import { type Goal } from "@/entities/goal"
 import type { Task as DeadlineTask } from "@/entities/task"
@@ -84,6 +84,7 @@ export function DayDetailPanel({
           className="rounded-lg h-6 w-6 text-muted-foreground hover:text-foreground hover:bg-fill"
           onClick={() => {
             setEditingTaskId(null)
+            if (!compact) setIsAddingReminder(false)
             setIsAddingTask(v => !v)
           }}
           aria-label="Add plan"
@@ -92,9 +93,14 @@ export function DayDetailPanel({
         </Button>
       </div>
 
-      <InlineDayForm open={isAddingTask} compact={compact}>
-        <PlanForm defaultDate={dueDate} confirmedSave={!compact} onDone={() => setIsAddingTask(false)} />
-      </InlineDayForm>
+      {compact && (
+        <InlineDayForm open={isAddingTask} compact>
+          <PlanForm defaultDate={dueDate} onDone={() => setIsAddingTask(false)} />
+        </InlineDayForm>
+      )}
+      {!compact && isAddingTask && (
+        <CalendarCreateDialog date={dueDate} onClose={() => setIsAddingTask(false)} />
+      )}
 
       {tasks.length > 0 ? (
         <div className="space-y-3 mb-6">
@@ -152,6 +158,7 @@ export function DayDetailPanel({
           className="rounded-lg h-6 w-6 text-muted-foreground hover:text-foreground hover:bg-fill"
           onClick={() => {
             setEditingReminderId(null)
+            if (!compact) setIsAddingTask(false)
             setIsAddingReminder(v => !v)
           }}
           aria-label="Add reminder"
@@ -160,13 +167,18 @@ export function DayDetailPanel({
         </Button>
       </div>
 
-      <InlineDayForm open={isAddingReminder} compact={compact}>
-        <ReminderForm
-          lockedDate={dueDate}
-          confirmedSave={!compact}
-          onDone={() => setIsAddingReminder(false)}
+      {compact && (
+        <InlineDayForm open={isAddingReminder} compact>
+          <ReminderForm lockedDate={dueDate} onDone={() => setIsAddingReminder(false)} />
+        </InlineDayForm>
+      )}
+      {!compact && isAddingReminder && (
+        <CalendarCreateDialog
+          date={dueDate}
+          initialKind="reminder"
+          onClose={() => setIsAddingReminder(false)}
         />
-      </InlineDayForm>
+      )}
 
       {reminders.length > 0 ? (
         <div className="space-y-3 mb-6">

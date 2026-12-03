@@ -352,6 +352,13 @@ export const ru: Record<keyof typeof en, string> = {
   "calendar.yearNoEntries": "Нет записей",
   "calendar.typeTask": "Задача",
   "calendar.typeReminder": "Напоминание",
+  "calendar.newEntry": "Новая запись",
+  "calendar.entryType": "Тип записи",
+  "calendar.typePlan": "План",
+  "calendar.entryDate": "Дата",
+  "calendar.entryStart": "Начало",
+  "calendar.entryTime": "Время",
+  "calendar.entryCompleted": "Выполнено",
 
   "toast.entityTask": "задачу",
   "toast.entityGoal": "цель",

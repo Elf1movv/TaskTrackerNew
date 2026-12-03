@@ -350,6 +350,13 @@ export const en = {
   "calendar.yearNoEntries": "No entries",
   "calendar.typeTask": "Task",
   "calendar.typeReminder": "Reminder",
+  "calendar.newEntry": "New entry",
+  "calendar.entryType": "Entry type",
+  "calendar.typePlan": "Plan",
+  "calendar.entryDate": "Date",
+  "calendar.entryStart": "Start",
+  "calendar.entryTime": "Time",
+  "calendar.entryCompleted": "Completed",
 
   "toast.entityTask": "task",
   "toast.entityGoal": "goal",

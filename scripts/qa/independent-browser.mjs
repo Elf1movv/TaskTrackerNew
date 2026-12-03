@@ -281,7 +281,7 @@ try {
       "document.querySelector('[aria-label=\"Add plan\"]')",
     )
     await click("document.querySelector('[aria-label=\"Add plan\"]')")
-    await fill('input[placeholder="Что запланировать?"]', "План выбранного дня")
+    await fill('[data-calendar-create] input[name="title"]', "План выбранного дня")
     await click(button("Сохранить"))
     await saved(async () => (await api("plans")).length === 1)
     const plan = (await api("plans"))[0]
