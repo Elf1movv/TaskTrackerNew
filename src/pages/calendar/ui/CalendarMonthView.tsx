@@ -9,6 +9,7 @@ import type { Reminder } from "@/entities/reminder"
 import type { CalendarEntry as Plan } from "@/entities/calendar-plan"
 import type { Task as DeadlineTask } from "@/entities/task"
 import { buildMonthGrid } from "@/shared/lib/calendarGrid"
+import { formatDateKey } from "@/shared/lib/date"
 
 // The original (and, until this feature, only) calendar view — extracted
 // verbatim from CalendarPage.tsx's body when the page grew a view switcher,
@@ -112,9 +113,7 @@ export function CalendarMonthView({
         </div>
         <AnimatePresence>
           {selectedDay && (
-            // No per-day `key` on purpose — switching between two already-
-            // open days should just swap content, not replay the
-            // enter/exit animation; that's reserved for null <-> a day.
+            // Only replay the panel animation when opening or closing it.
             <motion.div
               initial={{ opacity: 0, x: compact ? 0 : 12 }}
               animate={{ opacity: 1, x: 0 }}
@@ -123,6 +122,7 @@ export function CalendarMonthView({
               className="w-full lg:w-[260px] shrink-0"
             >
               <DayDetailPanel
+                key={compact ? undefined : formatDateKey(selectedDay)}
                 day={selectedDay}
                 tasks={selectedPlans}
                 deadlines={selectedDeadlines}

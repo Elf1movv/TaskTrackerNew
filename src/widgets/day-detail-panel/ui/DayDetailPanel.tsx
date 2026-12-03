@@ -1,5 +1,4 @@
-import { useState, type ReactNode } from "react"
-import { AnimatePresence, motion } from "motion/react"
+import { useId, useState, type ReactNode } from "react"
 import { format } from "date-fns"
 import { ChevronDown, Plus, X } from "lucide-react"
 import { CalendarCreateDialog, PlanForm } from "@/features/plan-form"
@@ -76,237 +75,270 @@ export function DayDetailPanel({
         </Button>
       )}
 
-      <div className="flex items-center justify-between mb-2.5">
-        <span className="tabular-nums text-meta font-semibold text-tertiary">{t("plans.title")}</span>
-        <Button
-          size="icon"
-          variant="ghost"
-          className="rounded-lg h-6 w-6 text-muted-foreground hover:text-foreground hover:bg-fill"
-          onClick={() => {
-            setEditingTaskId(null)
-            if (!compact) setIsAddingReminder(false)
-            setIsAddingTask(v => !v)
-          }}
-          aria-label="Add plan"
-        >
-          <Plus size={14} />
-        </Button>
-      </div>
-
-      {compact && (
-        <InlineDayForm open={isAddingTask} compact>
-          <PlanForm defaultDate={dueDate} onDone={() => setIsAddingTask(false)} />
-        </InlineDayForm>
-      )}
-      {!compact && isAddingTask && (
-        <CalendarCreateDialog date={dueDate} onClose={() => setIsAddingTask(false)} />
-      )}
-
-      {tasks.length > 0 ? (
-        <div className="space-y-3 mb-6">
-          {tasks.map(task =>
-            editingTaskId === task.id ? (
-              <PlanForm
-                key={task.id}
-                plan={task}
-                confirmedSave={!compact}
-                onDone={() => setEditingTaskId(null)}
-              />
-            ) : (
-              <DayPlanRow
-                key={task.id}
-                task={task}
-                showDragHandle={compact}
-                onEdit={() => {
-                  setIsAddingTask(false)
-                  setEditingTaskId(task.id)
-                }}
-              />
-            ),
-          )}
-        </div>
-      ) : (
-        !isAddingTask && (
-          <div className="text-sm text-muted-foreground text-center py-6 mb-2">
-            {t("calendar.noTasksScheduled")}
+      <DaySection
+        compact={compact}
+        section="plans"
+        title={t("plans.title")}
+        count={tasks.length}
+        action={
+          <Button
+            size="icon"
+            variant="ghost"
+            className="rounded-lg h-6 w-6 text-muted-foreground hover:text-foreground hover:bg-fill"
+            onClick={() => {
+              setEditingTaskId(null)
+              if (!compact) setIsAddingReminder(false)
+              setIsAddingTask(v => !v)
+            }}
+            aria-label="Add plan"
+          >
+            <Plus size={14} />
+          </Button>
+        }
+      >
+        {compact && (
+          <InlineDayForm open={isAddingTask}>
+            <PlanForm defaultDate={dueDate} onDone={() => setIsAddingTask(false)} />
+          </InlineDayForm>
+        )}
+        {tasks.length > 0 ? (
+          <div className="space-y-3 mb-6">
+            {tasks.map(task =>
+              editingTaskId === task.id ? (
+                <PlanForm
+                  key={task.id}
+                  plan={task}
+                  confirmedSave={!compact}
+                  onDone={() => setEditingTaskId(null)}
+                />
+              ) : (
+                <DayPlanRow
+                  key={task.id}
+                  task={task}
+                  showDragHandle={compact}
+                  onEdit={() => {
+                    setIsAddingTask(false)
+                    setEditingTaskId(task.id)
+                  }}
+                />
+              ),
+            )}
           </div>
-        )
-      )}
-
+        ) : (
+          !isAddingTask && (
+            <div className="text-sm text-muted-foreground text-center py-6 mb-2">
+              {t("calendar.noTasksScheduled")}
+            </div>
+          )
+        )}
+      </DaySection>
       {deadlines.length > 0 && (
-        <>
-          <div className="mb-2.5">
-            <span className="tabular-nums text-meta font-semibold text-tertiary">
-              {t("calendar.deadlines")}
-            </span>
-          </div>
+        <DaySection
+          compact={compact}
+          section="deadlines"
+          title={t("calendar.deadlines")}
+          count={deadlines.length}
+        >
           <div className="space-y-3 mb-6">
             {deadlines.map(task => (
               <DayDeadlineRow key={task.id} task={task} />
             ))}
           </div>
-        </>
+        </DaySection>
       )}
 
-      <div className="flex items-center justify-between mb-2.5">
-        <span className="tabular-nums text-meta font-semibold text-tertiary">
-          {t("reminderSummary.title")}
-        </span>
-        <Button
-          size="icon"
-          variant="ghost"
-          className="rounded-lg h-6 w-6 text-muted-foreground hover:text-foreground hover:bg-fill"
-          onClick={() => {
-            setEditingReminderId(null)
-            if (!compact) setIsAddingTask(false)
-            setIsAddingReminder(v => !v)
-          }}
-          aria-label="Add reminder"
-        >
-          <Plus size={14} />
-        </Button>
-      </div>
-
-      {compact && (
-        <InlineDayForm open={isAddingReminder} compact>
-          <ReminderForm lockedDate={dueDate} onDone={() => setIsAddingReminder(false)} />
-        </InlineDayForm>
+      <DaySection
+        compact={compact}
+        section="reminders"
+        title={t("reminderSummary.title")}
+        count={reminders.length}
+        action={
+          <Button
+            size="icon"
+            variant="ghost"
+            className="rounded-lg h-6 w-6 text-muted-foreground hover:text-foreground hover:bg-fill"
+            onClick={() => {
+              setEditingReminderId(null)
+              if (!compact) setIsAddingTask(false)
+              setIsAddingReminder(v => !v)
+            }}
+            aria-label="Add reminder"
+          >
+            <Plus size={14} />
+          </Button>
+        }
+      >
+        {compact && (
+          <InlineDayForm open={isAddingReminder}>
+            <ReminderForm lockedDate={dueDate} onDone={() => setIsAddingReminder(false)} />
+          </InlineDayForm>
+        )}
+        {reminders.length > 0 ? (
+          <div className="space-y-3 mb-6">
+            {reminders.map(reminder =>
+              editingReminderId === reminder.id ? (
+                <ReminderForm
+                  key={reminder.id}
+                  confirmedSave={!compact}
+                  reminder={reminder}
+                  lockedDate={dueDate}
+                  onDone={() => setEditingReminderId(null)}
+                />
+              ) : (
+                <DayReminderRow
+                  key={reminder.id}
+                  reminder={reminder}
+                  onEdit={() => {
+                    setIsAddingReminder(false)
+                    setEditingReminderId(reminder.id)
+                  }}
+                />
+              ),
+            )}
+          </div>
+        ) : (
+          !isAddingReminder && (
+            <div className="text-sm text-muted-foreground text-center py-6 mb-2">
+              {t("reminders.noRemindersYet")}
+            </div>
+          )
+        )}
+      </DaySection>
+      <DaySection compact={compact} section="goals" title={t("nav.goals")} count={goals.length}>
+        {goals.length > 0 ? (
+          <div className="space-y-3 mb-6">
+            {goals.map(goal => (
+              <DayGoalRow key={goal.id} goal={goal} />
+            ))}
+          </div>
+        ) : (
+          <div className="text-sm text-muted-foreground text-center py-6 mb-2">
+            {t("calendar.noGoalsScheduled")}
+          </div>
+        )}
+      </DaySection>
+      {compact ? (
+        <DayHabits key={dueDate} habits={habits} />
+      ) : (
+        <DaySection compact={false} section="habits" title={t("nav.habits")} count={habits.length}>
+          <HabitRows habits={habits} />
+        </DaySection>
       )}
-      {!compact && isAddingReminder && (
+      {!compact && (isAddingTask || isAddingReminder) && (
         <CalendarCreateDialog
           date={dueDate}
-          initialKind="reminder"
-          onClose={() => setIsAddingReminder(false)}
+          initialKind={isAddingReminder ? "reminder" : "plan"}
+          onClose={() => {
+            setIsAddingTask(false)
+            setIsAddingReminder(false)
+          }}
         />
       )}
-
-      {reminders.length > 0 ? (
-        <div className="space-y-3 mb-6">
-          {reminders.map(reminder =>
-            editingReminderId === reminder.id ? (
-              <ReminderForm
-                key={reminder.id}
-                confirmedSave={!compact}
-                reminder={reminder}
-                lockedDate={dueDate}
-                onDone={() => setEditingReminderId(null)}
-              />
-            ) : (
-              <DayReminderRow
-                key={reminder.id}
-                reminder={reminder}
-                onEdit={() => {
-                  setIsAddingReminder(false)
-                  setEditingReminderId(reminder.id)
-                }}
-              />
-            ),
-          )}
-        </div>
-      ) : (
-        !isAddingReminder && (
-          <div className="text-sm text-muted-foreground text-center py-6 mb-2">
-            {t("reminders.noRemindersYet")}
-          </div>
-        )
-      )}
-
-      {/* Goals are read-only here (audit П7): no "+", no inline form — a row
-          opens the goal on the Goals page. Same height as the other section
-          headers that do have a "+" button. */}
-      <div className="flex items-center justify-between mb-2.5 h-6">
-        <span className="tabular-nums text-meta font-semibold text-tertiary">{t("nav.goals")}</span>
-      </div>
-
-      {goals.length > 0 ? (
-        <div className="space-y-3 mb-6">
-          {goals.map(goal => (
-            <DayGoalRow key={goal.id} goal={goal} />
-          ))}
-        </div>
-      ) : (
-        <div className="text-sm text-muted-foreground text-center py-6 mb-2">
-          {t("calendar.noGoalsScheduled")}
-        </div>
-      )}
-
-      <DayHabits key={dueDate} habits={habits} compact={compact} />
     </div>
   )
 }
 
-function InlineDayForm({
-  open,
+function DaySection({
+  title,
+  section,
+  count,
   compact,
+  action,
   children,
 }: {
-  open: boolean
+  title: string
+  section: string
+  count: number
   compact: boolean
+  action?: ReactNode
   children: ReactNode
 }) {
+  const [expanded, setExpanded] = useState<boolean | null>(null)
+  const contentId = useId()
   if (compact) {
-    // Keep layout out of the animation loop on phones.
-    return open ? (
-      <div
-        data-calendar-inline-form
-        className="mb-3 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-150"
-      >
+    return (
+      <>
+        <div className={section === "deadlines" ? "mb-2.5" : "flex h-6 items-center justify-between mb-2.5"}>
+          <span className="tabular-nums text-meta font-semibold text-tertiary">{title}</span>
+          {action}
+        </div>
         {children}
-      </div>
-    ) : null
+      </>
+    )
   }
-
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          initial={{ opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: "auto" }}
-          exit={{ opacity: 0, height: 0 }}
-          transition={{ duration: 0.18 }}
-          className="overflow-hidden mb-3"
+    <section className="border-t border-border" data-calendar-day-section={section}>
+      <div className="flex min-h-10 items-center gap-1">
+        <button
+          type="button"
+          aria-expanded={expanded === true}
+          aria-controls={contentId}
+          className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 text-left text-sm font-semibold hover:bg-fill"
+          onClick={() => setExpanded(open => !open)}
         >
-          {children}
-        </motion.div>
-      )}
-    </AnimatePresence>
+          <ChevronDown
+            size={15}
+            aria-hidden="true"
+            className={expanded ? "shrink-0 rotate-180" : "shrink-0"}
+          />
+          <span className="min-w-0 flex-1">{title}</span>
+          <span className="rounded-md bg-fill px-1.5 text-meta text-muted-foreground tabular-nums">
+            {count}
+          </span>
+        </button>
+        {action}
+      </div>
+      <div id={contentId} hidden={!expanded}>
+        {expanded !== null && children}
+      </div>
+    </section>
   )
 }
 
-function DayHabits({ habits, compact }: { habits: Habit[]; compact: boolean }) {
+function InlineDayForm({ open, children }: { open: boolean; children: ReactNode }) {
+  return open ? (
+    <div
+      data-calendar-inline-form
+      className="mb-3 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-150"
+    >
+      {children}
+    </div>
+  ) : null
+}
+
+function DayHabits({ habits }: { habits: Habit[] }) {
   const [expanded, setExpanded] = useState(false)
   const { t } = useLanguage()
 
   return (
     <section>
-      {compact ? (
-        <button
-          type="button"
-          aria-expanded={expanded}
-          data-calendar-habits-toggle
-          className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-left text-sm font-semibold hover:bg-fill"
-          onClick={() => setExpanded(open => !open)}
-        >
-          {t("nav.habits")}
-          <span className="tabular-nums text-muted-foreground">{habits.length}</span>
-          <ChevronDown size={16} aria-hidden="true" className={`ml-auto ${expanded ? "rotate-180" : ""}`} />
-        </button>
-      ) : (
-        <div className="mb-2.5">
-          <span className="tabular-nums text-meta font-semibold text-tertiary">{t("nav.habits")}</span>
-        </div>
-      )}
-      {(!compact || expanded) && (
-        <div className="space-y-3" data-calendar-habits-list>
-          {habits.length > 0 ? (
-            habits.map(habit => <DayHabitRow key={habit.id} habit={habit} />)
-          ) : (
-            <div className="py-2 text-sm text-muted-foreground sm:py-6 sm:text-center">
-              {t("calendar.noHabitsScheduled")}
-            </div>
-          )}
-        </div>
-      )}
+      <button
+        type="button"
+        aria-expanded={expanded}
+        data-calendar-habits-toggle
+        className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-left text-sm font-semibold hover:bg-fill"
+        onClick={() => setExpanded(open => !open)}
+      >
+        {t("nav.habits")}
+        <span className="tabular-nums text-muted-foreground">{habits.length}</span>
+        <ChevronDown size={16} aria-hidden="true" className={`ml-auto ${expanded ? "rotate-180" : ""}`} />
+      </button>
+      {expanded && <HabitRows habits={habits} />}
     </section>
+  )
+}
+
+function HabitRows({ habits }: { habits: Habit[] }) {
+  const { t } = useLanguage()
+  return (
+    <div className="space-y-3" data-calendar-habits-list>
+      {habits.length > 0 ? (
+        habits.map(habit => <DayHabitRow key={habit.id} habit={habit} />)
+      ) : (
+        <div className="py-2 text-sm text-muted-foreground sm:py-6 sm:text-center">
+          {t("calendar.noHabitsScheduled")}
+        </div>
+      )}
+    </div>
   )
 }

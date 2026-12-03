@@ -280,6 +280,16 @@ try {
       "/calendar?view=month&date=2030-01-15",
       "document.querySelector('[aria-label=\"Add plan\"]')",
     )
+    const panelSections = "[...document.querySelectorAll('[data-calendar-day-section]')]"
+    const plansSection = "document.querySelector('[data-calendar-day-section=plans] button[aria-expanded]')"
+    assert.equal(
+      await evaluate(`${panelSections}.filter(e=>e.querySelector('[aria-expanded=false]')).length`),
+      await evaluate(`${panelSections}.length`),
+    )
+    await click(plansSection)
+    assert.equal(await evaluate(`${plansSection}.getAttribute('aria-expanded')`), "true")
+    await click(plansSection)
+    assert.equal(await evaluate(`${plansSection}.getAttribute('aria-expanded')`), "false")
     await click("document.querySelector('[aria-label=\"Add plan\"]')")
     await fill('[data-calendar-create] input[name="title"]', "План выбранного дня")
     await click(button("Сохранить"))
