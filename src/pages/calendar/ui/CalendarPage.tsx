@@ -147,7 +147,7 @@ function CalendarPageContent({ mobile }: { mobile: boolean }) {
   }
 
   return (
-    <div className="px-6 pb-6" data-calendar-desktop>
+    <div className="px-6 pt-3 pb-6" data-calendar-desktop>
       <PlanShelf
         anchorDate={formatDateKey(anchorDate)}
         onReschedule={reschedulePlanTime}
