@@ -14,12 +14,13 @@ const { createApp } = await import("./app.js")
 const { db } = await import("./db.js")
 
 const app = createApp()
-const verifyLinks = (email: string) =>
+const emailLinks = (email: string, subject: string) =>
   sent
-    .filter(m => m.to === email && m.subject.includes("подтвердите почту"))
+    .filter(m => m.to === email && m.subject.includes(subject))
     .map(m => new URL(m.html.match(/href="([^"]+)"/)![1].replaceAll("&amp;", "&")))
+const verifyLinks = (email: string) => emailLinks(email, "подтвердите почту")
 
-describe("auth flows around email verification", () => {
+describe("email verification and password recovery", () => {
   beforeEach(() => {
     sent.length = 0
   })
@@ -57,5 +58,41 @@ describe("auth flows around email verification", () => {
     expect((await db.user.findUnique({ where: { email } }))?.name).toBe("Owner")
     const signIn = await request(app).post("/api/auth/sign-in/email").send({ email, password })
     expect(signIn.status).toBe(200)
+  })
+
+  it("revokes existing sessions when a password is reset and allows a new sign-in", async () => {
+    const email = `test-${crypto.randomUUID()}@example.com`
+    const password = "test-password-123"
+    const newPassword = "new-password-456"
+    const first = request.agent(app)
+    const second = request.agent(app)
+    const recovery = request.agent(app)
+    await request(app)
+      .post("/api/auth/sign-up/email")
+      .send({ name: "Test User", email, password })
+      .expect(200)
+    await db.user.update({ where: { email }, data: { emailVerified: true } })
+
+    for (const agent of [first, second]) {
+      await agent.post("/api/auth/sign-in/email").send({ email, password }).expect(200)
+      await agent.get("/api/goals").expect(200)
+    }
+
+    await recovery
+      .post("/api/auth/request-password-reset")
+      .send({ email, redirectTo: "/reset-password" })
+      .expect(200)
+    const resetLinks = () => emailLinks(email, "Восстановление пароля")
+    await vi.waitFor(() => expect(resetLinks()).toHaveLength(1))
+    const link = resetLinks()[0]
+    const redirect = await recovery.get(link.pathname + link.search).expect(302)
+    const token = new URL(redirect.headers.location, link.origin).searchParams.get("token")
+    expect(Boolean(token)).toBe(true)
+    await recovery.post("/api/auth/reset-password").send({ token, newPassword }).expect(200)
+
+    for (const agent of [first, second]) await agent.get("/api/goals").expect(401)
+    await recovery.post("/api/auth/sign-in/email").send({ email, password }).expect(401)
+    await recovery.post("/api/auth/sign-in/email").send({ email, password: newPassword }).expect(200)
+    await recovery.get("/api/goals").expect(200)
   })
 })

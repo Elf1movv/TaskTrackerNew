@@ -56,6 +56,7 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,
+    revokeSessionsOnPasswordReset: true,
     // Explicit, not left as the library's implicit default — so the limit
     // is visible in source instead of only in better-auth's own code.
     minPasswordLength: 8,
