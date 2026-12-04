@@ -19,13 +19,10 @@ feedbackRouter.post("/", async (req, res) => {
   const created = await db.feedback.create({ data: { ...parsed.data, userId: req.userId } })
   res.status(201).json({ id: created.id })
 
-  // Fire-and-forget: the feedback is already saved, so a slow or failing
-  // email must never affect the response the user sees. No recipient
-  // inbox exists yet (see LEARNING.md) — until FEEDBACK_EMAIL_TO is set,
-  // this just logs like every other email in dev.
+  // Feedback is already saved. Delivery does not affect the response.
   const to = process.env.FEEDBACK_EMAIL_TO
   if (!to) {
-    console.log(`[feedback] (no FEEDBACK_EMAIL_TO set) from user=${req.userId}: ${parsed.data.message}`)
+    console.info("Feedback saved. No email recipient configured.")
     return
   }
 
@@ -61,5 +58,5 @@ feedbackRouter.post("/", async (req, res) => {
       `,
       attachments: base64Content ? [{ filename: "screenshot.png", content: base64Content }] : undefined,
     })
-  })()
+  })().catch(() => console.error("Failed to prepare feedback email"))
 })

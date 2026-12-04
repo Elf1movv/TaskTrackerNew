@@ -1,5 +1,6 @@
 import webpush from "web-push"
 import { db } from "../../db.js"
+import { parsePushEndpoint } from "./endpoint.js"
 import type { PushMessage } from "./messages.js"
 
 // Sends one message to every browser a person turned notifications on in.
@@ -44,9 +45,13 @@ export async function sendToSubscriptions(
   let failed = false
   await Promise.all(
     subscriptions.map(async sub => {
+      // Recheck stored subscriptions before sending. Keep older entries so the
+      // browser can still unsubscribe from them through the account UI.
+      const endpoint = parsePushEndpoint(sub.endpoint)
+      if (!endpoint) return
       try {
         await webpush.sendNotification(
-          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+          { endpoint: endpoint.href, keys: { p256dh: sub.p256dh, auth: sub.auth } },
           JSON.stringify(message),
           // An hour on the push service's side: a phone that was off longer
           // gets nothing rather than a pile of stale reminders.
@@ -62,7 +67,7 @@ export async function sendToSubscriptions(
           await db.pushSubscription.deleteMany({ where: { id: sub.id } })
         } else {
           failed = true
-          console.error("Push send failed", status ?? "", (err as Error).message)
+          console.error("Push send failed", typeof status === "number" ? status : "no response")
         }
       }
     }),

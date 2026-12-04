@@ -8,6 +8,7 @@ import express from "express"
 import helmet from "helmet"
 import morgan from "morgan"
 import { auth } from "./auth.js"
+import { requestLogArea } from "./lib/requestLogArea.js"
 import { errorHandler } from "./middleware/errorHandler.js"
 import { categoriesRouter } from "./routes/categories.js"
 import { feedbackRouter } from "./routes/feedback.js"
@@ -39,7 +40,12 @@ const SLOW_REQUEST_MS = 500
 export function createApp() {
   const app = express()
 
-  app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"))
+  app.use(
+    morgan<express.Request, express.Response>(
+      (tokens, req, res) =>
+        `${tokens.method(req, res)} ${requestLogArea(req.originalUrl)} ${tokens.status(req, res)} ${tokens["response-time"](req, res)}ms`,
+    ),
+  )
   // Data answers: the browser keeps the last one and asks "changed since?"
   // (If-None-Match with the ETag Express adds to every JSON answer) — an
   // unchanged collection comes back as a tiny 304 instead of the whole list
@@ -52,14 +58,16 @@ export function createApp() {
     next()
   })
   // Slow answers in the log (speed iteration 2026-11-18): any request that took
-  // over 500 ms. Method and path only — no query string, body or user. Read on
+  // over 500 ms. Method and area only. Read on
   // the server with `docker compose logs app | grep "slow request"`.
   app.use((req, res, next) => {
     const started = process.hrtime.bigint()
     res.on("finish", () => {
       const ms = Number((process.hrtime.bigint() - started) / 1_000_000n)
       if (ms > SLOW_REQUEST_MS)
-        console.warn(`slow request ${req.method} ${req.originalUrl.split("?")[0]} ${res.statusCode} ${ms}ms`)
+        console.warn(
+          `slow request ${req.method} ${requestLogArea(req.originalUrl)} ${res.statusCode} ${ms}ms`,
+        )
     })
     next()
   })

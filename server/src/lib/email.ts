@@ -21,6 +21,10 @@ const EMAIL_TIMEOUT_MS = 10_000
 export async function sendEmail({ to, subject, html, attachments }: SendEmailInput): Promise<void> {
   if (process.env.EMAIL_DELIVERY === "disabled") return
   if (!resend) {
+    if (process.env.NODE_ENV === "production") {
+      console.error("Email delivery is not configured")
+      return
+    }
     console.log(
       `[email] (dev, not sent) to=${to} subject="${subject}" attachments=${attachments?.length ?? 0}\n${html}`,
     )
@@ -40,13 +44,14 @@ export async function sendEmail({ to, subject, html, attachments }: SendEmailInp
   const timeout = new Promise<"timeout">(resolve =>
     setTimeout(() => resolve("timeout"), EMAIL_TIMEOUT_MS).unref(),
   )
-  const result = await Promise.race([send, timeout])
-  if (result === "timeout") {
-    console.error(`Email to Resend took over ${EMAIL_TIMEOUT_MS} ms, stopped waiting`)
-    return
-  }
-  const { error } = result
-  if (error) {
-    console.error("Failed to send email via Resend:", error)
+  try {
+    const result = await Promise.race([send, timeout])
+    if (result === "timeout") {
+      console.error(`Email to Resend took over ${EMAIL_TIMEOUT_MS} ms, stopped waiting`)
+    } else if (result.error) {
+      console.error("Failed to send email via Resend")
+    }
+  } catch {
+    console.error("Failed to send email via Resend")
   }
 }

@@ -92,8 +92,8 @@ export async function runPushCheck(now = new Date()): Promise<number> {
           sentCount++
         }
       }
-    } catch (err) {
-      console.error("Push check failed for a user", (err as Error).message)
+    } catch {
+      console.error("Push check failed for a user")
     }
   }
   return sentCount
@@ -118,8 +118,8 @@ export function startPushScheduler() {
           where: { sentAt: { lt: new Date(Date.now() - KEEP_SENT_DAYS * 86_400_000) } },
         })
       }
-    } catch (err) {
-      console.error("Push check failed", (err as Error).message)
+    } catch {
+      console.error("Push check failed")
     } finally {
       running = false
     }

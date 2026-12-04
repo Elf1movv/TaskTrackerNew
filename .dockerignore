@@ -17,6 +17,7 @@ server/dist
 .env.*
 server/.env
 server/.env.*
+db.env
 
 # Docs / project notes — not needed to build or run the app
 docs

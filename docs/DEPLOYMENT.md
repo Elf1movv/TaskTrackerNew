@@ -113,6 +113,7 @@
 ```bash
 #!/bin/bash
 set -euo pipefail
+umask 077
 
 BACKUP_DIR=/home/deploy/backups
 mkdir -p "$BACKUP_DIR"
@@ -135,6 +136,9 @@ SQL) — протестировано восстановление свежег�
 тестовый контейнер сразу после миграции (2026-09-17), прошло успешно.
 
 Бэкапы лежат в `/home/deploy/backups/`, хранится последние 14 штук.
+Каталог доступен только владельцу (`700`), ежедневные архивы и файлы
+окружения прода имеют права `600`. `umask 077` применяют до создания
+архива, чтобы новые файлы сразу получали закрытые права.
 **Ограничение**: бэкапы на том же сервере, что и сама БД — не защищают
 от потери VPS целиком, только от случайной порчи данных на живом
 сервере. Восстановление (команда изменилась — теперь через
@@ -401,6 +405,22 @@ server {
 Проверка конфига перед reload — всегда: `sudo nginx -t`, потом
 `sudo systemctl reload nginx`. **Не редактировать блоки `# managed by
 Certbot` вручную** — при следующем продлении certbot их перепишет заново.
+
+Рабочий и тестовый виртуальные хосты пишут журнал доступа в
+`/var/log/nginx/mytracker-safe-access.log`. В каждом блоке `server`
+используется директива `access_log /var/log/nginx/mytracker-safe-access.log mytracker_safe;`.
+Формат объявляется в `/etc/nginx/conf.d/mytracker-safe-access.conf`
+в контексте `http` вместе с картой групп маршрутов:
+
+```nginx
+map $uri $mytracker_request_area {
+    default web;
+    ~^/api/auth(/|$) auth;
+    ~^/api(/|$) api;
+}
+
+log_format mytracker_safe '$time_iso8601 $request_method $mytracker_request_area $status $body_bytes_sent $request_time';
+```
 
 ## Ручной передеплой
 

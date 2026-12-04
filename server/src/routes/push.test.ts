@@ -64,7 +64,7 @@ describe("push routes", () => {
   })
 
   it("stores a subscription and the time zone, and forgets it on delete", async () => {
-    const endpoint = `https://push.example.com/${crypto.randomUUID()}`
+    const endpoint = `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`
     expect((await agent.post("/api/push/subscriptions").send(subscription(endpoint))).status).toBe(201)
     const settings = await agent.get("/api/me/notifications")
     expect(settings.body).toEqual({ notifyTime: "09:00", notifyDigest: true, timeZone: "Europe/Kyiv" })
@@ -79,7 +79,7 @@ describe("push routes", () => {
   })
 
   it("rejects an unknown time zone and a bad time", async () => {
-    const endpoint = `https://push.example.com/${crypto.randomUUID()}`
+    const endpoint = `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`
     const bad = await agent
       .post("/api/push/subscriptions")
       .send({ ...subscription(endpoint), timeZone: "Mars/Base" })
@@ -90,7 +90,7 @@ describe("push routes", () => {
   })
 
   it("sends a test notification", async () => {
-    const endpoint = `https://push.example.com/${crypto.randomUUID()}`
+    const endpoint = `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`
     await agent.post("/api/push/subscriptions").send(subscription(endpoint))
     const res = await agent.post("/api/push/test")
     expect(res.body).toEqual({ result: "delivered" })
@@ -98,27 +98,37 @@ describe("push routes", () => {
       body: "Уведомления работают 👍",
     })
   })
+
+  it("only sends to supported push services and can remove a legacy subscription", async () => {
+    const endpoint = "https://retired-push.example.invalid/subscription"
+    expect((await agent.post("/api/push/subscriptions").send(subscription(endpoint))).status).toBe(400)
+    const user = await agent.get("/api/auth/get-session")
+    await db.pushSubscription.create({
+      data: { endpoint, p256dh: "key", auth: "auth", language: "ru", userId: user.body.user.id },
+    })
+    expect((await agent.post("/api/push/test")).body).toEqual({ result: "gone" })
+    expect(sent).toHaveLength(0)
+    expect((await agent.delete("/api/push/subscriptions").send({ endpoint })).status).toBe(204)
+  })
 })
 
 describe("push scheduler", () => {
   it("sends a due reminder once, in the person's zone, and drops a gone device", async () => {
     sent.length = 0
     const agent = await createAuthenticatedAgent(app)
-    const live = `https://push.example.com/${crypto.randomUUID()}`
-    const gone = `https://push.example.com/gone-${crypto.randomUUID()}`
+    const live = `https://updates.push.services.mozilla.com/wpush/v2/${crypto.randomUUID()}`
+    const gone = `https://web.push.apple.com/gone-${crypto.randomUUID()}`
     await agent.post("/api/push/subscriptions").send(subscription(live))
     await agent.post("/api/push/subscriptions").send(subscription(gone))
     await agent.put("/api/me/notifications").send({ notifyDigest: false })
-    const created = await agent
-      .post("/api/reminders")
-      .send({
-        id: crypto.randomUUID(),
-        title: "Позвонить маме",
-        date: "2026-11-12",
-        time: "14:30",
-        priority: "normal",
-        completed: false,
-      })
+    const created = await agent.post("/api/reminders").send({
+      id: crypto.randomUUID(),
+      title: "Позвонить маме",
+      date: "2026-11-12",
+      time: "14:30",
+      priority: "normal",
+      completed: false,
+    })
     expect(created.status).toBe(201)
 
     // 12:30 UTC = 14:30 in Kyiv.

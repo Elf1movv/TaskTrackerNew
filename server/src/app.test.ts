@@ -2,9 +2,28 @@ import fs from "fs"
 import path from "path"
 import { fileURLToPath } from "url"
 import request from "supertest"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { createApp } from "./app.js"
 import { createAuthenticatedAgent } from "./test-utils/auth.js"
+
+it("keeps request URLs and invalid request bodies out of the access and error logs", async () => {
+  const access = vi.spyOn(process.stdout, "write")
+  const errors = vi.spyOn(console, "error").mockImplementation(() => undefined)
+  try {
+    const app = createApp()
+    await request(app).get("/reset-password?token=sample-reset-marker")
+    const res = await request(app).post("/api/tasks").type("json").send('{"title":"sample-body-marker"')
+    expect(res.status).toBe(400)
+    expect(res.body).toEqual({ error: "Bad Request" })
+    expect(access.mock.calls.some(([line]) => String(line).startsWith("GET web "))).toBe(true)
+    expect(access.mock.calls.some(([line]) => String(line).includes("sample-reset-marker"))).toBe(false)
+    expect(errors).toHaveBeenCalledWith("Request failed", "POST", "api", 400)
+    expect(JSON.stringify(errors.mock.calls)).not.toContain("sample-body-marker")
+  } finally {
+    errors.mockRestore()
+    access.mockRestore()
+  }
+})
 
 // Regression coverage for the per-route JSON body-size limits — each
 // router's express.json() is mounted directly on its own path (not one
