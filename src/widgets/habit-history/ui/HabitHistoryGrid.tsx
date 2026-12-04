@@ -81,7 +81,7 @@ export function HabitHistoryGrid({ habits }: { habits: Habit[] }) {
           : format(anchor, "yyyy")
   const layoutLabel = t(side ? "habits.graphAbove" : "habits.graphAside")
   const minMatrixWidth =
-    period === "month" ? 675 : period === "year" ? 488 : period === "week" ? 330 : undefined
+    period === "month" ? 750 : period === "year" ? 550 : period === "week" ? 410 : undefined
   const matrixStyle = {
     "--habit-columns": `var(--habit-name-width) repeat(${dates.length}, minmax(0, 1fr))`,
     minWidth: minMatrixWidth,
@@ -181,8 +181,8 @@ export function HabitHistoryGrid({ habits }: { habits: Habit[] }) {
               className={
                 !side && period !== "day"
                   ? period === "month"
-                    ? "@min-[690px]:pl-[calc(clamp(8rem,27cqw,13.75rem)-28px)]"
-                    : "@min-[488px]:pl-[calc(clamp(8rem,27cqw,13.75rem)-28px)]"
+                    ? "@min-[750px]:pl-[calc(clamp(11rem,27cqw,13.75rem)-19px)]"
+                    : "@min-[550px]:pl-[calc(clamp(11rem,27cqw,13.75rem)-19px)]"
                   : undefined
               }
             >
@@ -216,7 +216,7 @@ export function HabitHistoryGrid({ habits }: { habits: Habit[] }) {
           className={`min-w-0 rounded-xl border border-border bg-card p-3.5 ${side ? "@min-[690px]:col-start-1 @min-[690px]:row-start-1" : ""}`}
         >
           <div
-            className="overflow-x-auto [--habit-name-width:clamp(8rem,27%,13.75rem)]"
+            className="overflow-x-auto [--habit-name-width:clamp(11rem,27%,13.75rem)]"
             role="region"
             aria-label={t("habits.historyMatrix")}
             tabIndex={0}
@@ -224,7 +224,8 @@ export function HabitHistoryGrid({ habits }: { habits: Habit[] }) {
             <div className="space-y-2" style={matrixStyle}>
               {dates.length > 0 && (
                 <div
-                  className="grid items-end pb-0.5 text-center text-caption text-muted-foreground"
+                  data-habit-grid-dates
+                  className="mx-[9px] grid items-end pb-0.5 text-center text-caption text-muted-foreground"
                   style={{ gridTemplateColumns: "var(--habit-columns)" }}
                 >
                   <span />

@@ -28,7 +28,7 @@ export function DesktopHabitRow({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const done = habit.completedDates.includes(dateKey)
   const streak = getStreak(habit.completedDates, habit.activeDays)
-  const openLabel = t("habits.openHabit", { title: habit.title })
+  const detailsLabel = t("habits.details")
   const toggle = () => toggleHabit(habit.id, dateKey)
 
   return (
@@ -74,7 +74,7 @@ export function DesktopHabitRow({
         </span>
       </button>
       <Button asChild size="icon" variant="ghost" className="size-8 text-muted-foreground">
-        <Link to={`/habits/${habit.id}`} aria-label={openLabel} title={openLabel}>
+        <Link to={`/habits/${habit.id}`} aria-label={detailsLabel} title={detailsLabel}>
           <ExternalLink size={14} aria-hidden />
         </Link>
       </Button>

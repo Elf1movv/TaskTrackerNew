@@ -215,6 +215,7 @@ export const en = {
   "habits.percentYear": "{percent}% this year",
   "habits.noneOnDay": "No habits scheduled for this day",
   "habits.openHabit": "Open habit {title}",
+  "habits.details": "Details",
   "habits.rowActions": "Habit actions",
   "habits.editHabit": "Edit habit",
   "habits.markDay": "{title}: {date}",

@@ -1,6 +1,6 @@
-import { Fragment, useCallback, useState } from "react"
-import { useNavigate } from "react-router"
-import { Check, Flame, Plus } from "lucide-react"
+import { useState } from "react"
+import { Link } from "react-router"
+import { Check, Flame, GripVertical, Plus } from "lucide-react"
 import { HabitForm } from "@/features/habit-form"
 import { DesktopHabitBlockHeader } from "@/features/habit-card"
 import { EditHabitButton } from "@/features/edit-habit"
@@ -9,12 +9,11 @@ import { EditHabitGroupButton } from "@/features/edit-habit-group"
 import { DeleteHabitGroupButton } from "@/features/delete-habit-group"
 import { HabitGroupForm } from "@/features/habit-group-form"
 import { getStreak, HabitIcon, selectHabitsOnDay, useHabits, type Habit } from "@/entities/habit"
-import { DesktopHabitRow, HABIT_MOVE_TYPE, useHabitGroupDnd } from "@/features/habit/group-dnd"
-import { getHabitGroupIcon, getHabitGroupTitle, type HabitGroup } from "@/entities/habit-group"
-import { useDragItem, useDropTarget } from "@/shared/lib/dnd"
+import { DesktopHabitRow, useHabitGroupDnd, useHabitRowDnd } from "@/features/habit/group-dnd"
+import type { HabitGroup } from "@/entities/habit-group"
 import { formatDateKey } from "@/shared/lib/date"
 import { useLanguage } from "@/shared/lib/i18n"
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/shared/ui/accordion"
+import { Accordion, AccordionContent, AccordionItem } from "@/shared/ui/accordion"
 import { Button } from "@/shared/ui/button"
 import { getDayCellState, getDayCellStyle } from "../lib/habitCellState"
 import type { HabitHistoryPeriod } from "../lib/periodColumns"
@@ -58,6 +57,12 @@ export function HabitGroupAccordionItem({
     setEditingHabit(null)
   }
 
+  function editHabit(habit: Habit) {
+    setIsAdding(false)
+    setIsEditingGroup(false)
+    setEditingHabit(habit)
+  }
+
   const headerActions = (
     <>
       <Button
@@ -70,7 +75,7 @@ export function HabitGroupAccordionItem({
         onClick={() => {
           setIsOpen(true)
           setEditingHabit(null)
-          if (dayList) setIsEditingGroup(false)
+          setIsEditingGroup(false)
           setIsAdding(open => !open)
         }}
       >
@@ -79,7 +84,7 @@ export function HabitGroupAccordionItem({
       <EditHabitGroupButton
         onClick={() => {
           setIsOpen(true)
-          if (dayList) closeHabitForm()
+          closeHabitForm()
           setIsEditingGroup(open => !open)
         }}
       />
@@ -98,52 +103,20 @@ export function HabitGroupAccordionItem({
         value={group.id}
         data-habit-block={group.id}
         data-habit-period={period}
-        className={dayList ? "rounded-xl border border-border bg-card last:border-b" : undefined}
+        className="min-w-0 rounded-xl border border-border bg-card last:border-b"
       >
-        {dayList && !group.isGeneral ? (
-          <DesktopHabitBlockHeader
-            group={group}
-            completed={dayCompleted}
-            total={dayList.length}
-            headerRef={headerRef}
-            isDragging={isDragging}
-            isOver={isOver}
-          >
-            {headerActions}
-          </DesktopHabitBlockHeader>
-        ) : (
-          <div
-            ref={headerRef}
-            className={
-              "flex items-center gap-1 rounded-lg bg-sunken px-2.5 cursor-grab active:cursor-grabbing " +
-              (isOver ? "ring-1 ring-primary" : "")
-            }
-            style={{ opacity: isDragging ? 0.4 : 1 }}
-          >
-            <div className="min-w-0 flex-1">
-              <AccordionTrigger className="items-center gap-1.5 py-2 hover:no-underline">
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary-soft text-primary">
-                    <HabitIcon emoji={getHabitGroupIcon(group)} size={15} />
-                  </span>
-                  <span className="font-bold [overflow-wrap:anywhere]">{getHabitGroupTitle(group, t)}</span>
-                </span>
-              </AccordionTrigger>
-            </div>
-            <span
-              data-habit-block-summary
-              className="shrink-0 px-1 text-xs tabular-nums text-muted-foreground"
-            >
-              {t(
-                "habits.historyCount",
-                dayList ? { completed: dayCompleted, total: dayList.length } : { completed, total },
-              )}
-            </span>
-            {headerActions}
-          </div>
-        )}
+        <DesktopHabitBlockHeader
+          group={group}
+          completed={dayList ? dayCompleted : completed}
+          total={dayList ? dayList.length : total}
+          headerRef={headerRef}
+          isDragging={isDragging}
+          isOver={isOver}
+        >
+          {headerActions}
+        </DesktopHabitBlockHeader>
 
-        <AccordionContent className={dayList ? "space-y-2 p-2" : "space-y-2 py-2"}>
+        <AccordionContent className="space-y-2 p-2">
           {isEditingGroup && <HabitGroupForm group={group} onDone={() => setIsEditingGroup(false)} />}
           {(isAdding || editingHabit) && (
             <HabitForm habit={editingHabit ?? undefined} lockedGroupId={group.id} onDone={closeHabitForm} />
@@ -164,11 +137,7 @@ export function HabitGroupAccordionItem({
                     dateKey={dateKey}
                     future={future}
                     onDropHabit={dropHabitOn}
-                    onEdit={() => {
-                      setIsAdding(false)
-                      setIsEditingGroup(false)
-                      setEditingHabit(habit)
-                    }}
+                    onEdit={() => editHabit(habit)}
                   />
                 ))}
               </div>
@@ -188,11 +157,8 @@ export function HabitGroupAccordionItem({
                   months={months}
                   today={today}
                   onToggle={dateKey => toggleHabit(habit.id, dateKey)}
-                  onDropHabit={draggedId => dropHabitOn(draggedId, habit.id)}
-                  onEdit={() => {
-                    setIsAdding(false)
-                    setEditingHabit(habit)
-                  }}
+                  onDropHabit={dropHabitOn}
+                  onEdit={() => editHabit(habit)}
                 />
               ))}
             </div>
@@ -217,34 +183,30 @@ function HabitGridRow({
   months: Date[] | null
   today: Date
   onToggle: (dateKey: string) => void
-  onDropHabit: (draggedId: string) => void
+  onDropHabit: (draggedId: string, targetId: string) => void
   onEdit: () => void
 }) {
-  const { ref: dragRef, isDragging } = useDragItem<HTMLDivElement>({ type: HABIT_MOVE_TYPE, id: habit.id })
-  const { ref: dropRef, isOver } = useDropTarget<HTMLDivElement>({
-    type: HABIT_MOVE_TYPE,
-    onDrop: onDropHabit,
-  })
-  const ref = useCallback(
-    (node: HTMLDivElement | null) => {
-      dragRef(node)
-      dropRef(node)
-    },
-    [dragRef, dropRef],
-  )
-
+  const { handleRef, rowRef, isDragging, isOver } = useHabitRowDnd(habit.id, onDropHabit)
   const streak = getStreak(habit.completedDates, habit.activeDays)
-  const navigate = useNavigate()
+  const { t } = useLanguage()
 
   return (
-    <Fragment>
-      <div
-        ref={ref}
-        className={`flex items-center gap-2.5 pr-2 group/row rounded-lg cursor-grab active:cursor-grabbing select-none ${
-          isOver ? "bg-accent" : ""
-        }`}
-        style={{ opacity: isDragging ? 0.4 : 1 }}
-      >
+    <div
+      ref={rowRef}
+      data-habit-matrix-row
+      className={`group/row col-span-full grid min-h-12 min-w-0 grid-cols-subgrid select-none items-center rounded-md bg-card py-1 ring-1 ring-inset ${isOver ? "ring-primary" : "ring-border"}`}
+      style={{ opacity: isDragging ? 0.4 : 1 }}
+    >
+      <div className="flex min-w-0 items-center gap-1.5 px-1.5">
+        <button
+          ref={handleRef}
+          type="button"
+          aria-label={t("habits.dragHabit")}
+          title={t("habits.dragHabit")}
+          className="grid h-8 w-5 shrink-0 cursor-grab place-items-center rounded-md text-muted-foreground hover:bg-fill active:cursor-grabbing"
+        >
+          <GripVertical size={14} aria-hidden />
+        </button>
         <span
           className="size-8 shrink-0 rounded-md flex items-center justify-center"
           style={{
@@ -254,18 +216,13 @@ function HabitGridRow({
         >
           <HabitIcon emoji={habit.icon} size={15} />
         </span>
-        {/* Two lines before the ellipsis, full name on hover: in the narrow
-            name column on a phone one line cut most names to a word or two
-            (owner report, 2026-11-12). */}
-        {/* A button since 2026-11-16: opens the habit screen. */}
-        <button
-          type="button"
-          title={habit.title}
-          onClick={() => navigate(`/habits/${habit.id}`)}
-          className="text-sm font-semibold leading-tight line-clamp-2 break-words min-w-0 flex-1 text-left hover:underline underline-offset-2 cursor-pointer"
+        <Link
+          to={`/habits/${habit.id}`}
+          title={t("habits.details")}
+          className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold leading-tight break-words underline-offset-2 hover:underline"
         >
           {habit.title}
-        </button>
+        </Link>
         <span
           className="tabular-nums flex items-center gap-1 text-xs shrink-0"
           style={{
@@ -279,7 +236,7 @@ function HabitGridRow({
           <Flame size={12} fill={streak > 0 ? "currentColor" : "none"} />
           {streak}
         </span>
-        <span className="hidden group-hover/row:flex items-center shrink-0">
+        <span className="flex shrink-0 items-center opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100">
           <EditHabitButton onClick={onEdit} />
           <DeleteHabitButton habitId={habit.id} />
         </span>
@@ -308,6 +265,6 @@ function HabitGridRow({
           <MonthCell habit={habit} month={month} today={today} />
         </div>
       ))}
-    </Fragment>
+    </div>
   )
 }

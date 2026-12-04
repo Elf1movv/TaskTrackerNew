@@ -138,12 +138,19 @@ export async function drag(from, to, touch = false, beforeRelease) {
     )
     await pause(30)
   }
+  let releasePoint = b
+  if (!touch && typeof to === "function") {
+    // Chrome can scroll the document during a native drag.
+    releasePoint = await to()
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...releasePoint, button: "left", buttons: 1 })
+    await pause(120)
+  }
   await beforeRelease?.()
   if (touch) await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
   else
     await send("Input.dispatchMouseEvent", {
       type: "mouseReleased",
-      ...b,
+      ...releasePoint,
       button: "left",
       buttons: 0,
       clickCount: 1,

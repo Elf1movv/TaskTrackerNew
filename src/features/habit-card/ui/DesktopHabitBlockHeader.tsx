@@ -24,6 +24,7 @@ export function DesktopHabitBlockHeader({
 }) {
   const { t } = useLanguage()
   const title = getHabitGroupTitle(group, t)
+  const color = group.isGeneral ? "var(--primary)" : group.color
   return (
     <div
       ref={headerRef}
@@ -33,7 +34,7 @@ export function DesktopHabitBlockHeader({
       )}
       style={{
         opacity: isDragging ? 0.4 : 1,
-        backgroundColor: `color-mix(in srgb, ${group.color} 13%, var(--card))`,
+        backgroundColor: group.isGeneral ? "var(--sunken)" : `color-mix(in srgb, ${color} 13%, var(--card))`,
       }}
     >
       <div className="min-w-0 flex-1">
@@ -41,8 +42,8 @@ export function DesktopHabitBlockHeader({
           <span
             className="grid size-8 shrink-0 place-items-center rounded-md"
             style={{
-              backgroundColor: `color-mix(in srgb, ${group.color} 19%, var(--card))`,
-              color: `color-mix(in srgb, ${group.color} 55%, var(--foreground))`,
+              backgroundColor: `color-mix(in srgb, ${color} 19%, var(--card))`,
+              color: `color-mix(in srgb, ${color} 55%, var(--foreground))`,
             }}
           >
             <HabitIcon emoji={getHabitGroupIcon(group)} size={16} />
@@ -60,7 +61,7 @@ export function DesktopHabitBlockHeader({
           <span aria-hidden className="h-1 w-8 shrink-0 overflow-hidden rounded-full bg-input">
             <span
               className="block h-full rounded-full"
-              style={{ backgroundColor: group.color, width: `${total ? (100 * completed) / total : 0}%` }}
+              style={{ backgroundColor: color, width: `${total ? (100 * completed) / total : 0}%` }}
             />
           </span>
         </AccordionTrigger>

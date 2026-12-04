@@ -1,6 +1,19 @@
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
-import { api, click, close, drag, errors, evaluate, navigate, saved, screenshot, send, wait } from "./cdp.mjs"
+import {
+  api,
+  click,
+  close,
+  drag,
+  errors,
+  evaluate,
+  navigate,
+  point,
+  saved,
+  screenshot,
+  send,
+  wait,
+} from "./cdp.mjs"
 
 const root = "[data-desktop-habits]"
 const matrix = "[data-habit-matrix]"
@@ -55,6 +68,27 @@ try {
       deviceScaleFactor: 1,
       mobile: width < 768,
     })
+  const checkMatrixNesting = async () => {
+    assert(
+      await evaluate(`(() => {
+        const dates = document.querySelector("[data-habit-grid-dates]");
+        const rows = [...document.querySelectorAll("[data-habit-matrix-row]")];
+        const center = element => {
+          const box = element.getBoundingClientRect();
+          return box.left + box.width / 2;
+        };
+        return dates && rows.length >= 2 && rows.every(row => {
+          const frame = row.closest("[data-habit-block]").getBoundingClientRect();
+          const bounds = row.getBoundingClientRect();
+          return bounds.left > frame.left && bounds.right < frame.right &&
+            row.children.length === dates.children.length &&
+            [...row.children].slice(1).every((cell, index) =>
+              Math.abs(center(cell) - center(dates.children[index + 1])) <= 1
+            );
+        });
+      })()`),
+    )
+  }
   await size(1440)
   await navigate("/habits", selector(group(groups[1].id)))
   await wait(selector(overview + " .recharts-area"))
@@ -104,6 +138,8 @@ try {
     await click(selector(period(name)))
     assert.equal(await attr(period(name), "aria-pressed"), "true")
     for (const item of groups) assert.equal(await attr(group(item.id), "data-habit-period"), name)
+    if (name !== "day") await checkMatrixNesting()
+    if (name === "month") await screenshot("habits-desktop-month-blocks")
   }
   await click(selector(overview + " .recharts-area-dot"))
   assert.equal(await attr(period("day"), "aria-pressed"), "true")
@@ -164,7 +200,11 @@ try {
   await screenshot("today-desktop-habit-blocks")
   if ((await attr(secondHeading, "aria-expanded")) === "false") await click(selector(secondHeading))
   const secondHandle = `${group(groups[1].id)} button[draggable=true]`
-  await drag(selector(secondHandle), selector(todayHeading))
+  await drag(selector(secondHandle), async () => {
+    const handle = await point(selector(secondHandle))
+    const header = await point(selector(todayHeading))
+    return { x: handle.x, y: header.y }
+  })
   await saved(
     async () => (await api("habits")).find(item => item.id === habits[1].id)?.groupId === groups[0].id,
   )
@@ -172,13 +212,19 @@ try {
   await click(selector(`${group(groups[0].id)} [aria-label="Edit habit block"]`))
   await wait(`${selector(group(groups[0].id) + " input")}`)
   assert.equal(await attr(markOn(date, ": "), "aria-pressed"), "true")
-  await click(selector(`${group(groups[0].id)} a[aria-label="Открыть привычку ${habits[0].title}"]`))
+  const detailsLink = `${group(groups[0].id)} a[href="/habits/${habits[0].id}"][aria-label="Подробнее"]`
+  assert.equal(await attr(detailsLink, "title"), "Подробнее")
+  await click(selector(detailsLink))
   await wait(`location.pathname === ${JSON.stringify("/habits/" + habits[0].id)}`)
   assert((await api("habits")).find(item => item.id === habits[0].id)?.completedDates.includes(date))
 
   await size(768)
   await navigate("/habits", selector(group(groups[0].id)))
   await click(selector(period("month")))
+  await checkMatrixNesting()
+  await evaluate(`(${selector(matrix + " [role=region]")}).scrollLeft = 10000`)
+  assert(await evaluate(`(${selector(matrix + " [role=region]")}).scrollLeft > 0`))
+  await checkMatrixNesting()
   assert(
     await evaluate(
       "document.querySelector('main').scrollWidth <= document.querySelector('main').clientWidth + 1",
