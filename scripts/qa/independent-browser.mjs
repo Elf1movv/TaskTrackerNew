@@ -267,6 +267,20 @@ try {
     assert.equal((await api("goals"))[0].progress, 50)
     const subgoalId = (await api("goals"))[0].subgoals[0].id
     await click(`document.querySelector('[data-subgoal-id="${subgoalId}"] [aria-expanded]')`)
+    assert(
+      await evaluate(`(() => {
+        const header = document.querySelector('[data-goal-add] .lucide-square-check')?.parentElement;
+        const nested = document.querySelector('[data-subgoal-id="${subgoalId}"] .lucide-square-check')?.parentElement;
+        if (!header || !nested) return false;
+        const outline = node => {
+          const {borderTopStyle, borderTopColor} = getComputedStyle(node);
+          return [borderTopStyle, borderTopColor].join(" ");
+        };
+        return getComputedStyle(nested).borderTopStyle === 'solid' && outline(header) === outline(nested)
+          && getComputedStyle(nested.querySelector('button')).borderTopStyle === 'solid';
+      })()`),
+      "Nested milestone field has the same solid outline and icon as the goal-level milestone field",
+    )
     await fill(`[data-subgoal-id="${subgoalId}"] input[placeholder="Добавить этап…"]`, "Регистрация")
     await click(`document.querySelector('[data-subgoal-id="${subgoalId}"] [aria-label="Add milestone"]')`)
     await saved(async () => (await api("goals"))[0].subgoals[0].milestones.length === 1)

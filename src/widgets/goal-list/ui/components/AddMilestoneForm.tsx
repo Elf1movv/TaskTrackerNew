@@ -7,8 +7,7 @@ import { cn } from "@/shared/ui/utils"
 
 // Inline "add a step" field — for the goal's own steps, a subgoal's steps
 // (`subgoalId`), or, with `kind="subgoal"`, a new subgoal of the goal.
-// `placement="header"`: the goal-level fields sit right under the goal's
-// title and counts. Each has a solid outline and its own leading icon.
+// The same field is used in the goal header and at the end of a subgoal.
 export function AddMilestoneForm({
   goalId,
   subgoalId,
@@ -23,7 +22,6 @@ export function AddMilestoneForm({
   const { addMilestone, addSubgoal } = useGoals()
   const { t } = useLanguage()
   const [title, setTitle] = useState("")
-  const inHeader = placement === "header"
   const isSubgoal = kind === "subgoal"
   const FieldIcon = isSubgoal ? Folder : SquareCheck
   const placeholder = t(isSubgoal ? "goals.addSubgoalPlaceholder" : "goals.addMilestonePlaceholder")
@@ -38,34 +36,26 @@ export function AddMilestoneForm({
   return (
     <div
       className={cn(
-        "flex h-11 min-w-0 items-center gap-2 rounded-md pr-1.5",
-        inHeader
-          ? "border border-primary/35 pl-3 focus-within:border-primary/65 focus-within:ring-2 focus-within:ring-ring"
-          : "mt-1.5 border border-dashed border-border-strong pl-3.5",
-        inHeader && (isSubgoal ? "bg-primary/8" : "bg-card"),
+        "flex h-11 min-w-0 items-center gap-2 rounded-md border border-primary/35 pr-1.5 pl-3 focus-within:border-primary/65 focus-within:ring-2 focus-within:ring-ring",
+        isSubgoal ? "bg-primary/8" : "bg-card",
+        placement === "list" && "mt-1.5",
       )}
     >
-      {inHeader && <FieldIcon size={15} className="shrink-0 text-primary" aria-hidden />}
+      <FieldIcon size={15} className="shrink-0 text-primary" aria-hidden />
       <Input
         value={title}
         onChange={e => setTitle(e.target.value)}
         onKeyDown={e => e.key === "Enter" && handleSubmit()}
         placeholder={placeholder}
-        aria-label={inHeader ? placeholder : undefined}
-        className={cn(
-          "h-8 flex-1 border-0 bg-transparent px-0 text-sm shadow-none",
-          inHeader && "font-semibold placeholder:text-primary/85 focus-visible:ring-0 dark:bg-transparent",
-        )}
+        aria-label={placeholder}
+        className="h-8 flex-1 border-0 bg-transparent px-0 text-sm font-semibold shadow-none placeholder:text-primary/85 focus-visible:ring-0 dark:bg-transparent"
       />
       <button
         onClick={handleSubmit}
         disabled={!title.trim()}
         className={cn(
-          "flex size-8 shrink-0 items-center justify-center text-primary transition",
-          inHeader
-            ? "rounded-sm border border-primary/30 enabled:border-primary enabled:bg-primary enabled:text-primary-foreground enabled:hover:bg-primary/85 disabled:cursor-default disabled:text-primary/60"
-            : "rounded-lg bg-primary-soft disabled:opacity-40",
-          inHeader && (isSubgoal ? "bg-primary/10" : "bg-sunken"),
+          "flex size-8 shrink-0 items-center justify-center rounded-sm border border-primary/30 text-primary transition enabled:border-primary enabled:bg-primary enabled:text-primary-foreground enabled:hover:bg-primary/85 disabled:cursor-default disabled:text-primary/60",
+          isSubgoal ? "bg-primary/10" : "bg-sunken",
         )}
         aria-label={isSubgoal ? "Add subgoal" : "Add milestone"}
       >
