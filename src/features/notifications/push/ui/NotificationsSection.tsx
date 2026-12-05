@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Bell, BellOff, Send } from "lucide-react"
 import { toast } from "sonner"
 import { useLanguage } from "@/shared/lib/i18n"
@@ -23,6 +23,8 @@ export function NotificationsSection() {
   const mobile = useIsMobile()
   const { status, busy, enable, disable } = usePushNotifications()
   const [settings, setSettings] = useState<NotificationSettings | null>(null)
+  const [saving, setSaving] = useState(false)
+  const pending = useRef(false)
 
   useEffect(() => {
     if (status !== "on") return
@@ -32,7 +34,9 @@ export function NotificationsSection() {
   }, [status])
 
   async function save(patch: Partial<NotificationSettings>) {
-    if (!settings) return
+    if (!settings || pending.current) return
+    pending.current = true
+    setSaving(true)
     const previous = settings
     setSettings({ ...settings, ...patch })
     try {
@@ -41,6 +45,9 @@ export function NotificationsSection() {
       console.error(err)
       setSettings(previous)
       toast.error(t("push.saveFailed"))
+    } finally {
+      pending.current = false
+      setSaving(false)
     }
   }
 
@@ -95,7 +102,7 @@ export function NotificationsSection() {
           </ToggleGroup>
 
           {status === "on" && settings && (
-            <div className="space-y-4">
+            <fieldset disabled={saving} className="space-y-4">
               <div className="flex flex-col gap-2">
                 <label htmlFor="notification-morning-time" className="text-meta font-semibold text-tertiary">
                   {t("push.morningTime")}
@@ -130,11 +137,37 @@ export function NotificationsSection() {
                 />
                 {t("push.digest")}
               </label>
+              <label className="flex items-start gap-2.5 text-sm">
+                <Checkbox
+                  aria-describedby="notify-habits-hint"
+                  checked={settings.notifyHabits}
+                  onCheckedChange={checked => save({ notifyHabits: checked === true })}
+                />
+                <span>
+                  {t("push.habitPrompt")}
+                  <span id="notify-habits-hint" className="block text-meta text-muted-foreground">
+                    {t("push.habitPromptHint")}
+                  </span>
+                </span>
+              </label>
+              <label className="flex items-start gap-2.5 text-sm">
+                <Checkbox
+                  aria-describedby="notify-return-hint"
+                  checked={settings.notifyReturn}
+                  onCheckedChange={checked => save({ notifyReturn: checked === true })}
+                />
+                <span>
+                  {t("push.returnPrompt")}
+                  <span id="notify-return-hint" className="block text-meta text-muted-foreground">
+                    {t("push.returnPromptHint")}
+                  </span>
+                </span>
+              </label>
               <Button variant="outline" className="w-full justify-center" onClick={test}>
                 <Send size={14} />
                 {t("push.test")}
               </Button>
-            </div>
+            </fieldset>
           )}
         </>
       )}

@@ -1,3 +1,5 @@
+import { randomInt } from "node:crypto"
+import type { HabitPrompt } from "./motivation.js"
 import type { DigestCounts, PushEvent } from "./schedule.js"
 
 // The text of each notification, in the language the person had when they
@@ -23,6 +25,39 @@ function ruPlural(n: number, one: string, few: string, many: string): string {
 
 function enPlural(n: number, one: string, many: string): string {
   return n === 1 ? one : many
+}
+
+const digestTitles = {
+  ru: ["План на сегодня", "Что в плане сегодня", "Дела на сегодня", "Обзор дня", "Сегодня в MyTracker",
+    "Сегодня по плану", "Сводка на сегодня", "На повестке дня", "Твой день в MyTracker", "Планы дня"],
+  en: ["Today's plan", "What's on today", "Today's to-dos", "Day overview", "Today in MyTracker",
+    "On the plan today", "Today's summary", "On today's agenda", "Your day in MyTracker", "Plans for today"],
+}
+
+const returnTitles = {
+  ru: ["Одно дело на сегодня", "С чего начать сегодня?", "Небольшой план", "Что важно сегодня?",
+    "Начать с одного дела", "Время для одного дела"],
+  en: ["One thing for today", "Where to start today?", "A small plan", "What matters today?",
+    "Start with one thing", "A moment to plan"],
+}
+
+const tomorrowTitles = {
+  ru: ["В планах на завтра", "Что ждёт завтра", "Твой завтрашний день", "План на завтра"],
+  en: ["On tomorrow's agenda", "What's ahead tomorrow", "Your day tomorrow", "Tomorrow's plan"],
+}
+
+const pick = (options: string[]) => options[randomInt(options.length)]
+
+function habitBody(habit: HabitPrompt, language: PushLanguage): string {
+  return language === "ru"
+    ? `${habit.streak} ${ruPlural(habit.streak, "отметка", "отметки", "отметок")} подряд. Сегодня по плану.`
+    : `${habit.streak} ${enPlural(habit.streak, "check-in", "check-ins")} in a row. Scheduled for today.`
+}
+
+function tomorrowBody(taskCount: number, planCount: number, language: PushLanguage): string {
+  const task = language === "ru" ? ruPlural(taskCount, "задача", "задачи", "задач") : enPlural(taskCount, "task", "tasks")
+  const plan = language === "ru" ? ruPlural(planCount, "план", "плана", "планов") : enPlural(planCount, "plan", "plans")
+  return [taskCount && `${taskCount} ${task}`, planCount && `${planCount} ${plan}`].filter(Boolean).join(" · ")
 }
 
 function dayLabel(dayOffset: number, date: string, language: PushLanguage): string {
@@ -53,11 +88,29 @@ function digestBody(counts: DigestCounts, language: PushLanguage): string {
 export function pushMessage(event: PushEvent, language: PushLanguage): PushMessage {
   const ru = language === "ru"
   if (event.kind === "digest") {
+    const body = digestBody(event.counts, language)
     return {
-      title: ru ? "План на сегодня" : "Today's plan",
-      body: digestBody(event.counts, language),
+      title: pick(digestTitles[language]),
+      body: event.habit ? `${body}\n${event.habit.title} — ${habitBody(event.habit, language)}` : body,
       tag: event.key,
       url: "/today",
+    }
+  }
+  if (event.kind === "habit") {
+    return {
+      title: event.habit.title,
+      body: habitBody(event.habit, language),
+      tag: event.key,
+      url: `/habits/${encodeURIComponent(event.habit.id)}`,
+    }
+  }
+  if (event.kind === "return") {
+    const body = tomorrowBody(event.taskCount, event.planCount, language)
+    return {
+      title: pick((body ? tomorrowTitles : returnTitles)[language]),
+      body: body || (ru ? "Что хочется сделать сегодня? Можно записать одну задачу." : "What would you like to do today? You can start with one task."),
+      tag: event.key,
+      url: body ? `/calendar?date=${event.tomorrow}&view=day` : "/tasks?new=1",
     }
   }
   const { reminder } = event

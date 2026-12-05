@@ -46,6 +46,7 @@ function MobileTasksContent({
   onOpen,
   onBack,
   focusedId,
+  startNew,
   onCloseFocused,
 }: {
   category?: Category
@@ -53,6 +54,7 @@ function MobileTasksContent({
   onOpen: (id: string) => void
   onBack: () => void
   focusedId: string | null
+  startNew: boolean
   onCloseFocused: () => void
 }) {
   const { t, language } = useLanguage()
@@ -65,7 +67,11 @@ function MobileTasksContent({
   const [surface, setSurface] = useState<Surface | null>(null)
   const [showHistory, setShowHistory] = useState(false)
   const focused = allTasks.find(task => task.id === focusedId)
-  const current = surface ?? (focused ? ({ kind: "edit", id: focused.id } as const) : null)
+  const current = surface ?? (focused
+    ? ({ kind: "edit", id: focused.id } as const)
+    : startNew && !offline
+      ? ({ kind: "new" } as const)
+      : null)
   const currentTask = current && "id" in current ? allTasks.find(task => task.id === current.id) : undefined
   const selectedTasks = category ? allTasks.filter(task => task.category === category.name) : allTasks
   const dialogTitle = useRef<HTMLHeadingElement>(null)
@@ -76,7 +82,7 @@ function MobileTasksContent({
 
   function close() {
     setSurface(null)
-    if (focusedId) onCloseFocused()
+    if (focusedId || startNew) onCloseFocused()
   }
 
   function renderMetadata(task: Task) {
@@ -475,6 +481,7 @@ export function MobileTasksPage() {
   function closeFocused() {
     const next = new URLSearchParams(params)
     next.delete("task")
+    next.delete("new")
     setParams(next, { replace: true, state: location.state })
   }
 
@@ -488,6 +495,7 @@ export function MobileTasksPage() {
           onOpen={openCategory}
           onBack={backToCategories}
           focusedId={params.get("task")}
+          startNew={params.get("new") === "1"}
           onCloseFocused={closeFocused}
         />
       </TasksProvider>

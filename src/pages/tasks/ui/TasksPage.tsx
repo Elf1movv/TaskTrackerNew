@@ -98,6 +98,7 @@ function DesktopTasksPage() {
   const categoryId = params.get("category") ?? "all"
   const category = categories.find(item => item.id === categoryId)
   const focused = tasks.find(task => task.id === params.get("task"))
+  const creating = !focused && !offline && params.get("new") === "1"
 
   useEffect(() => {
     if (!deletedCategory || deletedCategory !== categoryId) return
@@ -117,19 +118,20 @@ function DesktopTasksPage() {
   function closeFocused() {
     const next = new URLSearchParams(params)
     next.delete("task")
+    next.delete("new")
     setParams(next, { replace: true })
   }
 
   return (
     <>
-      <Dialog open={!!focused} onOpenChange={open => !open && closeFocused()}>
-        {focused && (
+      <Dialog open={!!focused || creating} onOpenChange={open => !open && closeFocused()}>
+        {(focused || creating) && (
           <DialogContent>
             <DialogHeader>
               <DialogTitle className="[overflow-wrap:anywhere]">
-                {offline ? focused.title : t("tasks.editTitle")}
+                {focused ? (offline ? focused.title : t("tasks.editTitle")) : t("tasks.addTask")}
               </DialogTitle>
-              {offline && (
+              {offline && focused && (
                 <DialogDescription className="whitespace-pre-wrap [overflow-wrap:anywhere]">
                   {focused.description || t("offline.readOnly")}
                 </DialogDescription>
@@ -137,7 +139,7 @@ function DesktopTasksPage() {
             </DialogHeader>
             <div hidden={offline}>
               <TaskForm
-                key={focused.id}
+                key={focused?.id ?? "new"}
                 task={focused}
                 embedded
                 confirmedSave

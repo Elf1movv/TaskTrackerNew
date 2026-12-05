@@ -3,6 +3,8 @@
 export interface NotificationSettings {
   notifyTime: string
   notifyDigest: boolean
+  notifyHabits: boolean
+  notifyReturn: boolean
   timeZone: string | null
 }
 
@@ -42,6 +44,8 @@ export const sendTestPush = () =>
   call<{ result: "delivered" | "gone" | "failed" }>("push/test", { method: "POST" })
 
 export const fetchNotificationSettings = () => call<NotificationSettings>("me/notifications")
+
+export const reportNotificationActivity = () => call<null>("me/notifications/activity", { method: "POST" })
 
 export const saveNotificationSettings = (patch: Partial<NotificationSettings>) =>
   call<NotificationSettings>("me/notifications", { method: "PUT", body: JSON.stringify(patch) })

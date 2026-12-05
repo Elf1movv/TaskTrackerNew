@@ -21,5 +21,11 @@ export const subscribeSchema = z.object({
 export const unsubscribeSchema = z.object({ endpoint: z.string().url().max(2048) })
 
 export const notificationSettingsSchema = z
-  .object({ notifyTime: hhmm, notifyDigest: z.boolean(), timeZone: timeZoneSchema })
+  .object({
+    notifyTime: hhmm,
+    notifyDigest: z.boolean(),
+    notifyHabits: z.boolean(),
+    notifyReturn: z.boolean(),
+    timeZone: timeZoneSchema,
+  })
   .partial()

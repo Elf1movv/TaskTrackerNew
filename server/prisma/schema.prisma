@@ -240,6 +240,10 @@ model User {
   // the person picks it). notifyDigest switches the digest off.
   notifyTime        String       @default("09:00")
   notifyDigest      Boolean      @default(true)
+  notifyHabits      Boolean      @default(false)
+  notifyReturn      Boolean      @default(false)
+  notificationActivityAt DateTime?
+  returnPromptForActivityAt DateTime?
   pushSubscriptions PushSubscription[]
   pushSent          PushSent[]
   sessions          Session[]

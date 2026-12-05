@@ -1,3 +1,5 @@
+import type { HabitPrompt } from "./motivation.js"
+
 // When to send what (push notifications, 2026-11-12). Pure functions — no
 // database, no network — so every rule here is covered by schedule.test.ts.
 //
@@ -29,7 +31,9 @@ export interface DigestCounts {
 export type PushEvent =
   | { key: string; kind: "at" | "day"; reminder: ReminderForPush }
   | { key: string; kind: "24h" | "1h"; reminder: ReminderForPush; dayOffset: number }
-  | { key: string; kind: "digest"; counts: DigestCounts }
+  | { key: string; kind: "digest"; counts: DigestCounts; habit?: HabitPrompt }
+  | { key: string; kind: "habit"; habit: HabitPrompt }
+  | { key: string; kind: "return"; tomorrow: string; taskCount: number; planCount: number }
 
 // A restart or a slow check can skip a minute; within these windows an
 // unsent notification still goes out instead of being lost.
@@ -81,6 +85,11 @@ export function addDays(date: string, days: number): string {
   return d.toISOString().slice(0, 10)
 }
 
+export function isNotificationTime(local: LocalNow, notifyTime: string): boolean {
+  const morning = parseMinutes(notifyTime) ?? 9 * 60
+  return local.minutes >= morning && local.minutes < morning + MORNING_WINDOW_MINUTES
+}
+
 // Everything that should go out for one person right now and hasn't yet.
 // `sent` holds the keys already in PushSent.
 export function duePushes({
@@ -99,8 +108,7 @@ export function duePushes({
   sent: Set<string>
 }): PushEvent[] {
   const events: PushEvent[] = []
-  const morning = parseMinutes(notifyTime) ?? 9 * 60
-  const inMorningWindow = local.minutes >= morning && local.minutes < morning + MORNING_WINDOW_MINUTES
+  const inMorningWindow = isNotificationTime(local, notifyTime)
 
   for (const reminder of reminders) {
     if (reminder.completed) continue

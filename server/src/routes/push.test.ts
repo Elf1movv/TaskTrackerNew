@@ -67,7 +67,13 @@ describe("push routes", () => {
     const endpoint = `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`
     expect((await agent.post("/api/push/subscriptions").send(subscription(endpoint))).status).toBe(201)
     const settings = await agent.get("/api/me/notifications")
-    expect(settings.body).toEqual({ notifyTime: "09:00", notifyDigest: true, timeZone: "Europe/Kyiv" })
+    expect(settings.body).toEqual({
+      notifyTime: "09:00",
+      notifyDigest: true,
+      notifyHabits: false,
+      notifyReturn: false,
+      timeZone: "Europe/Kyiv",
+    })
     expect(await db.pushSubscription.count({ where: { endpoint } })).toBe(1)
 
     // The same browser again: still one row.
@@ -113,6 +119,85 @@ describe("push routes", () => {
 })
 
 describe("push scheduler", () => {
+  it("adds a scheduled unchecked streak to the digest once and sends a standalone habit link with the digest off", async () => {
+    const agent = await createAuthenticatedAgent(app)
+    const endpoint = `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`
+    await agent.post("/api/push/subscriptions").send(subscription(endpoint))
+    await agent.put("/api/me/notifications").send({ notifyHabits: true })
+    const { body: { user } } = await agent.get("/api/auth/get-session")
+    const groups = await agent.get("/api/habit-groups").expect(200)
+    const habit = await db.habit.create({
+      data: {
+        title: "Чтение",
+        userId: user.id,
+        groupId: groups.body[0].id,
+        icon: "book-open",
+        color: "#0f766e",
+        activeDays: [1, 3, 5],
+        order: 0,
+        completedDates: ["2026-12-02", "2026-11-30"],
+      },
+    })
+    const mine = () => sent.filter(item => item.endpoint === endpoint).map(item => JSON.parse(item.payload))
+
+    await runPushCheck(new Date("2026-12-04T07:00:00Z"))
+    await runPushCheck(new Date("2026-12-04T07:01:00Z"))
+    expect(mine()).toEqual([expect.objectContaining({
+      url: "/today",
+      body: expect.stringContaining("Чтение — 2 отметки подряд"),
+    })])
+
+    await db.habit.update({ where: { id: habit.id }, data: { completedDates: { push: "2026-12-04" } } })
+    await agent.put("/api/me/notifications").send({ notifyDigest: false })
+    await runPushCheck(new Date("2026-12-06T07:00:00Z"))
+    expect(mine()).toHaveLength(1)
+    await runPushCheck(new Date("2026-12-07T07:00:00Z"))
+    expect(mine()[1]).toMatchObject({ title: "Чтение", url: `/habits/${habit.id}` })
+    await db.habit.update({ where: { id: habit.id }, data: { completedDates: { push: ["2026-12-07", "2026-12-09"] } } })
+    await runPushCheck(new Date("2026-12-09T07:00:00Z"))
+    expect(mine()).toHaveLength(2)
+  })
+
+  it("requires opt-in and sends one return prompt per break even after sent records expire", async () => {
+    const agent = await createAuthenticatedAgent(app)
+    const endpoint = `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`
+    const secondEndpoint = `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`
+    await agent.post("/api/push/subscriptions").send(subscription(endpoint))
+    await agent.post("/api/push/subscriptions").send(subscription(secondEndpoint))
+    await db.pushSubscription.update({ where: { endpoint }, data: { lastSuccessAt: new Date() } })
+    await agent.put("/api/me/notifications").send({ notifyDigest: false })
+    const { body: { user } } = await agent.get("/api/auth/get-session")
+    await agent.post("/api/me/notifications/activity").expect(204)
+    expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).notificationActivityAt).toBeNull()
+    await agent.put("/api/me/notifications").send({ notifyReturn: true }).expect(200)
+    const activity = new Date("2026-11-28T07:05:00Z")
+    await db.user.update({ where: { id: user.id }, data: { notificationActivityAt: activity } })
+    const mine = () => sent.filter(item => item.endpoint === endpoint).map(item => JSON.parse(item.payload))
+    await runPushCheck(new Date("2026-12-05T07:00:00Z"))
+    expect(mine()).toHaveLength(0)
+    await runPushCheck(new Date("2026-12-05T07:05:00Z"))
+    expect(mine()).toEqual([expect.objectContaining({ url: "/tasks?new=1" })])
+    expect(sent.some(item => item.endpoint === secondEndpoint)).toBe(false)
+
+    await db.pushSent.deleteMany({ where: { userId: user.id } })
+    await runPushCheck(new Date("2026-12-13T07:00:00Z"))
+    expect(mine()).toHaveLength(1)
+
+    const priorVisit = new Date(Date.now() - 172_800_000)
+    await db.user.update({
+      where: { id: user.id },
+      data: { notificationActivityAt: priorVisit, returnPromptForActivityAt: priorVisit },
+    })
+    await agent.post("/api/me/notifications/activity").expect(204)
+    const reopened = await db.user.findUniqueOrThrow({ where: { id: user.id } })
+    expect(reopened.notificationActivityAt!.getTime()).toBeGreaterThan(priorVisit.getTime())
+    expect(reopened.returnPromptForActivityAt).toBeNull()
+    await db.user.update({ where: { id: user.id }, data: { notificationActivityAt: new Date("2026-12-06T06:00:00Z") } })
+    await db.calendarPlan.create({ data: { userId: user.id, title: "План на завтра", date: new Date("2026-12-14") } })
+    await runPushCheck(new Date("2026-12-13T07:00:00Z"))
+    expect(mine()[1]).toMatchObject({ url: "/calendar?date=2026-12-14&view=day", body: "1 план" })
+  })
+
   it("sends a due reminder once, in the person's zone, and drops a gone device", async () => {
     sent.length = 0
     const agent = await createAuthenticatedAgent(app)

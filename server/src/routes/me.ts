@@ -34,7 +34,13 @@ meRouter.put("/onboarding", async (req, res) => {
 
 // Push notification settings (2026-11-12): when untimed reminders and the
 // morning digest arrive, whether the digest is on, and the time zone.
-const notificationSelect = { notifyTime: true, notifyDigest: true, timeZone: true } as const
+const notificationSelect = {
+  notifyTime: true,
+  notifyDigest: true,
+  notifyHabits: true,
+  notifyReturn: true,
+  timeZone: true,
+} as const
 
 meRouter.get("/notifications", async (req, res) => {
   const user = await db.user.findUniqueOrThrow({ where: { id: req.userId }, select: notificationSelect })
@@ -49,8 +55,30 @@ meRouter.put("/notifications", async (req, res) => {
   }
   const user = await db.user.update({
     where: { id: req.userId },
-    data: parsed.data,
+    data: {
+      ...parsed.data,
+      ...(parsed.data.notifyReturn !== undefined && {
+        notificationActivityAt: parsed.data.notifyReturn ? new Date() : null,
+        returnPromptForActivityAt: null,
+      }),
+    },
     select: notificationSelect,
   })
   res.json(user)
+})
+
+meRouter.post("/notifications/activity", async (req, res) => {
+  const now = new Date()
+  await db.user.updateMany({
+    where: {
+      id: req.userId,
+      notifyReturn: true,
+      OR: [
+        { notificationActivityAt: null },
+        { notificationActivityAt: { lt: new Date(now.getTime() - 3_600_000) } },
+      ],
+    },
+    data: { notificationActivityAt: now, returnPromptForActivityAt: null },
+  })
+  res.sendStatus(204)
 })
