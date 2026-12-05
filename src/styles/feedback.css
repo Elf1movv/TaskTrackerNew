@@ -1,6 +1,6 @@
 @keyframes route-appearance {
   from {
-    opacity: 0.9;
+    opacity: 0.55;
   }
 }
 
@@ -22,7 +22,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .route-appearance {
-    animation: route-appearance 170ms cubic-bezier(0.22, 0.62, 0.36, 1);
+    animation: route-appearance 200ms ease-out;
   }
 
   .note-entry {
