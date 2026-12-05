@@ -28,10 +28,10 @@ function enPlural(n: number, one: string, many: string): string {
 }
 
 const digestTitles = {
-  ru: ["План на сегодня", "Что в плане сегодня", "Дела на сегодня", "Обзор дня", "Сегодня в MyTracker",
-    "Сегодня по плану", "Сводка на сегодня", "На повестке дня", "Твой день в MyTracker", "Планы дня"],
-  en: ["Today's plan", "What's on today", "Today's to-dos", "Day overview", "Today in MyTracker",
-    "On the plan today", "Today's summary", "On today's agenda", "Your day in MyTracker", "Plans for today"],
+  ru: ["План на сегодня", "Что в плане сегодня", "Дела на сегодня", "Обзор дня", "Задачи и напоминания",
+    "Сегодня по плану", "Сводка на сегодня", "На повестке дня", "Расписание дня", "Планы дня"],
+  en: ["Today's plan", "What's on today", "Today's to-dos", "Day overview", "Tasks and reminders",
+    "On the plan today", "Today's summary", "On today's agenda", "Today's schedule", "Plans for today"],
 }
 
 const returnTitles = {
@@ -136,6 +136,6 @@ export function pushMessage(event: PushEvent, language: PushLanguage): PushMessa
 
 export function testMessage(language: PushLanguage): PushMessage {
   return language === "ru"
-    ? { title: "MyTracker", body: "Уведомления работают 👍", tag: "test", url: "/today" }
-    : { title: "MyTracker", body: "Notifications are working 👍", tag: "test", url: "/today" }
+    ? { title: "Проверка уведомлений", body: "Уведомления работают.", tag: "test", url: "/today" }
+    : { title: "Notification test", body: "Notifications are working.", tag: "test", url: "/today" }
 }

@@ -179,8 +179,9 @@ self.addEventListener("push", event => {
   } catch {
     data = { body: event.data ? event.data.text() : "" }
   }
+  const defaultTitle = /^ru\b/i.test(self.navigator.language) ? "Уведомление" : "Notification"
   event.waitUntil(
-    self.registration.showNotification(data.title || "MyTracker", {
+    self.registration.showNotification(data.title || defaultTitle, {
       body: data.body || "",
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",

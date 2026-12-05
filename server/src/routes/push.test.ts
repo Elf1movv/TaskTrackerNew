@@ -101,7 +101,8 @@ describe("push routes", () => {
     const res = await agent.post("/api/push/test")
     expect(res.body).toEqual({ result: "delivered" })
     expect(JSON.parse(sent.find(s => s.endpoint === endpoint)!.payload)).toMatchObject({
-      body: "Уведомления работают 👍",
+      title: "Проверка уведомлений",
+      body: "Уведомления работают.",
     })
   })
 
