@@ -102,7 +102,7 @@ export function NotificationsSection() {
           </ToggleGroup>
 
           {status === "on" && settings && (
-            <fieldset disabled={saving} className="space-y-4">
+            <fieldset disabled={saving} className="min-w-0 space-y-4">
               <div className="flex flex-col gap-2">
                 <label htmlFor="notification-morning-time" className="text-meta font-semibold text-tertiary">
                   {t("push.morningTime")}
@@ -163,7 +163,7 @@ export function NotificationsSection() {
                   </span>
                 </span>
               </label>
-              <Button variant="outline" className="w-full justify-center" onClick={test}>
+              <Button variant="outline" className="h-auto min-h-9 w-full whitespace-normal py-2 text-center" onClick={test}>
                 <Send size={14} />
                 {t("push.test")}
               </Button>
