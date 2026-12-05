@@ -17,6 +17,8 @@ export const ru: Record<keyof typeof en, string> = {
   "notes.current": "Актуальные",
   "notes.archive": "Архив",
   "notes.placeholder": "Что нужно держать перед глазами?",
+  "notes.saving": "Сохраняем…",
+  "notes.saved": "Сохранено",
   "notes.description": "Описание (необязательно)",
   "notes.showDescription": "Показать описание",
   "notes.hideDescription": "Скрыть описание",

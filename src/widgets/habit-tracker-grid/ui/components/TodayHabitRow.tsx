@@ -13,7 +13,7 @@ type TodayHabitRowProps = {
 }
 
 export function TodayHabitRow({ desktop, ...props }: TodayHabitRowProps & { desktop: boolean }) {
-  return desktop ? <DesktopHabitRow {...props} dateKey={getTodayKey()} /> : <MobileTodayHabitRow {...props} />
+  return desktop ? <DesktopHabitRow {...props} dateKey={getTodayKey()} feedback /> : <MobileTodayHabitRow {...props} />
 }
 
 function MobileTodayHabitRow({ habit, onDropHabit, onEdit }: TodayHabitRowProps) {

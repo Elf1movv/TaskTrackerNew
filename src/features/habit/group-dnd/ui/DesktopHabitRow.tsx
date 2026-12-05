@@ -1,7 +1,7 @@
-import { useState } from "react"
+import { useState, type MouseEvent } from "react"
 import { Check, ExternalLink, GripVertical, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { Link } from "react-router"
-import { getStreak, HabitIcon, useHabits, type Habit } from "@/entities/habit"
+import { getStreak, HabitIcon, toggleHabitWithFeedback, useHabits, type Habit } from "@/entities/habit"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
 import { ConfirmAction } from "@/shared/ui/confirm-action"
@@ -12,12 +12,14 @@ export function DesktopHabitRow({
   habit,
   dateKey,
   future = false,
+  feedback = false,
   onDropHabit,
   onEdit,
 }: {
   habit: Habit
   dateKey: string
   future?: boolean
+  feedback?: boolean
   onDropHabit: (draggedId: string, targetId: string) => void
   onEdit: () => void
 }) {
@@ -29,7 +31,11 @@ export function DesktopHabitRow({
   const done = habit.completedDates.includes(dateKey)
   const streak = getStreak(habit.completedDates, habit.activeDays)
   const detailsLabel = t("habits.details")
-  const toggle = () => toggleHabit(habit.id, dateKey)
+  function toggle(event: MouseEvent<HTMLButtonElement>, outline: boolean) {
+    const apply = () => toggleHabit(habit.id, dateKey)
+    if (feedback) toggleHabitWithFeedback(event.currentTarget, !done, habit.color, outline, apply)
+    else void apply()
+  }
 
   return (
     <div
@@ -53,7 +59,7 @@ export function DesktopHabitRow({
         disabled={future}
         aria-pressed={done}
         className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-md px-1.5 py-1 text-left enabled:hover:bg-fill/60"
-        onClick={toggle}
+        onClick={event => toggle(event, true)}
       >
         <span
           className="grid size-8 shrink-0 place-items-center rounded-md"
@@ -68,7 +74,7 @@ export function DesktopHabitRow({
           <span className="block text-body font-bold leading-tight [overflow-wrap:anywhere]">
             {habit.title}
           </span>
-          <span className="block text-xs text-muted-foreground">
+          <span data-habit-streak className="block text-xs text-muted-foreground">
             {streak > 0 ? t("habits.streakDays", { count: streak }) : t("habits.startStreak")}
           </span>
         </span>
@@ -123,6 +129,7 @@ export function DesktopHabitRow({
       />
       <button
         type="button"
+        data-habit-check
         disabled={future}
         aria-pressed={done}
         aria-label={t("habits.markDay", { title: habit.title, date: dateKey })}
@@ -132,7 +139,7 @@ export function DesktopHabitRow({
           backgroundColor: done ? habit.color : "var(--card)",
           borderColor: done ? habit.color : "var(--border-strong)",
         }}
-        onClick={toggle}
+        onClick={event => toggle(event, false)}
       >
         {done && <Check size={16} strokeWidth={2.75} aria-hidden />}
       </button>

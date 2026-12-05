@@ -1,5 +1,6 @@
 import { Check } from "lucide-react"
 import { useTasks } from "@/entities/task"
+import { animateTaskMove } from "./animateTaskMove"
 
 export function TaskToggleCheckbox({
   taskId,
@@ -18,7 +19,10 @@ export function TaskToggleCheckbox({
 
   return (
     <button
-      onClick={() => toggleTask(taskId)}
+      onClick={event => {
+        animateTaskMove(event.currentTarget, taskId)
+        toggleTask(taskId)
+      }}
       type="button"
       disabled={disabled}
       className={className ? "shrink-0 " + className : "shrink-0"}

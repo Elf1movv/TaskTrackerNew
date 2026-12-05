@@ -2,6 +2,7 @@ import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from "re
 import { createBrowserRouter, Navigate } from "react-router"
 import { RootLayout } from "../layouts/RootLayout"
 import { RouteErrorPage } from "./RouteErrorPage"
+import { RouteAppearance } from "./RouteAppearance"
 import { StartupDataReady, StartupReady } from "./StartupReady"
 
 // Each screen is its own file, loaded the first time it's opened (speed
@@ -81,13 +82,17 @@ const TodayPage = lazyPage(
   m => m.TodayPage,
 )
 
-// Nothing while a screen's file arrives (a fraction of a second; the splash
-// covers the very first one).
+// Keep the fade inside Suspense so it starts when the new screen mounts.
 function page(Page: LazyExoticComponent<ComponentType>, Ready = StartupDataReady) {
-  return (
-    <Suspense fallback={null}>
+  const content = (
+    <>
       <Page />
       <Ready />
+    </>
+  )
+  return (
+    <Suspense fallback={null}>
+      {Ready === StartupDataReady ? <RouteAppearance>{content}</RouteAppearance> : content}
     </Suspense>
   )
 }

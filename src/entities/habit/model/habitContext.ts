@@ -22,7 +22,7 @@ export interface HabitContextValue {
   // Cross-group drag-and-drop (Today and Habits): moves a habit into a different
   // group and appends it at the end of that group's list (writes `order`).
   moveHabitToGroup: (habitId: string, targetGroupId: string) => void
-  toggleHabit: (id: string, date: string) => void
+  toggleHabit: (id: string, date: string) => Promise<void>
   // Re-fetches every habit from the server — for when a habit group is
   // deleted: the backend reassigns its habits to General in the same
   // transaction, but this collection's local state doesn't know that

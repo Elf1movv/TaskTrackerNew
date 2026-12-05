@@ -83,14 +83,14 @@ export function HabitProvider({ children }: { children: ReactNode }) {
   )
 
   const toggleHabit = useCallback(
-    (id: string, date: string) => {
+    async (id: string, date: string) => {
       const habit = habits.find(h => h.id === id)
       if (!habit) return
       const hasDate = habit.completedDates.includes(date)
       const completedDates = hasDate
         ? habit.completedDates.filter(d => d !== date)
         : [...habit.completedDates, date]
-      update(id, { completedDates })
+      await update(id, { completedDates })
     },
     [habits, update],
   )

@@ -18,7 +18,7 @@ const ENTITY_TRANSLATION_KEYS: Record<string, TranslationKey> = {
 
 // Loads a collection from a Repository on mount, then exposes granular
 // create/update/remove/reorder actions instead of a raw setter — each one
-// applies the change optimistically, fires exactly one network request, and
+// defaults to an optimistic change, fires exactly one network request, and
 // rolls back (with a toast) if it fails. This is what replaced the old
 // "mutate local array, resync the whole thing" pattern — see
 // docs/ARCHITECTURE.md for why that pattern was replaced.
@@ -162,18 +162,22 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
   // `prepend` puts the new item first instead of last — for collections
   // whose server also gives new records the first place (goals, 2026-11-12).
   const create = useCallback(
-    (item: T, { prepend = false }: { prepend?: boolean } = {}) => {
+    (item: T, { prepend = false, optimistic = true }: { prepend?: boolean; optimistic?: boolean } = {}) => {
       if (refuseOffline()) return Promise.resolve(false)
-      setItems(prev => (prepend ? [item, ...prev] : [...prev, item]))
+      if (optimistic) setItems(prev => (prepend ? [item, ...prev] : [...prev, item]))
       const request = (async () => {
         try {
           const saved = await repository.create(item)
-          setItems(prev => prev.map(i => (i.id === item.id ? saved : i)))
+          setItems(prev => {
+            if (optimistic) return prev.map(i => (i.id === item.id ? saved : i))
+            if (prev.some(i => i.id === saved.id)) return prev.map(i => (i.id === saved.id ? saved : i))
+            return prepend ? [saved, ...prev] : [...prev, saved]
+          })
           const rest = confirmed.current.filter(i => i.id !== saved.id)
           saveConfirmed(prepend ? [saved, ...rest] : [...rest, saved])
           return true
         } catch (err) {
-          setItems(prev => prev.filter(i => i.id !== item.id))
+          if (optimistic) setItems(prev => prev.filter(i => i.id !== item.id))
           failureToast(err, t("toast.createFailed", { entity }))
           return false
         } finally {

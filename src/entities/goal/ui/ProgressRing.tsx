@@ -9,6 +9,7 @@ export function ProgressRing({ progress, color }: { progress: number; color: str
         strokeWidth={5}
         trackColor={`color-mix(in srgb, ${color} 16%, transparent)`}
         labelClassName="text-meta font-semibold"
+        animate
       />
     </div>
   )

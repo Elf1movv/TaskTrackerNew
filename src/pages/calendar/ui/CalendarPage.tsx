@@ -261,24 +261,23 @@ function CalendarPageContent({ mobile }: { mobile: boolean }) {
         </div>
       )}
 
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence initial={false}>
         {!loading && !unavailable && (
           <motion.div
             key={view}
             style={zoomFromX !== null ? { transformOrigin: `${zoomFromX}% 35%` } : undefined}
             initial={
               reduceMotion
-                ? { opacity: 0 }
+                ? false
                 : zoomFromX !== null && view === "day"
                   ? { opacity: 0, scale: 0.3 }
-                  : { opacity: 0, scale: 0.97 }
+                  : { opacity: 0.9 }
             }
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, transition: { duration: 0.1 } }}
             transition={
               zoomFromX !== null && view === "day"
                 ? { duration: 0.45, ease: [0.22, 1, 0.36, 1] }
-                : { duration: 0.18 }
+                : { duration: 0.17 }
             }
           >
             {view === "month" && (

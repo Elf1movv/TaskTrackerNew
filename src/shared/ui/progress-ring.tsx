@@ -14,6 +14,7 @@ export function ProgressRing({
   trackColor = "var(--muted)",
   labelClassName = "text-caption",
   labelColor = color,
+  animate = false,
 }: {
   progress: number
   color: string
@@ -29,6 +30,7 @@ export function ProgressRing({
    * behavior) — pass e.g. `var(--foreground)` where the percent text
    * should read as neutral instead, like the Habits year view. */
   labelColor?: string
+  animate?: boolean
 }) {
   return (
     <div className="relative w-full h-full">
@@ -56,6 +58,7 @@ export function ProgressRing({
           strokeDasharray={CIRCUMFERENCE}
           strokeDashoffset={CIRCUMFERENCE * (1 - progress / 100)}
           strokeLinecap="round"
+          className={animate ? "motion-safe:transition-[stroke-dashoffset] motion-safe:duration-[190ms] motion-safe:ease-out" : undefined}
         />
       </svg>
       {showLabel && (

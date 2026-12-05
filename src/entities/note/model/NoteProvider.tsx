@@ -30,7 +30,8 @@ export function NoteProvider({ children }: { children: ReactNode }) {
       addNote: async (note: Omit<Note, "id" | "createdAt" | "updatedAt">) => {
         const now = new Date().toISOString()
         const id = generateId()
-        return (await create({ ...note, id, createdAt: now, updatedAt: now })) ? id : null
+        const saved = await create({ ...note, id, createdAt: now, updatedAt: now }, { optimistic: false })
+        return saved ? id : null
       },
     }),
     [notes, isLoaded, hasSnapshot, loadFailed, update, remove, reorder, refresh, create],

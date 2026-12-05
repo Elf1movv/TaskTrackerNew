@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useNotes, type Note } from "@/entities/note"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Input } from "@/shared/ui/input"
@@ -10,11 +10,13 @@ export function NoteForm({
   note,
   onDone,
   onCreated,
+  onSavingChange,
   focusDescription = false,
 }: {
   note?: Note
   onDone: () => void
   onCreated?: (id: string) => void
+  onSavingChange?: (saving: boolean) => void
   focusDescription?: boolean
 }) {
   const { t } = useLanguage()
@@ -22,15 +24,25 @@ export function NoteForm({
   const [title, setTitle] = useState(note?.title ?? "")
   const [description, setDescription] = useState(note?.description ?? "")
   const [saving, setSaving] = useState(false)
+  const [showSaving, setShowSaving] = useState(false)
+  useEffect(() => {
+    if (!saving) return
+    const timer = window.setTimeout(() => setShowSaving(true), 300)
+    return () => window.clearTimeout(timer)
+  }, [saving])
+
   async function save() {
     if (!title.trim() || saving) return
     setSaving(true)
     const fields = { title: title.trim(), description: description.trim() || null }
     if (note) updateNote(note.id, fields)
     else {
+      onSavingChange?.(true)
       const id = await addNote({ ...fields, archivedAt: null, completed: false })
+      onSavingChange?.(false)
       if (!id) {
         setSaving(false)
+        setShowSaving(false)
         return
       }
       onCreated?.(id)
@@ -45,6 +57,7 @@ export function NoteForm({
         placeholder={t("notes.placeholder")}
         value={title}
         maxLength={500}
+        readOnly={saving}
         onChange={e => setTitle(e.target.value)}
       />
       <Textarea
@@ -52,6 +65,7 @@ export function NoteForm({
         aria-label={t("notes.description")}
         placeholder={t("notes.description")}
         value={description}
+        readOnly={saving}
         onChange={e => {
           setDescription(e.target.value)
           e.target.style.height = "auto"
@@ -60,11 +74,11 @@ export function NoteForm({
         className="min-h-20 resize-none break-words"
       />
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={onDone}>
+        <Button variant="ghost" size="sm" disabled={saving} onClick={onDone}>
           {t("common.cancel")}
         </Button>
         <Button size="sm" disabled={saving || !title.trim()} onClick={() => void save()}>
-          {t("common.save")}
+          {showSaving ? t("notes.saving") : t("common.save")}
         </Button>
       </div>
     </div>

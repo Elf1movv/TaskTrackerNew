@@ -1,5 +1,4 @@
 import { useEffect } from "react"
-import { AnimatePresence, motion } from "motion/react"
 import { Navigate, useLocation, useOutlet } from "react-router"
 import { CategoryProvider } from "@/entities/category"
 import { GoalProvider } from "@/entities/goal"
@@ -113,17 +112,7 @@ export function RootLayout() {
                             {t("app.staging")}
                           </div>
                         )}
-                        <AnimatePresence mode="wait">
-                          <motion.div
-                            key={location.pathname}
-                            initial={{ opacity: 0, y: 14 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -8 }}
-                            transition={{ duration: 0.22 }}
-                          >
-                            {element}
-                          </motion.div>
-                        </AnimatePresence>
+                        {element}
                         <FeedbackBanner />
                       </main>
 

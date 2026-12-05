@@ -4,6 +4,8 @@ export const en = {
   "auth.register.stagingBody":
     "Test accounts are activated manually. Share this email with the site owner to get access: {email}. No verification email will be sent.",
   "notes.title": "Notes",
+  "notes.saving": "Saving…",
+  "notes.saved": "Saved",
   "notes.reorder": "Move note (up/down arrows)",
   "notes.complete": "Complete note",
   "notes.undo": "Reopen note",

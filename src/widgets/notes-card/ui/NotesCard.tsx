@@ -1,4 +1,5 @@
 ﻿import { useId, useState } from "react"
+import { useEffect, useRef } from "react"
 import { toast } from "sonner"
 import {
   Archive,
@@ -22,8 +23,18 @@ import { ConfirmAction } from "@/shared/ui/confirm-action"
 import { Button } from "@/shared/ui/button"
 import { paginate, Pager } from "@/shared/ui/pager"
 import { cn } from "@/shared/ui/utils"
+import { useNoteConfirmation } from "../model/useNoteConfirmation"
 
 const NOTES_PAGE_SIZE = 5
+
+export function NoteSavedStatus({ noteId }: { noteId: string | null }) {
+  const { t } = useLanguage()
+  return (
+    <span role="status" className="self-center text-meta font-medium text-muted-foreground">
+      {noteId && <span key={noteId} className="note-saved">{t("notes.saved")}</span>}
+    </span>
+  )
+}
 
 interface NotebookOptions {
   descriptionOpen: boolean
@@ -36,16 +47,54 @@ interface NotebookOptions {
 export function NotesCard({
   embedded = false,
   notebook,
+  createdNoteId,
 }: {
   embedded?: boolean
   notebook?: NotebookOptions
+  createdNoteId?: string | null
 }) {
   const { notes, isLoaded } = useNotes()
   const { t } = useLanguage()
   const [tab, setTab] = useState<"current" | "archive">("current")
   const [requestedPage, setPage] = useState<number | string>(1)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [seenNoteId, setSeenNoteId] = useState<string | null>(null)
+  const [notebookSavedId, confirmNotebookNote] = useNoteConfirmation()
+  const cardRef = useRef<HTMLElement>(null)
+  const heightTimer = useRef<number | undefined>(undefined)
   const detailId = useId()
+  const savedId = notebook ? notebookSavedId : createdNoteId
+  if (createdNoteId && createdNoteId !== seenNoteId) {
+    setSeenNoteId(createdNoteId)
+    setTab("current")
+    setPage(createdNoteId)
+  }
+  useEffect(() => () => window.clearTimeout(heightTimer.current), [])
+
+  function showCreatedNote(id: string) {
+    const card = cardRef.current
+    if (card?.animate && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      // Preserve the notebook's height while the editor closes and the
+      // confirmed row opens in the adjacent column.
+      const height = card.getBoundingClientRect().height
+      card.style.minHeight = `${height}px`
+      window.clearTimeout(heightTimer.current)
+      heightTimer.current = window.setTimeout(() => {
+        card.style.removeProperty("min-height")
+        const natural = card.getBoundingClientRect().height
+        if (natural < height - 1) {
+          card.animate([{ minHeight: `${height}px` }, { minHeight: `${natural}px` }], {
+            duration: 185,
+            easing: "cubic-bezier(.22,.62,.36,1)",
+          })
+        }
+      }, 380)
+    }
+    setTab("current")
+    setPage(id)
+    setSelectedId(id)
+    confirmNotebookNote(id)
+  }
   const filtered = notes.filter(note => (tab === "archive" ? !!note.archivedAt : !note.archivedAt))
   const pageNumber =
     typeof requestedPage === "number"
@@ -60,14 +109,20 @@ export function NotesCard({
         <p className="p-6 text-muted-foreground">{t("notes.loading")}</p>
       ) : pageNotes.length > 0 ? (
         pageNotes.map((note, index) => (
-          <NoteRow
+          <div
             key={note.id}
-            note={note}
-            previousId={filtered[start + index - 1]?.id}
-            nextId={filtered[start + index + 1]?.id}
-            onSelect={notebook ? () => setSelectedId(note.id) : undefined}
-            selected={selectedNote?.id === note.id}
-          />
+            className={cn("border-b border-border last:border-0", savedId === note.id && "note-entry")}
+          >
+            <div className="note-entry-content">
+              <NoteRow
+                note={note}
+                previousId={filtered[start + index - 1]?.id}
+                nextId={filtered[start + index + 1]?.id}
+                onSelect={notebook ? () => setSelectedId(note.id) : undefined}
+                selected={selectedNote?.id === note.id}
+              />
+            </div>
+          </div>
         ))
       ) : (
         <p className="p-6 text-sm text-muted-foreground">{t("notes.empty")}</p>
@@ -87,6 +142,7 @@ export function NotesCard({
 
   return (
     <section
+      ref={cardRef}
       className={
         embedded
           ? "min-w-0"
@@ -99,6 +155,7 @@ export function NotesCard({
             <h2 className="font-bold text-lg flex gap-2 items-center">
               <StickyNote size={18} className="text-primary" />
               {t("notes.title")}
+              <NoteSavedStatus noteId={notebookSavedId} />
             </h2>
             {notebook && (
               <Button
@@ -150,11 +207,7 @@ export function NotesCard({
               {notebook.adding ? (
                 <NoteForm
                   onDone={notebook.onCloseAdd}
-                  onCreated={id => {
-                    setTab("current")
-                    setPage(id)
-                    setSelectedId(id)
-                  }}
+                  onCreated={showCreatedNote}
                 />
               ) : isLoaded && selectedNote ? (
                 <NoteDetails key={selectedNote.id} note={selectedNote} />
@@ -214,7 +267,7 @@ function NoteRow({
       ref={dropRef}
       data-note-id={note.id}
       className={cn(
-        "group/note min-w-0 border-b border-border last:border-0",
+        "group/note min-w-0",
         onSelect ? "px-2 py-1.5" : "px-4 py-3",
         onSelect && selected && "bg-fill",
         isDragging && "opacity-40",

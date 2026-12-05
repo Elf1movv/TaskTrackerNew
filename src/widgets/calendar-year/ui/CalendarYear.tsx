@@ -1,10 +1,11 @@
 import { useMemo } from "react"
-import { format, isToday } from "date-fns"
+import { format, parseISO } from "date-fns"
 import { getGoalMonthCompletionStats, type Goal } from "@/entities/goal"
 import { getHabitMonthCompletionStats, type Habit } from "@/entities/habit"
 import { getTaskMonthCompletionStats, type Task } from "@/entities/task"
 import { getPlanMonthCompletionStats, type CalendarPlan } from "@/entities/calendar-plan"
 import { buildMonthGrid } from "@/shared/lib/calendarGrid"
+import { useLocalDay } from "@/shared/lib/date"
 import { getDateLocale, getWeekdayLabels, useLanguage } from "@/shared/lib/i18n"
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover"
 import { ProgressRing } from "@/shared/ui/progress-ring"
@@ -37,7 +38,8 @@ export function CalendarYear({
   onSelectDay: (day: Date) => void
   onSelectMonth?: (month: Date) => void
 }) {
-  const today = useMemo(() => new Date(), [])
+  const todayKey = useLocalDay()
+  const today = useMemo(() => parseISO(todayKey), [todayKey])
   const months = useMemo(
     () => Array.from({ length: 12 }, (_, i) => new Date(year.getFullYear(), i, 1)),
     [year],
@@ -91,6 +93,9 @@ function YearMonthCard({
   const locale = getDateLocale(language)
   const days = useMemo(() => buildMonthGrid(month), [month])
   const monthLabel = format(month, "LLLL yyyy", { locale })
+  const todayYear = today.getFullYear()
+  const todayMonth = today.getMonth()
+  const todayDay = today.getDate()
 
   const { done, total } = useMemo(() => {
     const taskStats = getTaskMonthCompletionStats(tasks, month)
@@ -163,21 +168,25 @@ function YearMonthCard({
             {label[0]}
           </div>
         ))}
-        {days.map(({ date, isCurrentMonth }) => (
-          <button
-            key={date.toISOString()}
-            onClick={() => onSelectDay(date)}
-            className={`aspect-square rounded-md text-caption font-semibold flex items-center justify-center ${
-              isToday(date)
-                ? "bg-primary text-primary-foreground"
-                : isCurrentMonth
-                  ? "hover:bg-sunken text-foreground"
-                  : "text-tertiary/60 hover:bg-sunken"
-            }`}
-          >
-            {format(date, "d")}
-          </button>
-        ))}
+        {days.map(({ date, isCurrentMonth }) => {
+          const day = date.getDate()
+          const isToday = day === todayDay && date.getMonth() === todayMonth && date.getFullYear() === todayYear
+          return (
+            <button
+              key={date.getTime()}
+              onClick={() => onSelectDay(date)}
+              className={`aspect-square rounded-md text-caption font-semibold flex items-center justify-center ${
+                isToday
+                  ? "bg-primary text-primary-foreground"
+                  : isCurrentMonth
+                    ? "hover:bg-sunken text-foreground"
+                    : "text-tertiary/60 hover:bg-sunken"
+              }`}
+            >
+              {day}
+            </button>
+          )
+        })}
       </div>
     </div>
   )

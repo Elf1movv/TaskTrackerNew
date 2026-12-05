@@ -1,6 +1,6 @@
 import { addDays, parseISO } from "date-fns"
 import { Check, Pencil, Settings2 } from "lucide-react"
-import { getStreak, HabitIcon, hasCompletion, useHabits, type Habit } from "@/entities/habit"
+import { getStreak, HabitIcon, hasCompletion, toggleHabitWithFeedback, useHabits, type Habit } from "@/entities/habit"
 import { getHabitGroupTitle, useHabitGroups } from "@/entities/habit-group"
 import { formatDateKey } from "@/shared/lib/date"
 import { formatDay, useLanguage } from "@/shared/lib/i18n"
@@ -57,6 +57,7 @@ export function MobileTodayHabits({
   function check(habit: Habit, marked: boolean) {
     return (
       <span
+        data-habit-check
         aria-hidden="true"
         className="grid size-5 shrink-0 place-items-center rounded-full border border-muted-foreground"
         style={
@@ -104,7 +105,9 @@ export function MobileTodayHabits({
           aria-pressed={marked}
           disabled={offline}
           aria-label={t(marked ? "today.undoHabit" : "today.markHabit", { title: habit.title })}
-          onClick={() => toggleHabit(habit.id, today)}
+          onClick={event =>
+            toggleHabitWithFeedback(event.currentTarget, !marked, habit.color, false, () => toggleHabit(habit.id, today))
+          }
         >
           {check(habit, marked)}
         </button>
@@ -120,7 +123,7 @@ export function MobileTodayHabits({
                 <HabitIcon emoji={habit.icon} size={13} />
               </span>
             </span>
-            <span>{streak(habit)}</span>
+            <span data-habit-streak>{streak(habit)}</span>
           </p>
         </div>
         {editButton(habit, "size-11 shrink-0")}
@@ -157,7 +160,9 @@ export function MobileTodayHabits({
           disabled={offline}
           aria-label={t(marked ? "today.undoHabit" : "today.markHabit", { title: habit.title })}
           aria-describedby={"today-habit-week-" + habit.id}
-          onClick={() => toggleHabit(habit.id, today)}
+          onClick={event =>
+            toggleHabitWithFeedback(event.currentTarget, !marked, habit.color, true, () => toggleHabit(habit.id, today))
+          }
         >
           <span className="flex items-center justify-between gap-1 pr-9">
             <span
@@ -173,7 +178,7 @@ export function MobileTodayHabits({
             {check(habit, marked)}
           </span>
           <span className="text-sm font-bold leading-snug [overflow-wrap:anywhere]">{habit.title}</span>
-          <span className="text-meta text-foreground/80">{streak(habit)}</span>
+          <span data-habit-streak className="text-meta text-foreground/80">{streak(habit)}</span>
           <span aria-hidden="true" className="grid grid-cols-7 gap-1 pb-0.5">
             {history.map(day => (
               <span

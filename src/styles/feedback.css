@@ -1,0 +1,41 @@
+@keyframes route-appearance {
+  from {
+    opacity: 0.9;
+  }
+}
+
+@keyframes note-entry {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  to {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+
+@keyframes note-saved {
+  0%, 100% { opacity: 0; }
+  12%, 84% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .route-appearance {
+    animation: route-appearance 170ms cubic-bezier(0.22, 0.62, 0.36, 1);
+  }
+
+  .note-entry {
+    display: grid;
+    animation: note-entry 340ms cubic-bezier(0.22, 0.62, 0.36, 1) both;
+  }
+
+  .note-entry > .note-entry-content {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .note-saved {
+    animation: note-saved 2540ms ease both;
+  }
+}

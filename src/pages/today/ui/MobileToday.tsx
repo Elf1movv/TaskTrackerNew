@@ -9,7 +9,7 @@ import { summarizeReminders } from "@/entities/reminder"
 import { GoalProgressSummary } from "@/widgets/goal-progress-summary"
 import { HabitTrackerGrid } from "@/widgets/habit-tracker-grid"
 import { ReminderSummary } from "@/widgets/reminder-summary"
-import { NotesCard } from "@/widgets/notes-card"
+import { NotesCard, NoteSavedStatus, useNoteConfirmation } from "@/widgets/notes-card"
 import { useLocalDay } from "@/shared/lib/date"
 import { useLanguage } from "@/shared/lib/i18n"
 import { useIsOffline } from "@/shared/lib/pwa"
@@ -41,6 +41,7 @@ function MobileTodayBlock({
   block,
   title,
   badge,
+  savedNoteId,
   icon: Icon,
   open,
   onToggle,
@@ -49,6 +50,7 @@ function MobileTodayBlock({
   block: TodayBlock
   title: string
   badge?: string
+  savedNoteId?: string | null
   icon: LucideIcon
   open: boolean
   onToggle: () => void
@@ -67,6 +69,7 @@ function MobileTodayBlock({
         <PointerSortHandle label={t("today.reorderBlock", { title })} disabled={false} />
         <Icon size={16} className="shrink-0 text-primary" aria-hidden="true" />
         <h2 className="min-w-0 flex-1 py-1 text-sm font-bold [overflow-wrap:anywhere]">{title}</h2>
+        {block === "notes" && <NoteSavedStatus noteId={savedNoteId ?? null} />}
         {badge && <span className="text-meta text-muted-foreground">{badge}</span>}
         <Button
           type="button"
@@ -109,6 +112,8 @@ export function MobileToday({
   const offline = useIsOffline()
   const [panel, setPanel] = useState<Panel | null>(null)
   const [savingGoal, setSavingGoal] = useState(false)
+  const [savingNote, setSavingNote] = useState(false)
+  const [savedNoteId, confirmNote] = useNoteConfirmation()
   const reminderCount = summarizeReminders(reminders).total
   const [defaultMode, setDefaultMode] = useState<TodayFocusMode>()
   if (!defaultMode && remindersLoaded) setDefaultMode(reminderCount > 0 ? "reminders" : "goals")
@@ -237,6 +242,7 @@ export function MobileToday({
             key={block}
             block={block}
             title={titles[block]}
+            savedNoteId={block === "notes" ? savedNoteId : undefined}
             icon={icons[block]}
             open={isOpen(block)}
             badge={
@@ -247,7 +253,7 @@ export function MobileToday({
             onToggle={() => toggleBlock(block)}
           >
             {block === "notes" ? (
-              <NotesCard embedded />
+              <NotesCard embedded createdNoteId={savedNoteId} />
             ) : block === "focus" ? (
               renderFocus()
             ) : (
@@ -266,7 +272,7 @@ export function MobileToday({
       <Sheet
         open={panel !== null}
         onOpenChange={open => {
-          if (!open && !savingGoal) closePanel()
+          if (!open && !savingGoal && !savingNote) closePanel()
         }}
       >
         {panel && (
@@ -276,7 +282,9 @@ export function MobileToday({
             className="mx-auto max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-card px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] data-[state=open]:duration-200 data-[state=closed]:duration-150 motion-reduce:animate-none"
           >
             <SheetTitle className="pr-7 text-lg [overflow-wrap:anywhere]">{panelTitle}</SheetTitle>
-            {panel.kind === "note" && <NoteForm onDone={closePanel} />}
+            {panel.kind === "note" && (
+              <NoteForm onDone={closePanel} onCreated={confirmNote} onSavingChange={setSavingNote} />
+            )}
             {panel.kind === "goal" && <GoalForm mobile onDone={closePanel} onSavingChange={setSavingGoal} />}
             {panel.kind === "reminder" && <ReminderForm embedded onDone={closePanel} />}
             {panel.kind === "habit" && <HabitForm onDone={closePanel} />}
