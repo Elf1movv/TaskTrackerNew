@@ -35,10 +35,9 @@
       /* Splash "Stamp" (owner's pick, 2026-11-15): drawn by the browser
          straight from this file, before any JS arrives. The letters of
          "MyTracker" appear one by one, then the logo drops onto them like a
-         stamp. public/splash.js picks the theme colour and the short version
-         (a cold start within 30 min of the previous one); hideSplash()
-         (shared/lib/pwa) removes it once the animation has played AND the
-         app is ready. The font is a 1.9 KB subset of Playfair Display
+         stamp. public/splash.js picks the theme colour and uses a short
+         appearance on later launches. The app removes the splash once the
+         first screen is ready. The font is a 1.9 KB subset of Playfair Display
          (SIL OFL) with only these letters, inlined so nothing waits for it. */
       @font-face {
         font-family: "Splash Playfair";
@@ -58,7 +57,7 @@
         gap: 26px;
         background: #0b1117;
         color: #e6ecf2;
-        transition: opacity 0.35s ease;
+        transition: opacity 0.15s ease;
       }
       html[data-splash="light"] #splash {
         background: #f4f6f8;
@@ -134,7 +133,7 @@
       .splash-word span:nth-child(9) {
         animation-delay: 1.43s;
       }
-      /* Short version: the word is already there, only a quick stamp. */
+      /* Repeat launches show the brand immediately with a short logo fade. */
       html[data-splash-mode="short"] .splash-word span {
         animation: none;
         opacity: 1;
@@ -142,13 +141,17 @@
         filter: none;
       }
       html[data-splash-mode="short"] .splash-logo {
-        animation:
-          splash-drop 0.35s 0.05s cubic-bezier(0.55, 0, 0.7, 0.4) forwards,
-          splash-settle 0.3s 0.4s ease-out forwards;
+        transform: none;
+        animation: splash-appear 0.12s ease-out forwards;
       }
       html[data-splash-mode="short"] .splash-ripple,
       html[data-splash-mode="short"] .splash-word {
-        animation-delay: 0.4s;
+        animation: none;
+      }
+      @keyframes splash-appear {
+        to {
+          opacity: 1;
+        }
       }
       /* "Hold": the page reloaded into a new version right after the full
          animation (public/splash.js) — show its last frame, don't replay. */
@@ -205,6 +208,9 @@
         }
       }
       @media (prefers-reduced-motion: reduce) {
+        #splash {
+          transition: none;
+        }
         .splash-logo,
         .splash-word,
         .splash-word span {

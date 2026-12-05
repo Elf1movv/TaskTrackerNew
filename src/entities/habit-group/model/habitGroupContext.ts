@@ -4,6 +4,8 @@ import type { HabitGroup } from "./habitGroup"
 export interface HabitGroupContextValue {
   habitGroups: HabitGroup[]
   isLoaded: boolean
+  hasSnapshot: boolean
+  loadFailed: boolean
   addHabitGroup: (group: Omit<HabitGroup, "id" | "updatedAt" | "isGeneral">) => void
   updateHabitGroup: (id: string, patch: Partial<Omit<HabitGroup, "id" | "updatedAt" | "isGeneral">>) => void
   deleteHabitGroup: (id: string) => void

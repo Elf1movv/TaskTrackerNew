@@ -194,11 +194,8 @@ export function useThemeColorSync(theme: string | undefined) {
   }, [theme])
 }
 
-// The splash screen lives in index.html (shown before any JS loads,
-// 2026-11-15). The app removes it once there is something real to show -
-// when the login check is done (app/providers/AppProviders) and on the error
-// page - but never before its animation has played: public/splash.js puts the
-// minimum on <html data-splash-min-ms> (full ~2.7 s, short 0.9 s).
+// The initial route calls this after its screen is ready. Keep the first-launch
+// animation (or the brief repeat appearance) for the time set by splash.js.
 export function hideSplash() {
   const splash = document.getElementById("splash")
   if (!splash || splash.dataset.hiding) return
@@ -212,6 +209,6 @@ export function hideSplash() {
     // splash up until then (2026-11-18).
     if (splash.dataset.reloading) return
     splash.classList.add("splash-hide")
-    window.setTimeout(() => splash.remove(), 400)
+    window.setTimeout(() => splash.remove(), 180)
   }, wait)
 }

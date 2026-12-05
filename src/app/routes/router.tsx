@@ -2,6 +2,7 @@ import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from "re
 import { createBrowserRouter, Navigate } from "react-router"
 import { RootLayout } from "../layouts/RootLayout"
 import { RouteErrorPage } from "./RouteErrorPage"
+import { StartupDataReady, StartupReady } from "./StartupReady"
 
 // Each screen is its own file, loaded the first time it's opened (speed
 // iteration 2026-11-18, docs/PERFORMANCE.md): a phone used to download the
@@ -82,10 +83,11 @@ const TodayPage = lazyPage(
 
 // Nothing while a screen's file arrives (a fraction of a second; the splash
 // covers the very first one).
-function page(Page: LazyExoticComponent<ComponentType>) {
+function page(Page: LazyExoticComponent<ComponentType>, Ready = StartupDataReady) {
   return (
     <Suspense fallback={null}>
       <Page />
+      <Ready />
     </Suspense>
   )
 }
@@ -98,10 +100,10 @@ export const router = createBrowserRouter([
     children: [
       // Outside RootLayout on purpose — these render without the sidebar/nav
       // chrome, and RootLayout itself is what redirects here when logged out.
-      { path: "login", element: page(LoginPage) },
-      { path: "register", element: page(RegisterPage) },
-      { path: "forgot-password", element: page(ForgotPasswordPage) },
-      { path: "reset-password", element: page(ResetPasswordPage) },
+      { path: "login", element: page(LoginPage, StartupReady) },
+      { path: "register", element: page(RegisterPage, StartupReady) },
+      { path: "forgot-password", element: page(ForgotPasswordPage, StartupReady) },
+      { path: "reset-password", element: page(ResetPasswordPage, StartupReady) },
       {
         element: <RootLayout />,
         children: [

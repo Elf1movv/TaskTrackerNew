@@ -3,6 +3,8 @@ import type { Note } from "./note"
 export interface NoteContextValue {
   notes: Note[]
   isLoaded: boolean
+  hasSnapshot: boolean
+  loadFailed: boolean
   addNote: (note: Omit<Note, "id" | "createdAt" | "updatedAt">) => Promise<string | null>
   updateNote: (id: string, patch: Partial<Note>) => void
   deleteNote: (id: string) => void

@@ -9,6 +9,8 @@ export function NoteProvider({ children }: { children: ReactNode }) {
   const {
     items: notes,
     isLoaded,
+    hasSnapshot,
+    loadFailed,
     create,
     update,
     remove,
@@ -19,6 +21,8 @@ export function NoteProvider({ children }: { children: ReactNode }) {
     () => ({
       notes,
       isLoaded,
+      hasSnapshot,
+      loadFailed,
       updateNote: update,
       deleteNote: remove,
       reorderNotes: (draggedId: string, targetId: string) => reorder(reorderById(notes, draggedId, targetId)),
@@ -29,7 +33,7 @@ export function NoteProvider({ children }: { children: ReactNode }) {
         return (await create({ ...note, id, createdAt: now, updatedAt: now })) ? id : null
       },
     }),
-    [notes, isLoaded, update, remove, reorder, refresh, create],
+    [notes, isLoaded, hasSnapshot, loadFailed, update, remove, reorder, refresh, create],
   )
   return <NoteContext.Provider value={value}>{children}</NoteContext.Provider>
 }

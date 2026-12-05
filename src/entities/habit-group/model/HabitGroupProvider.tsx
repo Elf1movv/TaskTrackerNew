@@ -10,6 +10,8 @@ export function HabitGroupProvider({ children }: { children: ReactNode }) {
   const {
     items: habitGroups,
     isLoaded,
+    hasSnapshot,
+    loadFailed,
     create,
     update,
     remove,
@@ -36,8 +38,26 @@ export function HabitGroupProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo(
-    () => ({ habitGroups, isLoaded, addHabitGroup, updateHabitGroup, deleteHabitGroup, reorderHabitGroups }),
-    [habitGroups, isLoaded, addHabitGroup, updateHabitGroup, deleteHabitGroup, reorderHabitGroups],
+    () => ({
+      habitGroups,
+      isLoaded,
+      hasSnapshot,
+      loadFailed,
+      addHabitGroup,
+      updateHabitGroup,
+      deleteHabitGroup,
+      reorderHabitGroups,
+    }),
+    [
+      habitGroups,
+      isLoaded,
+      hasSnapshot,
+      loadFailed,
+      addHabitGroup,
+      updateHabitGroup,
+      deleteHabitGroup,
+      reorderHabitGroups,
+    ],
   )
 
   return <HabitGroupContext.Provider value={value}>{children}</HabitGroupContext.Provider>

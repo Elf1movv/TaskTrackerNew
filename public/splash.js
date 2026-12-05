@@ -9,14 +9,13 @@
   var start = performance.now()
   root.dataset.splashStart = String(start)
   var FULL_MS = 2700 // the "Stamp" animation: letters, then the logo stamp
-  var SHORT_MS = 900 // a cold start within 30 min of the previous one
+  var SHORT_MS = 160 // just enough for the logo to appear on a fast repeat start
   var HOLD_MS = 350 // after a reload into a new version: the last frame only
   var mode = "full"
   try {
     if (localStorage.getItem("theme") === "light") root.dataset.splash = "light"
-    var last = Number(localStorage.getItem("mytracker-last-start") || 0)
-    if (Date.now() - last < 30 * 60 * 1000) mode = "short"
-    localStorage.setItem("mytracker-last-start", String(Date.now()))
+    if (localStorage.getItem("mytracker-last-start")) mode = "short"
+    else localStorage.setItem("mytracker-last-start", String(Date.now()))
     // The previous page waited for its animation to finish and reloaded into
     // a new version (below): continue from the last frame instead of playing
     // the short version — the owner saw that as the splash "cut in half"

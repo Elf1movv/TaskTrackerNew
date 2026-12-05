@@ -11,7 +11,7 @@ import { PlanProvider } from "@/entities/calendar-plan"
 import { TaskProvider } from "@/entities/task"
 import { useLanguage } from "@/shared/lib/i18n"
 import { useSession } from "@/shared/lib/auth"
-import { hideSplash, markOnline, markStartedOffline } from "@/shared/lib/pwa"
+import { markOnline, markStartedOffline } from "@/shared/lib/pwa"
 import { clearAllCaches, readLastUser, saveLastUser, setCacheUser } from "@/shared/lib/storage"
 import { usePushSync } from "@/features/notifications/push"
 import { CriticalReminderAlert } from "@/widgets/critical-reminder-alert"
@@ -49,7 +49,6 @@ export function RootLayout() {
   useEffect(() => {
     if (!startsOffline) return
     markStartedOffline()
-    hideSplash()
   }, [startsOffline])
   // The check got through after all (the network was only slow): normal mode.
   const confirmed = Boolean(session)
