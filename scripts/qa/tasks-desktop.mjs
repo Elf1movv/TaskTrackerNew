@@ -12,6 +12,7 @@ import {
   saved,
   screenshot,
   send,
+  splashGone,
   wait,
 } from "./cdp.mjs"
 
@@ -233,13 +234,13 @@ try {
     })()`,
   })
   try {
-    await navigate(
-      "/tasks?category=" + workId,
-      element(desktop) + '.textContent.includes("Загружаем задачи")',
-    )
+    await send("Page.navigate", { url: "http://localhost:3002/tasks?category=" + workId })
+    await wait(element(desktop) + '.textContent.includes("Загружаем задачи")')
     assert.equal(await evaluate(element(header)), null)
     await wait("typeof window.qaFinishLoading === 'function'")
+    assert.equal(await evaluate(splashGone), false, "uncached startup waits for the task request")
     await evaluate("window.qaFinishLoading()")
+    await wait(splashGone)
     await wait(element(desktop) + '.textContent.includes("Нет сохранённой копии")')
     await click(textButton(desktop, "Повторить"))
     await wait(element(row(today)))
