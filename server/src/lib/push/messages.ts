@@ -131,7 +131,8 @@ export function pushMessage(event: PushEvent, language: PushLanguage): PushMessa
   }
   // One tag per reminder: the "in 1 hour" notice is replaced by the
   // "it's time" one instead of piling up.
-  return { title: reminder.title, body, tag: `reminder:${reminder.id}`, url: "/today" }
+  const url = "/calendar?" + new URLSearchParams({ date: reminder.date, view: "day", reminder: reminder.id })
+  return { title: reminder.title, body, tag: `reminder:${reminder.id}`, url }
 }
 
 export function testMessage(language: PushLanguage): PushMessage {

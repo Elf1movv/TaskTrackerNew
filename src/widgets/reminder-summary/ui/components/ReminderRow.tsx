@@ -1,7 +1,7 @@
 import { format, parseISO } from "date-fns"
 import { Pencil } from "lucide-react"
 import { useNavigate } from "react-router"
-import { ReminderPriorityIcon, type Reminder } from "@/entities/reminder"
+import { getReminderLink, ReminderPriorityIcon, type Reminder } from "@/entities/reminder"
 import { DeleteReminderButton } from "@/features/delete-reminder"
 import { ReminderToggleCheckbox } from "@/features/toggle-reminder"
 import { getTodayKey } from "@/shared/lib/date"
@@ -9,8 +9,7 @@ import { getDateLocale, useLanguage } from "@/shared/lib/i18n"
 
 // One reminder row for both places reminders are listed (audit Д1,
 // 2026-11-09): the Today card and the bell. Tapping the row opens the
-// calendar on this reminder's day — the calendar is this feature's "home
-// page" (see docs/requirements).
+// reminder in the calendar.
 // - default: the Today card — bigger, with hover edit/delete buttons (edit
 //   opens the inline form in the parent, ReminderSummary).
 // - compact: the bell popover — smaller, no edit/delete, a quick look;
@@ -41,7 +40,7 @@ export function ReminderRow({
     <div
       onClick={() => {
         onOpenDay?.()
-        navigate(`/calendar?date=${reminder.date}`)
+        navigate(getReminderLink(reminder))
       }}
       className={`group grid gap-x-2.5 items-start cursor-pointer select-none ${
         compact ? "grid-cols-[auto_1fr]" : "grid-cols-[auto_1fr_auto]"
@@ -59,18 +58,18 @@ export function ReminderRow({
         </span>
         <ReminderPriorityIcon priority={reminder.priority} size={compact ? 12 : 16} />
       </div>
-      <div className="min-w-0">
-        <div
-          className={`leading-snug ${compact ? "text-xs" : "text-body"} ${
+      <button type="button" className="min-w-0 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-primary">
+        <span
+          className={`block leading-snug [overflow-wrap:anywhere] ${compact ? "text-xs" : "text-body"} ${
             reminder.completed ? "font-medium line-through text-tertiary" : compact ? "" : "font-semibold"
           }`}
         >
           {reminder.title}
-        </div>
-        <div className={`tabular-nums text-tertiary mt-0.5 ${compact ? "text-caption" : "text-xs"}`}>
+        </span>
+        <span className={`mt-0.5 block tabular-nums text-tertiary ${compact ? "text-caption" : "text-xs"}`}>
           {reminder.time ? `${dateLabel}, ${reminder.time}` : dateLabel}
-        </div>
-      </div>
+        </span>
+      </button>
       {!compact && (
         <span onClick={e => e.stopPropagation()} className="flex items-center gap-0.5 pt-0.5">
           <button

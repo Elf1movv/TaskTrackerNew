@@ -4,6 +4,7 @@ import type { Reminder } from "./reminder"
 export interface ReminderContextValue {
   reminders: Reminder[]
   isLoaded: boolean
+  isSynced: boolean
   hasSnapshot: boolean
   loadFailed: boolean
   refreshReminders: () => Promise<void>

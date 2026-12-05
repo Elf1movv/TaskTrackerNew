@@ -1,6 +1,7 @@
 ﻿import { useId, useState } from "react"
 import { useEffect, useRef } from "react"
 import { toast } from "sonner"
+import { useNavigate } from "react-router"
 import {
   Archive,
   Check,
@@ -454,19 +455,23 @@ function NoteActions({
 
 function MoveNoteForm({ note, onDone }: { note: Note; onDone: () => void }) {
   const { t } = useLanguage()
+  const navigate = useNavigate()
   const { refreshNotes } = useNotes()
   const { refreshTasks } = useTasks()
 
   // Creating the task and removing this note are atomic on the server.
   async function moveToTask(fields: TaskDraftFields) {
-    const moved = await moveNoteToTask(note, { ...fields, id: generateId(), completedAt: null })
+    const id = generateId()
+    const moved = await moveNoteToTask(note, { ...fields, id, completedAt: null })
     if (!moved) {
       toast.error(t("notes.moveFailed"))
       await refreshNotes()
       return false
     }
-    await Promise.all([refreshNotes(), refreshTasks()])
-    toast.success(t("notes.movedToTask"))
+    await Promise.allSettled([refreshNotes(), refreshTasks()])
+    toast.success(t("notes.movedToTask"), {
+      action: { label: t("notifications.open"), onClick: () => navigate("/tasks?task=" + encodeURIComponent(id)) },
+    })
     return true
   }
 

@@ -51,8 +51,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
                 button, and a toast there covered them. mobileOffset keeps
                 toasts above MobileNav on phones. */}
             <Toaster
-              richColors
               position="bottom-right"
+              visibleToasts={2}
+              expand
               mobileOffset={{ bottom: "calc(80px + env(safe-area-inset-bottom))" }}
             />
             {children}

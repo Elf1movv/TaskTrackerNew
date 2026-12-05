@@ -165,10 +165,14 @@ export const ru: Record<keyof typeof en, string> = {
   "reminders.filterAll": "Все",
   "reminders.filterCritical": "Критичные",
   "reminders.badgeTooltip": "Напоминаний: {total} · критичных: {critical}",
-  "reminders.criticalAlertIn24h": "через 24 часа",
-  "reminders.criticalAlertIn1h": "через 1 час",
-  "reminders.criticalAlertToday": "сегодня",
   "reminders.criticalAlertAck": "Понятно",
+  "reminders.important": "Важное напоминание",
+  "reminders.linkUnavailable": "Напоминание недоступно",
+  "reminders.linkMissing": "Этой записи больше нет. Можно закрыть окно и посмотреть день в календаре.",
+  "reminders.linkLoadFailed": "Не удалось загрузить запись. Откройте её снова, когда появится связь.",
+  "notifications.open": "Открыть",
+  "notifications.dueFilter": "Просроченные, сегодня и завтра",
+  "notifications.showAll": "Показать все",
 
   "goalForm.titlePlaceholder": "Чего хотите достичь?",
   "goalForm.descriptionPlaceholder": "Описание (необязательно)",
@@ -382,10 +386,9 @@ export const ru: Record<keyof typeof en, string> = {
   "toast.reorderFailed": "Не удалось сохранить новый порядок. Попробуйте ещё раз.",
 
   "reminders.tasksDueSoon":
-    "{count} задача со сроком в ближайшие дни|{count} задачи со сроком в ближайшие дни|{count} задач со сроком в ближайшие дни",
+    "{count} задача со сроком|{count} задачи со сроком|{count} задач со сроком",
   "reminders.goalsDueSoon":
-    "{count} цель со сроком в ближайшие дни|{count} цели со сроком в ближайшие дни|{count} целей со сроком в ближайшие дни",
-  "reminders.viewAction": "Перейти",
+    "{count} цель со сроком|{count} цели со сроком|{count} целей со сроком",
 
   "auth.email": "Почта",
   "auth.password": "Пароль",

@@ -17,11 +17,8 @@ export interface CriticalAlert {
 // Pure decision function — given the critical, not-yet-completed reminders,
 // which thresholds have newly been crossed as of `now`, excluding ones
 // already recorded in `shown` (reminderId -> thresholds already alerted).
-// A timed reminder can cross "24h" and "1h" separately (each fires once,
-// the moment `now` first lands inside that threshold's window before the
-// target time); an untimed one only ever has "day" (fires once, on the
-// day it's due) — mirrors the existing due-date-reminders toast, which has
-// no time-of-day awareness at all.
+// When the app catches up, show the nearest threshold. An untimed reminder
+// has a single alert on the day it is due.
 export function checkCriticalThresholds(
   criticalReminders: Reminder[],
   shown: Record<string, CriticalThreshold[]>,
@@ -36,10 +33,10 @@ export function checkCriticalThresholds(
       const target = parse(`${reminder.date} ${reminder.time}`, "yyyy-MM-dd HH:mm", now)
       if (Number.isNaN(target.getTime()) || now >= target) continue
 
-      for (const threshold of ["24h", "1h"] as const) {
-        if (shownForReminder.includes(threshold)) continue
-        const windowStart = new Date(target.getTime() - THRESHOLD_MS[threshold])
-        if (now >= windowStart) alerts.push({ reminder, threshold })
+      const timeLeft = target.getTime() - now.getTime()
+      if (timeLeft <= THRESHOLD_MS["24h"]) {
+        const threshold = timeLeft <= THRESHOLD_MS["1h"] ? "1h" : "24h"
+        if (!shownForReminder.includes(threshold)) alerts.push({ reminder, threshold })
       }
     } else if (!shownForReminder.includes("day") && reminder.date === formatDateKey(now)) {
       alerts.push({ reminder, threshold: "day" })

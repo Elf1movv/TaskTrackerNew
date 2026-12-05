@@ -13,14 +13,13 @@ import { useSession } from "@/shared/lib/auth"
 import { markOnline, markStartedOffline } from "@/shared/lib/pwa"
 import { clearAllCaches, readLastUser, saveLastUser, setCacheUser } from "@/shared/lib/storage"
 import { usePushSync } from "@/features/notifications/push"
-import { CriticalReminderAlert } from "@/widgets/critical-reminder-alert"
-import { DueDateReminders } from "@/widgets/due-date-reminders"
 import { FeedbackBanner } from "@/widgets/feedback"
 import { OnboardingRoot, useOnboarding } from "@/widgets/onboarding"
 import { MobileNav, SidebarNav } from "@/widgets/navigation"
 import { ReminderBell } from "@/widgets/reminder-summary"
 import { SettingsPanel } from "@/widgets/settings-panel"
 import { OfflineBanner } from "./OfflineBanner"
+import { StartupNotifications } from "./StartupNotifications"
 import { TopBar } from "./TopBar"
 
 export function RootLayout() {
@@ -71,7 +70,9 @@ export function RootLayout() {
     // Logged out or the session expired: no copy of anyone's data stays on
     // the device (shared/lib/storage/collectionCache.ts).
     clearAllCaches()
-    return <Navigate to="/login" replace />
+    const opensReminder = location.pathname === "/calendar" && new URLSearchParams(location.search).has("reminder")
+    const login = opensReminder ? "/login?" + new URLSearchParams({ next: location.pathname + location.search }) : "/login"
+    return <Navigate to={login} replace />
   }
   const user = session ? { id: session.user.id, email: session.user.email } : lastUser!
   if (session) saveLastUser(user)
@@ -95,8 +96,7 @@ export function RootLayout() {
                   <ReminderProvider>
                     <div className="flex h-screen bg-background text-foreground overflow-hidden">
                       <SidebarNav />
-                      <DueDateReminders userId={user.id} />
-                      <CriticalReminderAlert userId={user.id} />
+                      <StartupNotifications key={user.id} userId={user.id} />
 
                       {/* The bottom padding clears the phone nav bar plus the
                           iPhone home-indicator strip under it (MobileNav). */}

@@ -38,11 +38,12 @@ describe("checkCriticalThresholds", () => {
     expect(alerts).toEqual([{ reminder: makeReminder(), threshold: "1h" }])
   })
 
-  it("fires both thresholds at once on a catch-up check (app was closed until 30 min before)", () => {
+  it("shows only the closest threshold after a late launch", () => {
     const target = new Date("2026-09-25T14:00:00")
     const now = new Date(target.getTime() - 30 * 60 * 1000)
     const alerts = checkCriticalThresholds([makeReminder()], {}, now)
-    expect(alerts.map(a => a.threshold).sort()).toEqual(["1h", "24h"])
+    expect(alerts.map(a => a.threshold)).toEqual(["1h"])
+    expect(checkCriticalThresholds([makeReminder()], { r1: ["1h"] }, now)).toEqual([])
   })
 
   it("does not fire once the target time has already passed", () => {

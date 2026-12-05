@@ -32,7 +32,10 @@ export function LoginPage() {
     // show — "verified=1" only ever arrives via the email-verification
     // redirect (see RegisterPage), so it reliably marks the very first login.
     const isFirstLogin = searchParams.get("verified") === "1"
-    window.location.href = isFirstLogin ? "/today?firstLogin=1" : "/today?welcomeBack=1"
+    const next = searchParams.get("next")
+    window.location.href = next?.startsWith("/calendar?")
+      ? next
+      : isFirstLogin ? "/today?firstLogin=1" : "/today?welcomeBack=1"
   }
 
   return (

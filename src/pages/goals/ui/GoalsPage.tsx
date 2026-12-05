@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router"
 import { GoalList, MobileGoals } from "@/widgets/goal-list"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
+import { DueFilterNotice } from "@/shared/ui/due-filter-notice"
 import { useIsMobile } from "@/shared/ui/use-mobile"
 import { GoalsProvider, useGoalsContext } from "../connectors"
 
@@ -102,5 +103,20 @@ function MobileGoalsPage() {
 
 export function GoalsPage() {
   const mobile = useIsMobile()
-  return <GoalsProvider>{mobile ? <MobileGoalsPage /> : <DesktopGoalsPage />}</GoalsProvider>
+  const [params, setParams] = useSearchParams()
+  const dueOnly = params.get("due") === "1"
+  return (
+    <GoalsProvider dueOnly={dueOnly}>
+      {dueOnly && (
+        <div className="mx-auto mb-2 max-w-3xl px-3 pt-3 md:px-10">
+          <DueFilterNotice onClear={() => {
+            const next = new URLSearchParams(params)
+            next.delete("due")
+            setParams(next, { replace: true })
+          }} />
+        </div>
+      )}
+      {mobile ? <MobileGoalsPage /> : <DesktopGoalsPage />}
+    </GoalsProvider>
+  )
 }

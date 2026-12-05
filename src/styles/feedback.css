@@ -1,3 +1,46 @@
+body:has(#splash) [data-sonner-toaster] {
+  visibility: hidden;
+}
+
+[data-sonner-toaster].toaster {
+  font-family: var(--font-sans);
+}
+
+[data-sonner-toaster] .app-toast[data-styled="true"] {
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border-color: var(--card-border);
+  box-shadow: var(--shadow-card);
+  font-family: inherit;
+}
+
+[data-sonner-toaster] .app-toast [data-icon] {
+  color: var(--primary);
+}
+
+[data-sonner-toaster] .app-toast[data-type="error"] [data-icon] {
+  color: var(--destructive);
+}
+
+[data-sonner-toaster] .app-toast [data-title] {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+[data-sonner-toaster] .app-toast .app-toast-action[data-action] {
+  min-height: 36px;
+  padding-inline: 10px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
 @keyframes route-appearance {
   from {
     opacity: 0.55;

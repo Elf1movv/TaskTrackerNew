@@ -28,6 +28,7 @@ import { CalendarDayView } from "./CalendarDayView"
 import { CalendarMonthView } from "./CalendarMonthView"
 import { CalendarWeekView } from "./CalendarWeekView"
 import { CalendarMobileView } from "./CalendarMobileView"
+import { CalendarReminderLink } from "./CalendarReminderLink"
 
 // All five views from the plan are now built. Kept in this exact
 // declaration order (matches TickTick's own tab order) for both the
@@ -392,14 +393,16 @@ export function CalendarPage() {
   const mobile = useIsMobile()
   const [searchParams] = useSearchParams()
   const viewParam = searchParams.get("view")
+  const reminderId = searchParams.get("reminder")
   const actualView = BUILT_VIEWS.find(view => view === viewParam)
   const parsedDate = parseISO(searchParams.get("date") ?? "")
   const initialDate = isValid(parsedDate) ? parsedDate : null
   const defaultView = mobile ? (initialDate ? "month" : "agenda") : "day"
 
   return (
-    <CalendarProvider initialView={actualView ?? defaultView} initialDate={initialDate}>
+    <CalendarProvider key={reminderId ?? "calendar"} initialView={actualView ?? defaultView} initialDate={initialDate}>
       <CalendarPageContent mobile={mobile} />
+      {reminderId && <CalendarReminderLink reminderId={reminderId} />}
     </CalendarProvider>
   )
 }

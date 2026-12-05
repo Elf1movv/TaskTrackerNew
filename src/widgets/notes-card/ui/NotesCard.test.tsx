@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DndProvider } from "react-dnd"
 import { TestBackend } from "react-dnd-test-backend"
+import { MemoryRouter } from "react-router"
 import { LanguageProvider } from "@/shared/lib/i18n"
 import type { Note } from "@/entities/note"
 import { NotesCard } from "./NotesCard"
@@ -38,7 +39,7 @@ const note = (patch: Partial<Note> = {}): Note => ({
 })
 const wrapper = ({ children }: { children: React.ReactNode }) => (
   <DndProvider backend={TestBackend}>
-    <LanguageProvider>{children}</LanguageProvider>
+    <MemoryRouter><LanguageProvider>{children}</LanguageProvider></MemoryRouter>
   </DndProvider>
 )
 beforeEach(() => {

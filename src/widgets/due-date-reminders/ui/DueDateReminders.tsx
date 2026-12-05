@@ -3,7 +3,7 @@ import { useNavigate } from "react-router"
 import { toast } from "sonner"
 import { useGoals } from "@/entities/goal"
 import { useTasks } from "@/entities/task"
-import { isDueSoonOrOverdue, getTodayKey } from "@/shared/lib/date"
+import { isDueSoonOrOverdue, getTodayKey, useLocalDay } from "@/shared/lib/date"
 import { useLanguage } from "@/shared/lib/i18n"
 
 const STORAGE_KEY_PREFIX = "mytracker-reminders-shown-"
@@ -39,17 +39,13 @@ function markShownToday(userId: string, patch: ShownToday) {
   }
 }
 
-// No visible UI — mounted once in RootLayout purely to check, on load, for
-// tasks/goals whose deadline is close (today, tomorrow, or already passed)
-// and surface at most one toast per entity type per day. There's no
-// notification infrastructure in this app (no service worker, no push) —
-// this only fires while the app is actually open, matching what the
-// backlog asked for ("всплывающее уведомление"), not a real push reminder.
+// Once per category and per local day, after the startup screen is gone.
 export function DueDateReminders({ userId }: { userId: string }) {
   const { tasks, isLoaded: tasksLoaded } = useTasks()
   const { goals, isLoaded: goalsLoaded } = useGoals()
   const { t } = useLanguage()
   const navigate = useNavigate()
+  const day = useLocalDay()
 
   useEffect(() => {
     if (!tasksLoaded || !goalsLoaded) return
@@ -59,7 +55,8 @@ export function DueDateReminders({ userId }: { userId: string }) {
     const dueTasks = tasks.filter(task => !task.completed && isDueSoonOrOverdue(task.dueDate))
     if (dueTasks.length > 0 && !shown.tasks) {
       toast(t("reminders.tasksDueSoon", { count: dueTasks.length }), {
-        action: { label: t("reminders.viewAction"), onClick: () => navigate("/tasks") },
+        description: t("notifications.dueFilter"),
+        action: { label: t("notifications.open"), onClick: () => navigate("/tasks?category=all&due=1") },
       })
       markShownToday(userId, { tasks: true })
     }
@@ -67,11 +64,12 @@ export function DueDateReminders({ userId }: { userId: string }) {
     const dueGoals = goals.filter(goal => goal.progress < 100 && isDueSoonOrOverdue(goal.targetDate))
     if (dueGoals.length > 0 && !shown.goals) {
       toast(t("reminders.goalsDueSoon", { count: dueGoals.length }), {
-        action: { label: t("reminders.viewAction"), onClick: () => navigate("/goals") },
+        description: t("notifications.dueFilter"),
+        action: { label: t("notifications.open"), onClick: () => navigate("/goals?due=1") },
       })
       markShownToday(userId, { goals: true })
     }
-  }, [tasks, goals, tasksLoaded, goalsLoaded, t, navigate, userId])
+  }, [tasks, goals, tasksLoaded, goalsLoaded, t, navigate, userId, day])
 
   return null
 }

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
+import { DueFilterNotice } from "@/shared/ui/due-filter-notice"
 import {
   CheckSquare2,
   ChevronDown,
@@ -60,7 +61,7 @@ function MobileTasksContent({
   const { t, language } = useLanguage()
   const { categories } = useCategories()
   const { isLoaded, reorderTasks, toggleTask, deleteTask } = useTasks()
-  const { allTasks, activeTasks, completedPage, completedCount, page, pageCount, setPage } = useTasksContext()
+  const { allTasks, selectedTasks, activeTasks, completedPage, completedCount, page, pageCount, setPage } = useTasksContext()
   const day = useLocalDay()
   const groupOf = groupTaskDeadlines(activeTasks, new Date(day + "T12:00:00"))
   const offline = useIsOffline()
@@ -73,7 +74,6 @@ function MobileTasksContent({
       ? ({ kind: "new" } as const)
       : null)
   const currentTask = current && "id" in current ? allTasks.find(task => task.id === current.id) : undefined
-  const selectedTasks = category ? allTasks.filter(task => task.category === category.name) : allTasks
   const dialogTitle = useRef<HTMLHeadingElement>(null)
   const dialogOpen = Boolean(
     current &&
@@ -460,6 +460,7 @@ export function MobileTasksPage() {
   const root = useRef<HTMLDivElement>(null)
   const directoryOffset = useRef(0)
   const categoryId = params.get("category")
+  const dueOnly = params.get("due") === "1"
   const category = categories.find(item => item.id === categoryId)
   const inside = categoryId === "all" || !!category
 
@@ -487,7 +488,16 @@ export function MobileTasksPage() {
 
   return (
     <div ref={root}>
-      <TasksProvider categoryName={category?.name ?? null}>
+      {dueOnly && (
+        <div className="mx-auto max-w-lg px-3 pt-3">
+          <DueFilterNotice onClear={() => {
+            const next = new URLSearchParams(params)
+            next.delete("due")
+            setParams(next, { replace: true, state: location.state })
+          }} />
+        </div>
+      )}
+      <TasksProvider categoryName={category?.name ?? null} dueOnly={dueOnly}>
         <MobileTasksContent
           key={inside ? categoryId : "directory"}
           category={category}

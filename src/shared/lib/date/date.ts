@@ -18,9 +18,9 @@ export function getTodayKey(): string {
 // Overdue, due today, or due tomorrow — "yyyy-MM-dd" keys compare
 // correctly as plain strings, so this is just a bounds check against
 // tomorrow's key.
-export function isDueSoonOrOverdue(dateKey: string | null): boolean {
+export function isDueSoonOrOverdue(dateKey: string | null, reference = new Date()): boolean {
   if (!dateKey) return false
-  return dateKey <= formatDateKey(addDays(new Date(), 1))
+  return dateKey <= formatDateKey(addDays(reference, 1))
 }
 
 // JS `Date.getDay()` values (0=Sunday..6=Saturday), in the Monday-first

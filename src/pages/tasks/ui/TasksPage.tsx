@@ -6,6 +6,7 @@ import { TaskForm } from "@/features/task-form"
 import { useLanguage } from "@/shared/lib/i18n"
 import { checkConnection, useIsOffline } from "@/shared/lib/pwa"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog"
+import { DueFilterNotice } from "@/shared/ui/due-filter-notice"
 import { useIsMobile } from "@/shared/ui/use-mobile"
 import { TaskBoard } from "@/widgets/task-board"
 import { TasksProvider, useTasksContext } from "../connectors"
@@ -98,6 +99,7 @@ function DesktopTasksPage() {
   const categoryId = params.get("category") ?? "all"
   const category = categories.find(item => item.id === categoryId)
   const focused = tasks.find(task => task.id === params.get("task"))
+  const dueOnly = params.get("due") === "1"
   const creating = !focused && !offline && params.get("new") === "1"
 
   useEffect(() => {
@@ -150,7 +152,16 @@ function DesktopTasksPage() {
           </DialogContent>
         )}
       </Dialog>
-      <TasksProvider categoryName={category?.name ?? null}>
+      {dueOnly && (
+        <div className="px-6 pt-3">
+          <DueFilterNotice onClear={() => {
+            const next = new URLSearchParams(params)
+            next.delete("due")
+            setParams(next, { replace: true })
+          }} />
+        </div>
+      )}
+      <TasksProvider categoryName={category?.name ?? null} dueOnly={dueOnly}>
         <DesktopTaskList
           category={category}
           categoryId={categoryId}

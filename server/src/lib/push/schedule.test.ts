@@ -120,6 +120,7 @@ describe("pushMessage — reminders", () => {
     expect(pushMessage(event, "ru")).toMatchObject({
       title: "Позвонить маме",
       body: "Важное · завтра в 10:00",
+      url: `/calendar?date=2026-11-13&view=day&reminder=${critical.id}`,
     })
     const [at] = run("2026-11-12", "14:30", [reminder()])
     expect(pushMessage(at, "en").body).toBe("Reminder · 14:30")

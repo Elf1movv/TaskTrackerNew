@@ -9,6 +9,7 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
   const {
     items: reminders,
     isLoaded,
+    isSynced,
     hasSnapshot,
     loadFailed,
     refresh,
@@ -50,6 +51,7 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
     () => ({
       reminders,
       isLoaded,
+      isSynced,
       hasSnapshot,
       loadFailed,
       refreshReminders: refresh,
@@ -61,6 +63,7 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
     [
       reminders,
       isLoaded,
+      isSynced,
       hasSnapshot,
       loadFailed,
       refresh,
