@@ -19,6 +19,14 @@ IMAGE=ghcr.io/elf1movv/tasktracker:staging-$SHA
 # that goes dead mid-way is dropped after ~60 s (4 × 15 s keepalives).
 SSH=(ssh -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
 
+if [[ -n "${STAGING_SSH_DIR:-}" ]]; then
+  SSH+=(-F /dev/null -i "$STAGING_SSH_DIR/key" -o IdentitiesOnly=yes -o ForwardAgent=no
+        -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519
+        -o GlobalKnownHostsFile=none -o "UserKnownHostsFile=$STAGING_SSH_DIR/known_hosts")
+elif [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+  exit 1
+fi
+
 echo "Waiting for $IMAGE (GitHub build takes ~5 min)…"
 for _ in $(seq 1 40); do
   "${SSH[@]}" "$HOST" "docker pull -q $IMAGE" >/dev/null 2>&1 && break
@@ -32,6 +40,7 @@ done
 "${SSH[@]}" "$HOST" bash -s -- "$SHA" "$SHORT" "$IMAGE" <<'REMOTE'
 set -euo pipefail
 SHA=$1 SHORT=$2 IMAGE=$3
+umask 077
 cd /var/www/tasktracker-staging
 C="docker compose --env-file .env.staging -p mytracker-staging -f docker-compose.staging.yml"
 COUNT='select (select count(*) from "user")||'"'"'/'"'"'||(select count(*) from "Note")||'"'"'/'"'"'||(select count(*) from "Task")||'"'"'/'"'"'||(select count(*) from "Goal")||'"'"'/'"'"'||(select count(*) from "CalendarPlan")||'"'"'/'"'"'||(select count(*) from "Reminder")'
@@ -39,16 +48,20 @@ count() { $C exec -T db sh -c "psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" 
 BEFORE=$(count)
 DUMP=backups/$(date +%Y%m%d-%H%M)-$SHORT.dump
 $C exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' < /dev/null > "$DUMP"
-git fetch -q origin refs/heads/develop < /dev/null
+test -s "$DUMP"
+git fetch -q origin refs/heads/develop < /dev/null 2>/dev/null
 test "$(git rev-parse FETCH_HEAD)" = "$SHA"
 git checkout -q --detach "$SHA"
+grep -q "^STAGING_IMAGE=" .env.staging
 sed -i "s|^STAGING_IMAGE=.*|STAGING_IMAGE=$IMAGE|" .env.staging
-$C run --rm -T app node scripts/deploy-staging-schema.mjs < /dev/null
+$C run --rm -T app node scripts/deploy-staging-schema.mjs < /dev/null >/dev/null 2>&1
 $C up -d app < /dev/null >/dev/null 2>&1
 sleep 8
+curl --max-time 10 -fsS http://127.0.0.1:3002/api/health >/dev/null
 echo "commit:   $(git log --oneline -1)"
-echo "backup:   $DUMP"
-echo "counts:   $BEFORE -> $(count)   (users/notes/tasks/goals/plans/reminders)"
+echo "Backup verified nonempty"
+AFTER=$(count)
+if [[ "$AFTER" != "$BEFORE" ]]; then echo "Record counts changed"; fi
 HEALTH=$(curl -s -o /dev/null -w '%{http_code}' https://test.mytracker.space/api/health)
 echo "health:   $HEALTH"
 test "$HEALTH" = 200

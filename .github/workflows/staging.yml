@@ -44,15 +44,18 @@ jobs:
           persist-credentials: false
       - name: Deploy exact image to test.mytracker.space
         env:
-          DEPLOY_KEY: ${{ secrets.STAGING_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
+          DEPLOY_KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+          LOGIN: ${{ secrets.VPS_USER }}
         run: |
           set -euo pipefail
-          : "${DEPLOY_KEY:?Missing STAGING_SSH_KEY}"
-          : "${KNOWN_HOSTS:?Missing STAGING_KNOWN_HOSTS}"
+          test "$HOST" = 185.65.202.121
+          test "$LOGIN" = deploy
+          test -n "$DEPLOY_KEY"
           umask 077
-          mkdir -p ~/.ssh
-          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          unset DEPLOY_KEY KNOWN_HOSTS
-          bash scripts/staging-deploy.sh "$GITHUB_SHA"
+          dir=$(mktemp -d "$RUNNER_TEMP/staging.XXXXXXXX")
+          trap 'rm -f "$dir/key" "$dir/known_hosts"; rmdir "$dir"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$dir/key"
+          unset DEPLOY_KEY HOST LOGIN
+          echo '185.65.202.121 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINbfW5BPZ8cmRm/Tl+TThvXCZFgBPc/+s6a8iLogMSEZ' > "$dir/known_hosts"
+          STAGING_SSH_DIR="$dir" bash scripts/staging-deploy.sh "$GITHUB_SHA"
