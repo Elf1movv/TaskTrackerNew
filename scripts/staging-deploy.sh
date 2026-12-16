@@ -46,9 +46,15 @@ C="docker compose --env-file .env.staging -p mytracker-staging -f docker-compose
 COUNT='select (select count(*) from "user")||'"'"'/'"'"'||(select count(*) from "Note")||'"'"'/'"'"'||(select count(*) from "Task")||'"'"'/'"'"'||(select count(*) from "Goal")||'"'"'/'"'"'||(select count(*) from "CalendarPlan")||'"'"'/'"'"'||(select count(*) from "Reminder")'
 count() { $C exec -T db sh -c "psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -At" <<<"$COUNT"; }
 BEFORE=$(count)
-DUMP=backups/$(date +%Y%m%d-%H%M)-$SHORT.dump
-$C exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' < /dev/null > "$DUMP"
-test -s "$DUMP"
+mkdir -p backups
+PART=$(mktemp "backups/$(date -u +%Y%m%d-%H%M%S)-$SHORT-XXXXXXXX.dump.partial")
+$C exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' < /dev/null > "$PART"
+# Read the data blocks too. Listing the archive can succeed on a truncated file.
+$C exec -T db pg_restore --format=custom --file=- < "$PART" > /dev/null
+DUMP=${PART%.partial}
+mv -nT -- "$PART" "$DUMP"
+test ! -e "$PART"
+echo "Staging backup read successfully: $DUMP"
 git fetch -q origin refs/heads/develop < /dev/null 2>/dev/null
 test "$(git rev-parse FETCH_HEAD)" = "$SHA"
 git checkout -q --detach "$SHA"
@@ -59,7 +65,6 @@ $C up -d app < /dev/null >/dev/null 2>&1
 sleep 8
 curl --max-time 10 -fsS http://127.0.0.1:3002/api/health >/dev/null
 echo "commit:   $(git log --oneline -1)"
-echo "Backup verified nonempty"
 AFTER=$(count)
 if [[ "$AFTER" != "$BEFORE" ]]; then echo "Record counts changed"; fi
 HEALTH=$(curl -s -o /dev/null -w '%{http_code}' https://test.mytracker.space/api/health)
