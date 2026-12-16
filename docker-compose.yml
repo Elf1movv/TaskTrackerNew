@@ -9,7 +9,8 @@ x-logging: &default-logging
 
 services:
   app:
-    image: ghcr.io/elf1movv/tasktracker:latest
+    image: ${PRODUCTION_IMAGE:-mytracker-production:deployed}
+    pull_policy: never
     container_name: tasktracker
     restart: unless-stopped
     logging: *default-logging

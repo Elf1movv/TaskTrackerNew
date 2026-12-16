@@ -379,16 +379,8 @@ TaskTrackerNew-main/
   bridge-сети (`tasktracker-net`) — образ приложения собирается в
   GitHub Actions, пушится в GitHub Container Registry
   (`ghcr.io/elf1movv/tasktracker`), Postgres берётся готовым с Docker
-  Hub. На VPS только `docker compose pull` + `up -d`. `restart:
-  unless-stopped` переживает падения и перезагрузку VPS сам, без
-  systemd-юнита (старый `tasktracker.service` удалён)
-- **CI/CD**: пуш в `main` → GitHub Actions (два джоба: сборка+пуш образа,
-  затем деплой по SSH отдельным deploy-ключом, не личным) → `git pull`
-  на VPS (за `docker-compose.yml`) + `docker compose pull` + `prisma
-  migrate deploy` (одноразовый запуск контейнера) + `docker compose up
-  -d`, проверено рабочим вживую (гранулярный API — 2026-09-16, переход
-  на Docker приложения — 2026-09-16, перенос PostgreSQL в контейнер —
-  2026-09-17, включая реальную миграцию продовых данных)
+  Hub. После успешного выпуска на VPS сохраняется локальная метка проверенного образа. Политика restart: unless-stopped сохраняется.
+- **Выпуск в main.** После проверки стенда требуется явное разрешение владельца на конкретный выпуск. В develop подготовлен [сценарий](docs/DEPLOYMENT.md), который связывает проверенный коммит с образом по digest и сверяет приложение после запуска. Фактическая выкладка этой правки пока не проводилась.
 
 ---
 
@@ -419,7 +411,7 @@ TaskTrackerNew-main/
 
 **Что не потеряно**: весь код — в GitHub (`github.com/Elf1movv/TaskTrackerNew`);
 собранный **образ приложения уже лежит готовым** в GitHub Container
-Registry (`ghcr.io/elf1movv/tasktracker:latest`), а образ PostgreSQL —
+Registry (выбрать проверенный digest образа ghcr.io/elf1movv/tasktracker), а образ PostgreSQL —
 готовым в Docker Hub (`postgres:16-bookworm`) — не нужно пересобирать
 или устанавливать ни то, ни другое вручную, только `docker compose
 pull`; вся остальная инфраструктура **дословно** описана в

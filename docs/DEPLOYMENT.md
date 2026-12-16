@@ -232,7 +232,7 @@ POSTGRES_PASSWORD=<тот же пароль>
 финальная тонкая рантайм-стадия собирает всё вместе.
 
 Образ пушится в **GitHub Container Registry** (`ghcr.io/elf1movv/tasktracker`,
-тегами `:latest` и `:<sha>` для отката), пакет сделан публичным вручную
+тегами `:latest` и `:<sha>` для поиска), пакет сделан публичным вручную
 через настройки GitHub (Packages → tasktracker → Package settings →
 Change visibility → Public) — без этого VPS не смог бы `docker compose
 pull` без учётных данных для реестра. Postgres берётся готовым из
@@ -240,12 +240,13 @@ Docker Hub (`postgres:16-bookworm`), ничего дополнительно с�
 не нужно.
 
 `docker-compose.yml` (в корне репозитория, доезжает до VPS через
-`git pull`, лежит в `/var/www/tasktracker/docker-compose.yml`) — с
+обновление до проверенного коммита, лежит в `/var/www/tasktracker/docker-compose.yml`) — с
 2026-09-17 два сервиса:
 ```yaml
 services:
   app:
-    image: ghcr.io/elf1movv/tasktracker:latest
+    image: ${PRODUCTION_IMAGE:-mytracker-production:deployed}
+    pull_policy: never
     container_name: tasktracker
     restart: unless-stopped
     env_file:
@@ -421,33 +422,24 @@ map $uri $mytracker_request_area {
 log_format mytracker_safe '$time_iso8601 $request_method $mytracker_request_area $status $body_bytes_sent $request_time';
 ```
 
-## Ручной передеплой
+## Выпуск рабочей версии
 
-```bash
-ssh deploy@185.65.202.121
-cd /var/www/tasktracker
-git pull                                        # подтянуть docker-compose.yml, если менялся
-docker compose pull                             # скачать свежий образ с ghcr.io
-docker compose run --rm app npx prisma migrate deploy
-docker compose up -d
-docker image prune -f                           # убрать старые слои, не копить диск
-```
+Подготовлено локально 16.12.2026 в develop. Действующий сценарий main изменится только при отдельном согласованном выпуске. Для владельца порядок прежний — проверить стенд и разрешить конкретный выпуск. Разработчик перед слиянием сверяет состав изменений с одобренной версией. У стенда и рабочей сборки разные параметры Vite.
 
-## CI/CD: автодеплой при пуше в main
+1. [GitHub Actions](../.github/workflows/deploy.yml) проверяет коммит main, собирает его и получает digest опубликованного образа. Задания выкладки выполняются по одному. Через SSH с закреплённым ключом хоста передаются SHA коммита, digest и [сценарий из этого коммита](../scripts/deploy-production.sh).
+2. На VPS требуется существующий клон на ветке main, запущенная БД, доступ к GHCR и Docker Compose V2. Сценарий сверяет вершину main до и после скачивания образа по digest. Локальная ветка обновляется только вперёд до указанного SHA. При расхождении, изменённом Compose или недоступном образе миграция не начинается.
+3. Переменная PRODUCTION_IMAGE задаётся на время выпуска. Миграция и запуск app используют один образ. БД не перезапускается. Внешнее резервирование и автоматический откат в этот сценарий не входят. Для изменений схемы заранее проверить совместимость и [порядок восстановления](BACKUPS.md).
+4. До 12 попыток с паузой 3 секунды. Сверяются идентификатор образа контейнера, HTTP 200 и ответ {"ok":true} локального и публичного /api/health, а также HTTP 200 и содержимое публичной главной страницы относительно /app/dist/index.html. Запросы выполняются с VPS. Проверка доступности HTTP не проверяет вход и данные. После успеха образ получает локальную метку mytracker-production:deployed.
 
-`.github/workflows/deploy.yml` — два джоба:
+### Перезапуск и сбой
 
-1. **`build-and-push`** (на раннере GitHub, не на VPS) — собирает
-   `Dockerfile`, пушит образ в `ghcr.io/elf1movv/tasktracker` тегами
-   `:latest` и `:<sha>`. Логинится в GHCR через `GITHUB_TOKEN` —
-   выдаётся автоматически GitHub Actions, отдельно настраивать не нужно
-   (только `permissions: packages: write` в самом workflow-файле)
-2. **`deploy`** (`needs: build-and-push`) — SSH на VPS (отдельный
-   deploy-ключ, не личный SSH-ключ владельца — добавлен в
-   `/home/deploy/.ssh/authorized_keys` вторым по счёту), выполняет
-   ровно те же команды, что и в разделе "Ручной передеплой" выше
+Для обычного перезапуска существующего приложения использовать docker compose restart app. При пересоздании без PRODUCTION_IMAGE Compose берёт только локальную метку последнего успешного выпуска. На новом сервере до первого успешного выпуска такой метки нет. При восстановлении сначала поднять только db, скачать согласованный образ по точному digest и передать его полное имя через PRODUCTION_IMAGE. Не использовать latest для выбора версии.
 
-Требует три GitHub Secret (Settings → Secrets and variables → Actions →
+При ошибке после миграции задание завершится с ошибкой, но новый контейнер может уже работать. Метка предыдущего успешного выпуска не означает, что он совместим с текущей БД. До повторного запуска проверить фактический образ, состояние миграций, доступность сайта и причину сбоя. Не переключать версию автоматически. После разрешения повторить выкладку только актуального коммита. Старые образы автоматически не удаляются, контролировать свободное место.
+
+Локальная проверка из корня репозитория выполняется командой bash scripts/qa/deploy-production.test.sh. Она имитирует Git, Docker и сеть без выкладки.
+
+Сценарий Actions использует три GitHub Secret (Settings → Secrets and variables → Actions →
 New repository secret) — добавлены владельцем репозитория вручную,
 не через CI, новых секретов для перехода на Docker не понадобилось:
 - `VPS_HOST` = `185.65.202.121`

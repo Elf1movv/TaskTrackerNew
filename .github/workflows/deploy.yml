@@ -14,6 +14,8 @@ jobs:
     uses: ./.github/workflows/checks.yml
   build-and-push:
     needs: checks
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -30,6 +32,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push
+        id: image
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -41,22 +44,37 @@ jobs:
 
   deploy:
     needs: build-and-push
+    concurrency:
+      group: mytracker-production
+      cancel-in-progress: false
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
-      - name: Deploy over SSH
-        uses: appleboy/ssh-action@v1.0.3
+      - uses: actions/checkout@v4
         with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          script: |
-            set -e
-            cd /var/www/tasktracker
-
-            git pull
-
-            docker compose pull
-            docker compose run --rm app npx prisma migrate deploy
-            docker compose up -d
-
-            docker image prune -f
+          persist-credentials: false
+      - name: Deploy and verify the checked production image
+        env:
+          DIGEST: ${{ needs.build-and-push.outputs.digest }}
+          DEPLOY_KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+          LOGIN: ${{ secrets.VPS_USER }}
+        run: |
+          set -euo pipefail
+          [[ $DIGEST =~ ^sha256:[0-9a-f]{64}$ ]]
+          test "$HOST" = 185.65.202.121
+          test "$LOGIN" = deploy
+          test -n "$DEPLOY_KEY"
+          umask 077
+          dir=$(mktemp -d "$RUNNER_TEMP/production.XXXXXXXX")
+          trap 'rm -f "$dir/key" "$dir/known_hosts"; rmdir "$dir"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$dir/key"
+          unset DEPLOY_KEY
+          echo '185.65.202.121 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINbfW5BPZ8cmRm/Tl+TThvXCZFgBPc/+s6a8iLogMSEZ' > "$dir/known_hosts"
+          ssh -F /dev/null -i "$dir/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+            -o "UserKnownHostsFile=$dir/known_hosts" -o GlobalKnownHostsFile=none \
+            -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+            "$LOGIN@$HOST" bash -s -- "$GITHUB_SHA" "$DIGEST" < scripts/deploy-production.sh
