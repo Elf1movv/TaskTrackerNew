@@ -133,6 +133,51 @@ describe("independent product entities", () => {
     expect(reminder.status).toBe(201)
     expect(reminder.body).not.toHaveProperty("taskId")
   })
+  it("keeps all eight collection lists separate for two active accounts", async () => {
+    const other = await createAuthenticatedAgent(app)
+    const habit = { title: "Read", icon: "📚", color: "#6a9c74", completedDates: [], activeDays: [1] }
+    async function seed(owner: TestAgent) {
+      const groupId = crypto.randomUUID()
+      const fields = {
+        tasks: taskData,
+        goals: goalData,
+        plans: planData,
+        notes: { title: "Note", description: "Private", archivedAt: null },
+        reminders: { title: "Call", date: "2030-01-15", time: "18:30", priority: "normal", completed: false },
+        categories: { name: "Side project", color: "#c97b3a" },
+        "habit-groups": { title: "Morning", icon: "🌅", color: "#c97b3a" },
+        habits: { ...habit, groupId },
+      }
+      const ids: Record<string, string> = {}
+      for (const [name, data] of Object.entries(fields)) {
+        const id = name === "habit-groups" ? groupId : crypto.randomUUID()
+        await owner
+          .post(`/api/${name}`)
+          .send({ ...data, id })
+          .expect(201)
+        ids[name] = id
+      }
+      return ids
+    }
+    const first = await seed(agent)
+    const second = await seed(other)
+    for (const [owner, own, foreign] of [
+      [agent, first, second],
+      [other, second, first],
+    ] as const) {
+      for (const name of Object.keys(own)) {
+        const { body } = await owner.get(`/api/${name}`).expect(200)
+        const ids = body.map((item: { id: string }) => item.id)
+        expect(ids, name).toContain(own[name])
+        expect(ids, name).not.toContain(foreign[name])
+        for (const item of body) expect(item, name).not.toHaveProperty("userId")
+      }
+      await owner
+        .post("/api/habits")
+        .send({ ...habit, id: crypto.randomUUID(), groupId: foreign["habit-groups"] })
+        .expect(400)
+    }
+  })
   it("rejects foreign links and version conflicts", async () => {
     const other = await createAuthenticatedAgent(app)
     const plan = await createPlan(agent)

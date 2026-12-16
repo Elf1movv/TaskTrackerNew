@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { LanguageProvider } from "@/shared/lib/i18n"
 import {
   clearAllCaches,
@@ -42,6 +42,28 @@ describe("collectionCache", () => {
     expect(readCache("task")).toBeNull()
     setCacheUser("u1")
     expect(readCache("task")).toBeNull() // u1's copy was wiped when u2 logged in
+  })
+
+  it("restores only the current account after a switch and nothing after logout", async () => {
+    saveLastUser({ id: "u1", email: "first@example.test" })
+    writeCache("task", [{ id: "first-task" }])
+    const second = { id: "u2", email: "second@example.test" }
+    saveLastUser(second)
+    setCacheUser(second.id)
+    writeCache("task", [{ id: "second-task" }])
+
+    vi.resetModules()
+    const reopened = await import("./collectionCache")
+    expect(reopened.readLastUser()).toEqual(second)
+    reopened.setCacheUser(second.id)
+    expect(reopened.readCache("task")).toEqual([{ id: "second-task" }])
+    reopened.clearAllCaches()
+
+    vi.resetModules()
+    const signedOut = await import("./collectionCache")
+    expect(signedOut.readLastUser()).toBeNull()
+    signedOut.setCacheUser(second.id)
+    expect(signedOut.readCache("task")).toBeNull()
   })
 
   it("forgets everything on log out", () => {
