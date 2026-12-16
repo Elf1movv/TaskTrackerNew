@@ -63,6 +63,9 @@ async function loginUi(email, password, stay = false) {
 async function logoutUi() {
   await click("document.querySelector('[aria-label=\"Настройки\"]')")
   await click(button("Выйти"))
+  const confirm = `[...document.querySelectorAll('[role="alertdialog"] button')].find(e => e.textContent.trim() === 'Выйти')`
+  await wait(confirm)
+  await click(confirm)
   await wait("location.pathname === '/login'")
   assert.equal(await session(), null, "session gone after logout")
 }

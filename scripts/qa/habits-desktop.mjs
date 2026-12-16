@@ -155,12 +155,14 @@ try {
   const markOn = (key, separator = " ") =>
     `${group(groups[0].id)} button[aria-label="${habits[0].title}${separator}${key}"]`
   const verifyMark = async (target, key, done) => {
+    await wait(selector(target))
+    await evaluate(`(${selector(target)}).scrollIntoView({block: "center", behavior: "instant"})`)
     await click(selector(target))
     await saved(async () => {
       const habit = (await api("habits")).find(item => item.id === habits[0].id)
       return habit?.completedDates.includes(key) === done
     })
-    assert.equal(await attr(target, "aria-pressed"), String(done))
+    await wait(`${selector(target)}?.getAttribute("aria-pressed") === ${JSON.stringify(String(done))}`)
   }
   await verifyMark(markOn(lastWeek), lastWeek, true)
   await navigate("/habits", selector(group(groups[0].id)))

@@ -1,16 +1,22 @@
-name: Build staging preview
+name: Deploy staging
 on:
   push:
-    branches: [feat/product-logic-redesign]
+    branches: [develop]
   workflow_dispatch:
 permissions:
   contents: read
   packages: write
 concurrency:
   group: staging-preview
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
+  checks:
+    if: github.ref == 'refs/heads/develop'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/checks.yml
   build:
+    needs: checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,5 +31,28 @@ jobs:
           push: true
           build-args: VITE_APP_ENV=staging
           tags: ghcr.io/elf1movv/tasktracker:staging-${{ github.sha }}
-# Deployment is a separate explicit step after tests and staging DNS/TLS
-# preparation. This workflow cannot touch production's latest image or VPS.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Deploy exact image to test.mytracker.space
+        env:
+          DEPLOY_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          : "${DEPLOY_KEY:?Missing STAGING_SSH_KEY}"
+          : "${KNOWN_HOSTS:?Missing STAGING_KNOWN_HOSTS}"
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          unset DEPLOY_KEY KNOWN_HOSTS
+          bash scripts/staging-deploy.sh "$GITHUB_SHA"

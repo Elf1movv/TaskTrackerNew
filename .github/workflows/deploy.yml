@@ -8,7 +8,12 @@ env:
   IMAGE_NAME: ghcr.io/elf1movv/tasktracker
 
 jobs:
+  checks:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/checks.yml
   build-and-push:
+    needs: checks
     runs-on: ubuntu-latest
     permissions:
       contents: read

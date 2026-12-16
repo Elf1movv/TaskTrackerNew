@@ -38,3 +38,19 @@ npm-debug.log*
 Dockerfile
 .dockerignore
 docker-compose.yml
+
+# Private workstation files and backups
+**/.local/
+**/.ssh/
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.dump
+**/*.sql.gz
+**/*.sql.gz.cms
+**/*.token
+**/id_ed25519
+**/id_rsa
+**/backups/

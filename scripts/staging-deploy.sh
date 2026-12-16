@@ -39,9 +39,11 @@ count() { $C exec -T db sh -c "psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" 
 BEFORE=$(count)
 DUMP=backups/$(date +%Y%m%d-%H%M)-$SHORT.dump
 $C exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' < /dev/null > "$DUMP"
-git fetch -q origin < /dev/null && git checkout -q "$SHA"
+git fetch -q origin refs/heads/develop < /dev/null
+test "$(git rev-parse FETCH_HEAD)" = "$SHA"
+git checkout -q --detach "$SHA"
 sed -i "s|^STAGING_IMAGE=.*|STAGING_IMAGE=$IMAGE|" .env.staging
-$C run --rm -T app node scripts/deploy-staging-schema.mjs < /dev/null 2>&1 | grep -E "Applying|No pending|applied|Error" || true
+$C run --rm -T app node scripts/deploy-staging-schema.mjs < /dev/null
 $C up -d app < /dev/null >/dev/null 2>&1
 sleep 8
 echo "commit:   $(git log --oneline -1)"
@@ -49,6 +51,8 @@ echo "backup:   $DUMP"
 echo "counts:   $BEFORE -> $(count)   (users/notes/tasks/goals/plans/reminders)"
 HEALTH=$(curl -s -o /dev/null -w '%{http_code}' https://test.mytracker.space/api/health)
 echo "health:   $HEALTH"
+test "$HEALTH" = 200
+test "$(docker inspect --format '{{.Config.Image}}' "$($C ps -q app)")" = "$IMAGE"
 echo "log errors (1m): $($C logs --since 1m app < /dev/null 2>&1 | grep -ci error || true)"
 # The main script tag only — since 2026-11-18 index.html also lists every
 # asset in <meta name="app-assets">, which would match too.

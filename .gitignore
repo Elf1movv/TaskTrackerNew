@@ -18,3 +18,26 @@ npm-debug.log*
 
 # Isolated preview environment credentials
 .env.staging
+
+# Local database backups and recovery key
+*.sql.gz.cms
+recovery-key.pem
+MyTracker-backup-recovery/
+
+# Private workstation files and backups
+.local/
+.ssh/
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.dump
+*.sql.gz
+*.sql.gz.cms
+*.token
+id_ed25519
+id_rsa
+backups/
+!.env.example
+!.env.*.example
