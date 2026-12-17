@@ -49,13 +49,13 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@feature-sliced/steiger-plugin": "^0.7.0",
-    "@tailwindcss/vite": "4.1.12",
+    "@feature-sliced/steiger-plugin": "^0.8.2",
+    "@tailwindcss/vite": "4.1.15",
     "@testing-library/react": "16.3.3",
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
     "@vitejs/plugin-react": "4.7.0",
-    "eslint": "^10.8.1",
+    "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.4",
@@ -65,16 +65,16 @@
     "lint-staged": "^17.3.0",
     "prettier": "^3.9.6",
     "react-dnd-test-backend": "16.0.1",
-    "steiger": "^0.6.0",
-    "tailwindcss": "4.1.12",
+    "steiger": "^0.10.0",
+    "tailwindcss": "4.1.15",
     "typescript": "5.6.3",
-    "typescript-eslint": "^8.67.0",
-    "vite": "6.4.5",
+    "typescript-eslint": "^8.76.0",
+    "vite": "6.4.6",
     "vitest": "4.1.12"
   },
   "pnpm": {
     "overrides": {
-      "vite": "6.4.5"
+      "vite": "6.4.6"
     }
   },
   "lint-staged": {
@@ -87,7 +87,6 @@
     ]
   },
   "allowScripts": {
-    "@tailwindcss/oxide@4.1.12": true,
     "esbuild@0.25.12": true,
     "fsevents@2.3.3": true
   }
