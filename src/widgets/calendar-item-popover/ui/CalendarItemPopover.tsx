@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { CalendarEntryDialog, PlanForm } from "@/features/plan-form"
 import { ReminderForm } from "@/features/reminder-form"
 import { useReminders, type Reminder } from "@/entities/reminder"
@@ -6,7 +5,6 @@ import type { CalendarEntry as Task } from "@/entities/calendar-plan"
 import { formatDateKey, getTodayKey } from "@/shared/lib/date"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog"
-import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group"
 
 export type CalendarItemDraft =
   | { mode: "create"; day: Date; defaultTime: string | null; defaultEndTime: string | null }
@@ -32,9 +30,8 @@ export function CalendarItemPopover({
   const { t } = useLanguage()
 
   const { deleteReminder } = useReminders()
-  const [type, setType] = useState<"task" | "reminder">("task")
 
-  if (confirmedSave && draft?.mode === "create") {
+  if (draft?.mode === "create") {
     return (
       <CalendarEntryDialog
         date={formatDateKey(draft.day)}
@@ -71,48 +68,6 @@ export function CalendarItemPopover({
           {draft?.mode === "edit-reminder" ? t("calendar.typeReminder") : t("plans.title")}
         </DialogTitle>
         <DialogDescription className="sr-only">{t("plans.title")}</DialogDescription>
-        {draft?.mode === "create" && (
-          <>
-            {/* pr-8: the window's close cross sits in the top-right corner
-                and covered "Reminder" (owner, 2026-11-15). */}
-            <div className="mb-4 pr-8">
-              <ToggleGroup
-                type="single"
-                variant="outline"
-                size="sm"
-                value={type}
-                onValueChange={v => v && setType(v as "task" | "reminder")}
-                className="w-full"
-              >
-                <ToggleGroupItem value="task" className="text-xs flex-1">
-                  {t("plans.title")}
-                </ToggleGroupItem>
-                <ToggleGroupItem value="reminder" className="text-xs flex-1">
-                  {t("calendar.typeReminder")}
-                </ToggleGroupItem>
-              </ToggleGroup>
-            </div>
-            {type === "task" ? (
-              <PlanForm
-                embedded
-                confirmedSave={confirmedSave}
-                defaultDate={formatDateKey(draft.day)}
-                defaultTime={draft.defaultTime}
-                defaultEndTime={draft.defaultEndTime}
-                onDone={onClose}
-              />
-            ) : (
-              <ReminderForm
-                embedded
-                confirmedSave={confirmedSave}
-                lockedDate={formatDateKey(draft.day)}
-                defaultTime={draft.defaultTime}
-                onDone={onClose}
-              />
-            )}
-          </>
-        )}
-
         {draft?.mode === "edit-plan" && (
           <PlanForm embedded confirmedSave={confirmedSave} plan={draft.task} onDone={onClose} />
         )}

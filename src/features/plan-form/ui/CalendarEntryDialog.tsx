@@ -4,6 +4,8 @@ import { useReminders, type Reminder, type ReminderPriority } from "@/entities/r
 import { useLanguage } from "@/shared/lib/i18n"
 import { useIsOffline } from "@/shared/lib/pwa"
 import { minutesFromMidnight } from "@/shared/lib/timeOffset"
+import { useLocalDay } from "@/shared/lib/date"
+import { Checkbox } from "@/shared/ui/checkbox"
 import { Button } from "@/shared/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog"
 import { Input } from "@/shared/ui/input"
@@ -35,6 +37,8 @@ export function CalendarEntryDialog({
   const offline = useIsOffline()
   const existingPlan = entry?.kind === "plan" ? entry.record : undefined
   const existingReminder = entry?.kind === "reminder" ? entry.record : undefined
+  const today = useLocalDay()
+  const [adjusted, setAdjusted] = useState(false)
   const [kind, setKind] = useState(entry?.kind ?? initialKind)
   const [title, setTitle] = useState(entry?.record.title ?? "")
   const [date, setDate] = useState(entry?.record.date ?? initialDate)
@@ -47,12 +51,21 @@ export function CalendarEntryDialog({
   const [saving, setSaving] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
   const plan = kind === "plan"
+  const maxDate = !entry && completed ? today : undefined
+  function changeCompleted(checked: boolean) {
+    setCompleted(checked)
+    if (checked) setOnHold(false)
+    const adjust = checked && !entry && date > today
+    setAdjusted(adjust)
+    if (adjust) setDate(today)
+  }
+
   const invalidTime = plan && !onHold && !!end && (!time || end <= time)
   const titleKey = entry ? (plan ? "calendar.editPlan" : "calendar.editReminder") : "calendar.newEntry"
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (offline || saving || invalidTime || !title.trim() || !date) return
+    if (offline || saving || invalidTime || !title.trim() || !date || (maxDate && date > maxDate)) return
     setSaving(true)
     setSaveFailed(false)
     const shared = { title: title.trim(), completed }
@@ -95,18 +108,18 @@ export function CalendarEntryDialog({
       }}
     >
       <DialogContent
-        className="block rounded-[14px] border-border p-0 sm:max-w-[460px]"
+        className="block max-md:flex max-md:flex-col max-md:gap-0 max-md:overflow-hidden rounded-[14px] border-border p-0 sm:max-w-[460px]"
         data-calendar-create={!entry || undefined}
         data-calendar-edit={entry?.kind}
       >
-        <div className="flex min-h-[52px] items-center border-b border-border px-[15px] pr-12">
+        <div className="flex shrink-0 min-h-[52px] items-center border-b border-border px-[15px] pr-12">
           <DialogTitle className="text-[17px] font-extrabold">{t(titleKey)}</DialogTitle>
           <DialogDescription className="sr-only">
             {t(entry ? titleKey : "calendar.entryType")}
           </DialogDescription>
         </div>
-        <form className="space-y-3 p-[15px]" onSubmit={event => void save(event)}>
-          <fieldset disabled={saving || offline} className="min-w-0 space-y-3">
+        <form className="md:space-y-3 md:p-[15px] max-md:flex max-md:min-h-0 max-md:flex-col" onSubmit={event => void save(event)}>
+          <fieldset disabled={saving || offline} className="min-w-0 space-y-3 max-md:min-h-0 max-md:overflow-y-auto max-md:p-[15px]">
             {!entry && (
               <div
                 className="flex min-h-9 items-center gap-0.5 rounded-[9px] bg-fill p-1"
@@ -120,7 +133,7 @@ export function CalendarEntryDialog({
                     variant="ghost"
                     aria-pressed={kind === type}
                     onClick={() => setKind(type)}
-                    className="h-7 rounded-lg px-2.5 text-xs font-bold text-muted-foreground aria-pressed:bg-seg aria-pressed:text-foreground aria-pressed:shadow-card"
+                    className="h-7 max-md:flex-1 rounded-lg px-2.5 text-xs font-bold text-muted-foreground aria-pressed:bg-seg aria-pressed:text-foreground aria-pressed:shadow-card"
                   >
                     {t(type === "plan" ? "calendar.typePlan" : "calendar.typeReminder")}
                   </Button>
@@ -131,6 +144,7 @@ export function CalendarEntryDialog({
               {t("goalForm.nameLabel")}
               <Input
                 name="title"
+                className="max-md:text-base"
                 placeholder={entry ? t(plan ? "plans.placeholder" : "reminderForm.placeholder") : undefined}
                 autoFocus
                 required
@@ -139,26 +153,51 @@ export function CalendarEntryDialog({
                 onChange={event => setTitle(event.target.value)}
               />
             </label>
-            {existingPlan && (
-              <Button
-                type="button"
-                size="sm"
-                variant={onHold ? "default" : "outline"}
-                aria-pressed={onHold}
-                onClick={() => setOnHold(value => !value)}
-              >
-                {t("plans.hold")}
-              </Button>
+            <div className="grid grid-cols-2 text-[13px] font-bold">
+              {plan && (
+                <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2">
+                  <Checkbox
+                    className="size-[19px] rounded-[5px]"
+                    checked={onHold}
+                    onCheckedChange={value => {
+                      setOnHold(value === true)
+                      if (value) setCompleted(false)
+                      setAdjusted(false)
+                    }}
+                  />
+                  {t("plans.hold")}
+                </label>
+              )}
+              <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 only:col-span-2">
+                <Checkbox
+                  name="completed"
+                  className="size-[19px] rounded-[5px]"
+                  checked={completed}
+                  onCheckedChange={value => changeCompleted(value === true)}
+                />
+                {t("calendar.entryCompleted")}
+              </label>
+            </div>
+            {((plan && onHold) || maxDate) && (
+              <p className="text-center text-[13px] text-muted-foreground" role="status">
+                {plan && onHold
+                  ? t("calendar.holdNote")
+                  : t(adjusted ? "calendar.adjustedDate" : "calendar.completedDate")}
+              </p>
             )}
-            {!onHold && (
-              <div className="grid grid-cols-[1.15fr_1fr_1fr] gap-2">
-                <div className="grid min-w-0 gap-1 text-[13px] font-bold">
+            {(!plan || !onHold) && (
+              <div className="grid grid-cols-2 gap-2 md:grid-cols-[1.15fr_1fr_1fr]">
+                <div className="grid min-w-0 max-md:col-span-2 gap-1 text-[13px] font-bold">
                   <span>{t("calendar.entryDate")}</span>
                   <DatePickerField
                     value={date}
+                    maxDate={maxDate}
                     label={t("calendar.entryDate")}
                     onChange={value => {
-                      if (value) setDate(value)
+                      if (value) {
+                        setAdjusted(false)
+                        setDate(value)
+                      }
                     }}
                   />
                 </div>
@@ -206,22 +245,12 @@ export function CalendarEntryDialog({
                 <Textarea
                   name="description"
                   rows={3}
-                  className="min-h-[76px] resize-y [field-sizing:fixed]"
+                  className="max-md:text-base min-h-[76px] resize-y [field-sizing:fixed]"
                   value={description}
                   onChange={event => setDescription(event.target.value)}
                 />
               </label>
             )}
-            <label className="flex w-fit items-center gap-1.5 text-[13px] font-bold">
-              <input
-                type="checkbox"
-                name="completed"
-                className="size-3.5 accent-primary"
-                checked={completed}
-                onChange={event => setCompleted(event.target.checked)}
-              />
-              {t("calendar.entryCompleted")}
-            </label>
           </fieldset>
           {invalidTime && (
             <p role="alert" className="text-sm text-destructive">
@@ -234,7 +263,7 @@ export function CalendarEntryDialog({
             </p>
           )}
           {offline && <p className="text-sm text-muted-foreground">{t("offline.readOnly")}</p>}
-          <div className="flex gap-2">
+          <div className="flex gap-2 max-md:shrink-0 max-md:border-t max-md:px-[15px] max-md:py-2.5">
             {entry && !offline && (
               <ConfirmAction
                 title={t(plan ? "delete.planTitle" : "delete.reminderTitle")}

@@ -18,6 +18,7 @@ export function DatePickerField({
   label,
   disabled,
   id,
+  maxDate,
   triggerText,
   className,
 }: {
@@ -26,6 +27,7 @@ export function DatePickerField({
   label: string
   disabled?: boolean
   id?: string
+  maxDate?: string
   triggerText?: string
   className?: string
 }) {
@@ -36,9 +38,10 @@ export function DatePickerField({
   const selected = value ? parseISO(value) : undefined
   const displayed = triggerText ?? (selected && isValid(selected) ? format(selected, "P", { locale }) : null)
   const parsedDraft = parseISO(draftDate)
-  const validDraft = isValid(parsedDraft) && formatDateKey(parsedDraft) === draftDate
+  const validDraft = isValid(parsedDraft) && formatDateKey(parsedDraft) === draftDate && (!maxDate || draftDate <= maxDate)
   const Icon = triggerText ? ChevronDown : CalendarDays
   function choose(date: Date) {
+    if (maxDate && formatDateKey(date) > maxDate) return
     onChange(formatDateKey(date))
     setOpen(false)
   }
@@ -74,6 +77,7 @@ export function DatePickerField({
           mode="single"
           locale={locale}
           weekStartsOn={1}
+          disabled={maxDate ? { after: parseISO(maxDate) } : undefined}
           selected={selected}
           labels={{
             labelPrevious: () => t("calendar.previousPeriod"),

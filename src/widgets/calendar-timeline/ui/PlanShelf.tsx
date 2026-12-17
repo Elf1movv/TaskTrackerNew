@@ -112,14 +112,14 @@ export function PlanShelf({
           {t("plans.returnDrop", { date: formatDay(parseISO(anchorDate), language) })}
         </div>
       )}
-      {!compact && editing && (
+      {editing && (!compact || editing === "new") && (
         <CalendarEntryDialog
           date={anchorDate}
           entry={editing === "new" ? undefined : { kind: "plan", record: editing }}
           onClose={() => setEditing(null)}
         />
       )}
-      <Dialog open={compact && !!editing} onOpenChange={open => !open && setEditing(null)}>
+      <Dialog open={compact && !!editing && editing !== "new"} onOpenChange={open => !open && setEditing(null)}>
         <DialogContent
           className={
             compact
@@ -130,12 +130,12 @@ export function PlanShelf({
           <DialogHeader>
             <DialogTitle>{t("plans.title")}</DialogTitle>
           </DialogHeader>
-          {editing && (
+          {editing && editing !== "new" && (
             <PlanForm
-              key={editing === "new" ? "new" : editing.id}
+              key={editing.id}
               embedded
               confirmedSave={!compact}
-              plan={editing === "new" ? undefined : editing}
+              plan={editing}
               defaultDate={anchorDate}
               onDone={() => setEditing(null)}
             />

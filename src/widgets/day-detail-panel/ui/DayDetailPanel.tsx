@@ -89,7 +89,7 @@ export function DayDetailPanel({
             className="rounded-lg h-6 w-6 text-muted-foreground hover:text-foreground hover:bg-fill"
             onClick={() => {
               setEditingTaskId(null)
-              if (!compact) setIsAddingReminder(false)
+              setIsAddingReminder(false)
               setIsAddingTask(v => !v)
             }}
             aria-label="Add plan"
@@ -98,11 +98,6 @@ export function DayDetailPanel({
           </Button>
         }
       >
-        {compact && (
-          <InlineDayForm open={isAddingTask}>
-            <PlanForm defaultDate={dueDate} onDone={() => setIsAddingTask(false)} />
-          </InlineDayForm>
-        )}
         {tasks.length > 0 ? (
           <div className="space-y-3 mb-6">
             {tasks.map(task =>
@@ -161,7 +156,7 @@ export function DayDetailPanel({
             className="rounded-lg h-6 w-6 text-muted-foreground hover:text-foreground hover:bg-fill"
             onClick={() => {
               setEditingReminderId(null)
-              if (!compact) setIsAddingTask(false)
+              setIsAddingTask(false)
               setIsAddingReminder(v => !v)
             }}
             aria-label="Add reminder"
@@ -170,11 +165,6 @@ export function DayDetailPanel({
           </Button>
         }
       >
-        {compact && (
-          <InlineDayForm open={isAddingReminder}>
-            <ReminderForm lockedDate={dueDate} onDone={() => setIsAddingReminder(false)} />
-          </InlineDayForm>
-        )}
         {reminders.length > 0 ? (
           <div className="space-y-3 mb-6">
             {reminders.map(reminder =>
@@ -226,7 +216,7 @@ export function DayDetailPanel({
           <HabitRows habits={habits} />
         </DaySection>
       )}
-      {!compact && (isAddingTask || isAddingReminder) && (
+      {(isAddingTask || isAddingReminder) && (
         <CalendarEntryDialog
           date={dueDate}
           initialKind={isAddingReminder ? "reminder" : "plan"}
@@ -309,17 +299,6 @@ function DaySection({
       </div>
     </section>
   )
-}
-
-function InlineDayForm({ open, children }: { open: boolean; children: ReactNode }) {
-  return open ? (
-    <div
-      data-calendar-inline-form
-      className="mb-3 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-150"
-    >
-      {children}
-    </div>
-  ) : null
 }
 
 function DayHabits({ habits }: { habits: Habit[] }) {

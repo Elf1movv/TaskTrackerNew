@@ -227,7 +227,7 @@ try {
   await wait(`document.querySelector('[data-calendar-hour-scale] [data-calendar-day="2030-01-16"]')`)
   ok("Month selection updates the hour scale and calendar date")
   await click(button("Новый план"))
-  await fill('input[placeholder="Что запланировать?"]', "План с телефона")
+  await fill('[data-calendar-create] input[name="title"]', "План с телефона")
   await click(button("Сохранить"))
   await saved(async () =>
     (await api("plans")).some(p => p.title === "План с телефона" && p.date === "2030-01-16"),
@@ -315,10 +315,10 @@ try {
 
   await send("Emulation.setCPUThrottlingRate", { rate: 4 })
   await click(`document.querySelector('[data-calendar-panel] [aria-label="Add plan"]')`)
-  const inlineForm = "document.querySelector('[data-calendar-inline-form]')"
-  await wait(inlineForm)
-  assert.equal(await evaluate(`${inlineForm}.style.height`), "")
-  await fill('input[placeholder="Что запланировать?"]', "Проверка формы месяца")
+  const createDialog = "document.querySelector('[data-calendar-create]')"
+  await wait(createDialog)
+  assert.equal(await evaluate(`${createDialog}.style.height`), "")
+  await fill('[data-calendar-create] input[name="title"]', "Проверка формы месяца")
   await click(button("Сохранить"))
   await saved(async () =>
     (await api("plans")).some(p => p.title === "Проверка формы месяца" && p.date === "2030-02-02"),
@@ -331,7 +331,7 @@ try {
   )
   await saved(async () => !(await api("plans")).some(p => p.id === quickPlan.id))
   await send("Emulation.setCPUThrottlingRate", { rate: 1 })
-  ok("Month inline form saves and deletes a plan under CPU throttling without animating height")
+  ok("Month dialog saves and the editor deletes a plan under CPU throttling without animating height")
 
   await click(button("Сегодня"))
   await wait(`(() => {
