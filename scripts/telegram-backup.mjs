@@ -1,0 +1,149 @@
+// Standalone VPS helper. No incoming commands, webhook, listening port or application DB credentials.
+import { readFileSync, lstatSync, realpathSync } from "node:fs"
+import { basename, dirname, resolve } from "node:path"
+import { pathToFileURL } from "node:url"
+import { spawnSync } from "node:child_process"
+import { randomBytes, createHash } from "node:crypto"
+import { gzipSync, gunzipSync } from "node:zlib"
+import { createInterface } from "node:readline/promises"
+
+const configPath = "/home/deploy/.config/mytracker/telegram.json"
+const folder = "/home/deploy/backups"
+const limit = 49_000_000
+class SafeError extends Error {}
+function check(ok, reason) {
+  if (!ok) throw new SafeError(reason)
+}
+
+function config() {
+  const info = lstatSync(configPath)
+  check(
+    realpathSync(configPath) === configPath &&
+      info.isFile() &&
+      info.uid === process.getuid() &&
+      !(info.mode & 0o077),
+    "Check config ownership and permissions (0600).",
+  )
+  const data = JSON.parse(readFileSync(configPath, "utf8"))
+  check(typeof data.token === "string" && /^\d+:[\w-]{25,}$/.test(data.token), "Invalid bot configuration.")
+  return data
+}
+
+async function telegram(token, method, fields) {
+  const body = new FormData()
+  for (const [name, value] of Object.entries(fields)) body.append(name, value)
+  const res = await fetch("https://api.telegram.org/bot" + token + "/" + method, {
+    method: "POST",
+    body,
+    redirect: "error",
+    signal: AbortSignal.timeout(120000),
+  })
+  check(res.ok, "Telegram request failed: HTTP " + res.status)
+  const result = await res.json()
+  check(result.ok, "Telegram did not confirm the request.")
+  return result.result
+}
+
+async function identify(call) {
+  check(process.stdin.isTTY && process.stdout.isTTY, "Run --identify in a private interactive terminal.")
+  const code = "/start " + randomBytes(16).toString("hex")
+  const rl = createInterface({ input: process.stdin, output: process.stdout })
+  try {
+    await rl.question("Send this to your bot in a private chat, then press Enter here: " + code + "\n")
+  } finally {
+    rl.close()
+  }
+  const updates = await call("getUpdates", { limit: "100", timeout: "0" })
+  const message = updates
+    .map(u => u.message)
+    .find(m => m?.text === code && m.chat.type === "private" && m.chat.id === m.from?.id && !m.from.is_bot)
+  check(message, "No matching private message.")
+  console.log("Set chatId in the private configuration to", message.chat.id)
+}
+
+export function readArchive(path, now = Date.now()) {
+  check(
+    dirname(path) === folder &&
+      /^tasktracker_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.sql\.gz$/.test(basename(path)),
+    "Unexpected backup path.",
+  )
+  const info = lstatSync(path)
+  check(
+    realpathSync(path) === path && info.isFile() && info.uid === process.getuid() && !(info.mode & 0o077),
+    "Expected a private regular backup file.",
+  )
+  check(now >= info.mtimeMs && now - info.mtimeMs < 3600000, "Backup is stale.")
+  check(info.size > 0 && info.size <= limit, "Backup is empty or too large.")
+  return readFileSync(path)
+}
+
+function encrypt(data, recipient) {
+  const result = spawnSync("/usr/bin/age", ["-r", recipient], {
+    input: data,
+    maxBuffer: limit + 1,
+    timeout: 60000,
+  })
+  check(!result.error && result.status === 0, "age encryption failed.")
+  return result.stdout
+}
+
+export async function deliver({ chatId, recipient }, data, filename, call, seal = encrypt) {
+  check(Number.isSafeInteger(chatId) && chatId > 0, "A fixed private chat ID is required.")
+  check(
+    typeof recipient === "string" && /^age1[a-z0-9]{58}$/.test(recipient),
+    "Missing or invalid age public key.",
+  )
+  check(data.length > 0 && data.length <= limit, "Invalid backup size.")
+  const sql = gunzipSync(data, { maxOutputLength: 256 * 1024 * 1024 })
+  check(
+    sql.subarray(0, 512).includes("PostgreSQL database dump\n") &&
+      sql.subarray(-512).includes("PostgreSQL database dump complete"),
+    "Incomplete SQL dump.",
+  )
+  const ciphertext = seal(data, recipient)
+  check(
+    ciphertext.length <= limit && ciphertext.subarray(0, 22).toString() === "age-encryption.org/v1\n",
+    "Invalid or oversized encrypted file.",
+  )
+  const chat = await call("getChat", { chat_id: String(chatId) })
+  check(chat.type === "private" && chat.id === chatId, "Unexpected recipient.")
+  const document = new File([ciphertext], filename + ".age")
+  const digest = createHash("sha256").update(ciphertext).digest("hex")
+  const sent = await call("sendDocument", {
+    chat_id: String(chatId),
+    document,
+    caption: "MyTracker · " + filename + "\nSHA-256 " + digest,
+  })
+  check(
+    sent.chat?.id === chatId &&
+      sent.chat.type === "private" &&
+      sent.document?.file_size === ciphertext.length,
+    "Delivery unconfirmed.",
+  )
+}
+
+async function main() {
+  const options = config()
+  const [mode, path] = process.argv.slice(2)
+  const call = (method, values) => telegram(options.token, method, values)
+  if (mode === "--identify") return identify(call)
+  if (mode === "--test") {
+    const sample = gzipSync("-- PostgreSQL database dump\nSELECT 1;\n-- PostgreSQL database dump complete\n")
+    await deliver(options, sample, "mytracker-test.sql.gz", call)
+  } else {
+    check(mode === "--send" && path && options.enabled === true, "Daily transfer disabled. Use --test first.")
+    await deliver(options, readArchive(path), basename(path), call)
+  }
+  console.log("MyTracker: encrypted file delivered.")
+}
+
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  main().catch(error => {
+    console.error(
+      error instanceof SafeError
+        ? error.message
+        : "MyTracker: failed to validate, encrypt or deliver backup.",
+    )
+    process.exitCode = 1
+  })
+}
