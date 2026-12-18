@@ -6,91 +6,88 @@ const cues = {
   stop: [523.25, 392],
   finish: [784, 659.25, 523.25],
 } as const
-
-// Create the audio context only from a user gesture. A hidden or suspended
-// browser may decline playback, but the timer must still run.
-async function playCue(audio: AudioContext, cue: keyof typeof cues) {
-  try {
-    if (audio.state === "suspended") await audio.resume()
-    if (audio.state !== "running") return
-    const base = audio.currentTime
-    const notes = cues[cue]
-    notes.forEach((frequency, index) => {
-      const at = base + index * (cue === "finish" ? 0.18 : 0.11)
-      const tone = audio.createOscillator()
-      const gain = audio.createGain()
-      tone.frequency.value = frequency
-      gain.gain.setValueAtTime(0, at)
-      gain.gain.linearRampToValueAtTime(cue === "pause" ? 0.055 : 0.09, at + 0.015)
-      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.38)
-      tone.connect(gain)
-      gain.connect(audio.destination)
-      tone.start(at)
-      tone.stop(at + 0.4)
-    })
-  } catch {
-    // Sound is optional.
-  }
+type Cue = keyof typeof cues
+function play(audio: AudioContext, kind: Cue) {
+  const base = audio.currentTime + 0.02
+  cues[kind].forEach((frequency, i) => {
+    const at = base + i * (kind === "finish" ? 0.2 : 0.14)
+    const tone = audio.createOscillator(),
+      gain = audio.createGain()
+    tone.frequency.value = frequency
+    gain.gain.setValueAtTime(0, at)
+    gain.gain.linearRampToValueAtTime(kind === "pause" ? 0.12 : 0.22, at + 0.015)
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.48)
+    tone.connect(gain)
+    gain.connect(audio.destination)
+    tone.start(at)
+    tone.stop(at + 0.5)
+  })
 }
 
-function enabled(key: string) {
-  try {
-    return localStorage.getItem(key) !== "off"
-  } catch {
-    return true
-  }
-}
-
-export function useChime(timerKey: string) {
-  const key = timerKey + ":sound"
-  const [sound, setSound] = useState(() => enabled(key))
+// Unlock audio synchronously within a real gesture, before awaiting the API.
+// Never assume that autoplay permission survived a reload.
+export function useChime() {
   const context = useRef<AudioContext | null>(null)
-  const deadline = useRef<number | null>(null)
-
-  useEffect(() => {
-    function refresh(event: StorageEvent) {
-      if (event.key === key || event.key === null) setSound(enabled(key))
-      if (event.key === timerKey || event.key === key || event.key === null) deadline.current = null
-    }
-    window.addEventListener("storage", refresh)
-    return () => {
-      window.removeEventListener("storage", refresh)
-      void context.current?.close().catch(() => {})
-    }
-  }, [key, timerKey])
-
-  function arm(end: number | null, cue: "start" | "pause" | "stop" | null, audible = sound) {
-    deadline.current = end
-    if (!audible || (!end && !cue) || !window.AudioContext) return
+  const [blocked, setBlocked] = useState(false)
+  const unlock = useCallback(async () => {
     try {
-      const audio = (context.current ??= new AudioContext())
-      if (cue) void playCue(audio, cue)
-      else if (audio.state === "suspended") void audio.resume().catch(() => {})
+      if (!context.current || context.current.state === "closed") context.current = new AudioContext()
+      const audio = context.current
+      if (audio.state !== "running") {
+        await Promise.race([audio.resume(), new Promise(resolve => window.setTimeout(resolve, 900))])
+      }
+      if (audio.state !== "running") throw Error("Audio suspended")
+      setBlocked(false)
+      return audio
     } catch {
-      // Playback may be unavailable on this device.
+      setBlocked(true)
+      return null
     }
-  }
-
-  function toggle(end: number | null) {
-    const next = !sound
-    setSound(next)
-    try {
-      localStorage.setItem(key, next ? "on" : "off")
-    } catch {
-      // Keep the preference for this tab.
-    }
-    if (next) arm(end, null, true)
-  }
-
-  const finish = useCallback(
-    (end: number) => {
-      // Only the tab that started or resumed this interval signals its end.
-      if (deadline.current !== end) return
-      deadline.current = null
-      if (context.current && sound && Date.now() - end < 5000) void playCue(context.current, "finish")
+  }, [])
+  const cue = useCallback(
+    async (kind: Cue) => {
+      const audio = await unlock()
+      if (!audio) return
+      try {
+        play(audio, kind)
+      } catch {
+        setBlocked(true)
+      }
     },
-    [sound],
+    [unlock],
   )
-
-  return { sound, toggle, arm, finish }
+  const finish = useCallback((id: string) => {
+    const audio = context.current
+    if (!audio || audio.state !== "running") {
+      setBlocked(true)
+      return
+    }
+    const signal = () => {
+      try {
+        play(audio, "finish")
+      } catch {
+        setBlocked(true)
+      }
+    }
+    if (!navigator.locks) {
+      signal()
+      return
+    }
+    // Keep ownership through the late-event window, so sibling tabs stay quiet.
+    void navigator.locks
+      .request("pomo-finish:" + id, { ifAvailable: true }, async lock => {
+        if (!lock) return
+        signal()
+        await new Promise(resolve => window.setTimeout(resolve, 6000))
+      })
+      .catch(signal)
+  }, [])
+  useEffect(() => {
+    return () => {
+      const audio = context.current
+      context.current = null
+      if (audio) void audio.close().catch(() => {})
+    }
+  }, [])
+  return { blocked, cue, unlock, finish }
 }

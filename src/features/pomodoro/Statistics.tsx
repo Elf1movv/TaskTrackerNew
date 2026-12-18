@@ -1,30 +1,30 @@
 import { useEffect, useMemo, useState } from "react"
-import { parseISO } from "date-fns"
+import { subDays, parseISO } from "date-fns"
 import { formatDateKey, useLocalDay } from "@/shared/lib/date"
 import { useLanguage } from "@/shared/lib/i18n"
-import { historyPrefix, readHistory, summarize, type Period } from "./history"
+import { type Focus, summarize, type Period } from "./history"
+import { fetchHistory } from "./usePomodoro"
 import type { Section } from "./timer"
 
 type Items = Record<Section, { id: string; title: string }[]>
 
-export function Statistics({ userId, items, failed }: { userId: string; items: Items; failed: boolean }) {
+export function Statistics({ userId, items, version }: { userId: string; items: Items; version: number }) {
   const { t, language } = useLanguage()
   const [period, setPeriod] = useState<Period>("today")
   const [selected, setSelected] = useState("")
   const day = useLocalDay()
-  const [rows, setRows] = useState(() => readHistory(userId))
+  const [rows, setRows] = useState<Focus[] | null>([])
   useEffect(() => {
-    function refresh(e: StorageEvent) {
-      if (!e.key || e.key.startsWith(historyPrefix(userId))) setRows(readHistory(userId))
-    }
-    const update = () => setRows(readHistory(userId))
-    window.addEventListener("storage", refresh)
-    window.addEventListener("pomodoro-history", update)
-    return () => {
-      window.removeEventListener("storage", refresh)
-      window.removeEventListener("pomodoro-history", update)
-    }
-  }, [userId])
+    const abort = new AbortController()
+    void fetchHistory(userId, formatDateKey(subDays(parseISO(day), 31)), day, abort.signal)
+      .then(result => {
+        if (!abort.signal.aborted) setRows(result)
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setRows(null)
+      })
+    return () => abort.abort()
+  }, [day, userId, version])
   const unavailable = rows === null
   const summary = useMemo(() => summarize(rows ?? [], period, parseISO(day)), [rows, day, period])
   const { total, groups, days, completed, interrupted } = summary
@@ -58,7 +58,7 @@ export function Statistics({ userId, items, failed }: { userId: string; items: I
           </button>
         ))}
       </div>
-      {(failed || unavailable) && (
+      {unavailable && (
         <p role="alert" className="text-sm text-destructive">
           {t("pomo.historyError")}
         </p>

@@ -210,6 +210,8 @@ model Feedback {
 // LEARNING.md). Field shapes and @@map names must match exactly what
 // Better Auth's Prisma adapter expects.
 model User {
+  pomodoroState PomodoroState?
+  pomodoroSessions PomodoroSession[]
   id                String       @id
   name              String
   email             String
@@ -395,4 +397,24 @@ model PushSent {
 
   @@unique([userId, key])
   @@index([sentAt])
+}
+
+model PomodoroState {
+  userId String @id
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version Int @default(0)
+  data Json
+}
+
+model PomodoroSession {
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id String
+  day String
+  section String
+  itemId String
+  elapsed Int
+  planned Int
+  @@id([userId, id])
+  @@index([userId, day])
 }

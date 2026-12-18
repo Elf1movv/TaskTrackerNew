@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { LanguageProvider } from "@/shared/lib/i18n"
 import { Pomodoro } from "./Pomodoro"
-import { advance, left, readTimer, start } from "./timer"
+import type { Action, Snapshot } from "./timer"
+import { breakMessage } from "./messages"
 
 vi.mock("@/entities/note", () => ({ useNotes: () => ({ notes: [{ id: "n", title: "Write" }] }) }))
 vi.mock("@/entities/task", () => ({ useTasks: () => ({ tasks: [{ id: "t", title: "Read" }] }) }))
@@ -25,174 +26,174 @@ const view = (path: string, user = "one") => (
   </LanguageProvider>
 )
 
+const preset = {
+  id: "classic",
+  name: "classic",
+  work: 25,
+  break: 5,
+  cycles: 4,
+  autoBreak: true,
+  autoWork: false,
+  quotes: true,
+}
+const tone = vi.fn()
+function setup(active = false) {
+  const timer = {
+    id: "a",
+    section: "tasks" as const,
+    itemId: "t",
+    scenario: preset,
+    cycle: 1,
+    planned: 1500000,
+    rest: false,
+    remaining: 1500000,
+    end: Date.now() + 1500000,
+    waiting: false,
+  }
+  const state: Snapshot["state"] = {
+    custom: [],
+    selected: "classic",
+    sound: true,
+    timer: active ? timer : null,
+  }
+  let version = 0
+  const commands: Action[] = []
+  tone.mockClear()
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+  vi.stubGlobal(
+    "AudioContext",
+    class {
+      state = "running"
+      currentTime = 0
+      close = async () => {}
+      createOscillator = () => ({ frequency: {}, connect: vi.fn(), start: tone, stop: vi.fn() })
+      createGain = () => ({
+        gain: {
+          setValueAtTime: vi.fn(),
+          linearRampToValueAtTime: vi.fn(),
+          exponentialRampToValueAtTime: vi.fn(),
+        },
+        connect: vi.fn(),
+      })
+    },
+  )
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (url.includes("/history?")) return Response.json([])
+    if (init.body) {
+      const c = JSON.parse(String(init.body)).command
+      commands.push(c)
+      version++
+      if (c.type === "start") state.timer = timer
+      if (c.type === "pause") state.timer = { ...timer, end: null }
+      if (c.type === "resume") state.timer = timer
+      if (c.type === "stop") state.timer = null
+      if (c.type === "sound") state.sound = c.enabled
+    }
+    return Response.json({ state, version, presets: [preset], now: Date.now() })
+  })
+  return { state, commands }
+}
+async function click(name: string | RegExp) {
+  await act(async () => {
+    fireEvent.click(await screen.findByRole("button", { name }))
+  })
+}
 it.each([
   ["/today", "Write"],
   ["/tasks", "Read"],
   ["/goals", "Learn"],
   ["/habits", "Walk"],
-])("offers a contextual link on %s", (path, title) => {
+])("allows linking from %s", async (path, title) => {
+  setup()
   render(view(path))
-  fireEvent.click(screen.getByRole("button", { name: "Pomodoro" }))
-  expect(screen.getByRole("option", { name: title })).toBeTruthy()
-  expect(screen.getByRole("option", { name: "No link" })).toBeTruthy()
+  await click("Pomodoro")
+  expect(await screen.findByRole("option", { name: title })).toBeTruthy()
 })
-
-it("keeps the active link across navigation, reload and calendar, and scopes it by user", () => {
-  vi.useFakeTimers()
+it("syncs commands without browser writes and plays distinct cues", async () => {
+  const { commands } = setup()
   const app = render(view("/tasks"))
-  fireEvent.click(screen.getByRole("button", { name: "Pomodoro" }))
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "t" } })
-  fireEvent.click(screen.getByRole("button", { name: "Start focus" }))
-  expect(localStorage.getItem("mytracker:pomodoro:one")).not.toContain("Read")
+  await click("Pomodoro")
+  fireEvent.change(screen.getAllByRole("combobox")[1], { target: { value: "t" } })
+  await click("Start focus")
+  expect(commands[0]).toMatchObject({ section: "tasks", itemId: "t", scenario: "classic" })
+  expect(tone).toHaveBeenCalledTimes(2)
   app.rerender(view("/calendar"))
   expect(screen.queryByRole("button")).toBeNull()
-  act(() => vi.advanceTimersByTime(60000))
-  app.rerender(view("/today", "two"))
-  expect(screen.getByRole("button", { name: "Pomodoro" })).toBeTruthy()
-  app.rerender(view("/goals"))
-  fireEvent.click(screen.getByRole("button", { name: /24:00/ }))
+  app.rerender(view("/today"))
+  await click(/Pomodoro ·/)
   expect(screen.getByText("Read")).toBeTruthy()
-  fireEvent.click(screen.getByText("Pause"))
-  act(() => vi.advanceTimersByTime(10000))
-  expect(screen.getByText("Paused")).toBeTruthy()
-  fireEvent.click(screen.getByText("Resume"))
-  fireEvent.click(screen.getByText("Stop"))
-  expect(readTimer("mytracker:pomodoro:one")).toBeNull()
+  await click("Pause")
+  expect(tone).toHaveBeenCalledTimes(3)
+  await click("Resume")
+  expect(tone).toHaveBeenCalledTimes(3)
+  await click("Stop")
+  expect(tone).toHaveBeenCalledTimes(5)
+  expect(localStorage.getItem("mytracker:pomodoro:one")).toBeNull()
 })
-
-it("reflects another tab and waits at zero until the next interval is started", () => {
-  vi.useFakeTimers()
+it("restores a break after reload, tests sound and saves mute", async () => {
+  const { state, commands } = setup(true)
+  state.timer!.rest = true
+  render(view("/habits"))
+  await screen.findByRole("button", { name: /Pomodoro ·/ })
+  fireEvent.pointerDown(window)
+  await click(/Pomodoro ·/)
+  expect(screen.getByText(breakMessage("a", "en"))).toBeTruthy()
+  await click("Test sound")
+  expect(tone).toHaveBeenCalledTimes(3)
+  await click("Timer sound")
+  expect(commands[commands.length - 1]).toEqual({ type: "sound", enabled: false })
+  expect(screen.queryByText("Test sound")).toBeNull()
+})
+it("reports playback failure and edits a custom scenario", async () => {
+  const { commands } = setup()
+  vi.stubGlobal("AudioContext", undefined)
   render(view("/today"))
-  const key = "mytracker:pomodoro:one"
-  localStorage.setItem(key, JSON.stringify(start("today", "", false, Date.now() - 1499000)))
-  act(() => {
-    window.dispatchEvent(new StorageEvent("storage", { key }))
+  await click("Pomodoro")
+  await click("Test sound")
+  expect(screen.getByRole("alert")).toBeTruthy()
+  await click("Create scenario")
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Sprint" } })
+  fireEvent.change(screen.getAllByRole("spinbutton")[0], { target: { value: "10" } })
+  expect(screen.getByText("Total 0 h 55 min")).toBeTruthy()
+  await click("Save")
+  expect(commands[commands.length - 1]).toMatchObject({
+    type: "save",
+    scenario: { work: 10, name: "Sprint" },
   })
-  act(() => vi.advanceTimersByTime(6000))
-  fireEvent.click(screen.getByRole("button", { name: /00:00/ }))
-  fireEvent.click(screen.getByRole("button", { name: "Break · 5 min" }))
-  expect(screen.getByRole("button", { name: /05:00/ })).toBeTruthy()
-  localStorage.removeItem(key)
-  act(() => {
-    window.dispatchEvent(new StorageEvent("storage", { key }))
+})
+
+it.each([true, false])("unlocks after reload and respects sound=%s at zero in Calendar", async enabled => {
+  vi.useFakeTimers()
+  const { state } = setup(true)
+  state.sound = enabled
+  state.timer!.end = Date.now() + 1500
+  await act(async () => {
+    render(view("/calendar"))
   })
-  expect(screen.getByRole("button", { name: "Pomodoro" })).toBeTruthy()
-})
-
-it("preserves sub-second precision on pause and handles malformed storage", () => {
-  const paused = advance(start("tasks", "", false, 0), 1234)
-  expect(left(advance(paused, 5000), 6000)).toBe(1500000 - 2234)
-  localStorage.setItem("bad", "{")
-  expect(readTimer("bad")).toBeNull()
-})
-
-const toneStart = vi.fn()
-class TestAudio {
-  state = "running"
-  currentTime = 0
-  close = async () => {}
-  createOscillator() {
-    return { frequency: { value: 0 }, start: toneStart, stop: vi.fn(), connect: vi.fn() }
-  }
-  createGain() {
-    return {
-      gain: {
-        setValueAtTime: vi.fn(),
-        linearRampToValueAtTime: vi.fn(),
-        exponentialRampToValueAtTime: vi.fn(),
-      },
-      connect: vi.fn(),
-    }
-  }
-}
-
-it("plays two start tones and one finish chord even when the timer is hidden in Calendar", () => {
-  vi.useFakeTimers()
-  vi.stubGlobal("AudioContext", TestAudio)
-  toneStart.mockClear()
-  const app = render(view("/today"))
-  fireEvent.click(screen.getByRole("button", { name: "Pomodoro" }))
-  fireEvent.click(screen.getByText("Start focus"))
-  expect(toneStart).toHaveBeenCalledTimes(2)
-  app.rerender(view("/calendar"))
-  act(() => vi.advanceTimersByTime(1501000))
-  act(() => {
-    document.dispatchEvent(new Event("visibilitychange"))
+  fireEvent.pointerDown(window)
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(2000)
   })
-  expect(toneStart).toHaveBeenCalledTimes(5)
+  expect(tone).toHaveBeenCalledTimes(enabled ? 3 : 0)
 })
-
-it("remembers a muted timer and never sounds in a second tab", () => {
-  vi.useFakeTimers()
-  vi.stubGlobal("AudioContext", TestAudio)
-  toneStart.mockClear()
-  const app = render(view("/today"))
-  fireEvent.click(screen.getByRole("button", { name: "Pomodoro" }))
-  fireEvent.click(screen.getByRole("button", { name: "Timer sound" }))
-  fireEvent.click(screen.getByText("Start focus"))
-  app.unmount()
+it("refreshes on focus and shows synced statistics", async () => {
+  const { state } = setup(true)
   render(view("/today"))
-  act(() => vi.advanceTimersByTime(1501000))
-  fireEvent.click(screen.getByRole("button", { name: /00:00/ }))
-  expect(screen.getByRole("button", { name: "Timer sound" }).getAttribute("aria-pressed")).toBe("false")
-  expect(toneStart).not.toHaveBeenCalled()
-})
-
-it("updates open statistics at zero, skips breaks and retains only one completion", () => {
-  vi.useFakeTimers()
-  vi.setSystemTime(new Date(2026, 11, 18, 10))
-  const app = render(view("/tasks"))
-  fireEvent.click(screen.getByRole("button", { name: "Pomodoro" }))
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "t" } })
-  fireEvent.click(screen.getByText("Start focus"))
-  fireEvent.click(screen.getByRole("button", { name: /25:00/ }))
-  fireEvent.click(screen.getByText("Statistics"))
-  expect(screen.getByText(/No completed/)).toBeTruthy()
-  act(() => vi.advanceTimersByTime(1501000))
-  expect(screen.getByText("Read")).toBeTruthy()
-  expect(screen.getByText("100%")).toBeTruthy()
-  fireEvent.click(screen.getByText("Week"))
-  fireEvent.click(screen.getByText("Month"))
-  fireEvent.click(screen.getByText("Timer"))
-  fireEvent.click(screen.getByText("Break · 5 min"))
-  act(() => vi.advanceTimersByTime(301000))
-  app.unmount()
-  render(view("/today"))
-  fireEvent.click(screen.getByRole("button", { name: /00:00/ }))
-  fireEvent.click(screen.getByText("Statistics"))
-  expect(screen.getAllByText("25 min")).toHaveLength(2)
-})
-
-it("counts the active part of an interrupted session", () => {
-  vi.useFakeTimers()
-  render(view("/today"))
-  fireEvent.click(screen.getByRole("button", { name: "Pomodoro" }))
-  fireEvent.click(screen.getByText("Start focus"))
-  act(() => vi.advanceTimersByTime(120000))
-  fireEvent.click(screen.getByRole("button", { name: /23:00/ }))
-  fireEvent.click(screen.getByText("Pause"))
-  act(() => vi.advanceTimersByTime(60000))
-  fireEvent.click(screen.getByText("Stop"))
-  fireEvent.click(screen.getByRole("button", { name: "Pomodoro" }))
-  fireEvent.click(screen.getByText("Statistics"))
-  expect(screen.getAllByText("2 min")).toHaveLength(2)
-  expect(screen.getByText("Interrupted").textContent).toContain("1")
-})
-
-it.each([true, false])("signals pause and manual stop, respects sound=%s", enabled => {
-  vi.useFakeTimers()
-  vi.stubGlobal("AudioContext", TestAudio)
-  toneStart.mockClear()
-  render(view("/today"))
-  fireEvent.click(screen.getByRole("button", { name: "Pomodoro" }))
-  if (!enabled) fireEvent.click(screen.getByRole("button", { name: "Timer sound" }))
-  fireEvent.click(screen.getByText("Start focus"))
-  fireEvent.click(screen.getByRole("button", { name: /25:00/ }))
-  fireEvent.click(screen.getByText("Pause"))
-  expect(toneStart).toHaveBeenCalledTimes(enabled ? 3 : 0)
-  fireEvent.click(screen.getByText("Resume"))
-  expect(toneStart).toHaveBeenCalledTimes(enabled ? 3 : 0)
-  fireEvent.click(screen.getByText("Stop"))
-  act(() => vi.advanceTimersByTime(1501000))
-  expect(toneStart).toHaveBeenCalledTimes(enabled ? 5 : 0)
+  await screen.findByRole("button", { name: /Pomodoro ·/ })
+  state.timer = null
+  await act(async () => {
+    fireEvent.focus(window)
+  })
+  await click("Pomodoro")
+  await click("Statistics")
+  expect(screen.getByText("Today")).toBeTruthy()
+  await click("Week")
+  await click("Month")
 })

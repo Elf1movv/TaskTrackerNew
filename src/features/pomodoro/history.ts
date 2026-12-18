@@ -1,74 +1,16 @@
 import { eachDayOfInterval, endOfMonth, endOfWeek, startOfMonth, startOfWeek } from "date-fns"
 import { formatDateKey } from "@/shared/lib/date"
-import { duration, left, sections, type Interval, type Section } from "./timer"
+import type { Section } from "./timer"
 
 export interface Focus {
   day: string
   elapsed: number
+  planned: number
   section: Section
   itemId: string
 }
 
 export type Period = "today" | "week" | "month"
-
-export function historyPrefix(userId: string) {
-  return "mytracker:focus:" + encodeURIComponent(userId) + ":"
-}
-
-// One stable key per work interval. Concurrent tabs and a reload at zero
-// address the same record; a break never enters the history.
-export function recordFocus(userId: string, timer: Interval, now: number) {
-  if (timer.rest) return true
-  const remaining = left(timer, now)
-  const elapsed = duration(false) - remaining
-  if (elapsed < 1000) return true
-  const finishedAt = remaining === 0 && timer.end !== null ? timer.end : now
-  const key = historyPrefix(userId) + (timer.id ?? "legacy-" + finishedAt)
-  const entry: Focus = {
-    day: formatDateKey(new Date(finishedAt)),
-    elapsed,
-    section: timer.section,
-    itemId: timer.itemId,
-  }
-  try {
-    if (localStorage.getItem(key) === null) {
-      localStorage.setItem(key, JSON.stringify(entry))
-      window.dispatchEvent(new Event("pomodoro-history"))
-    }
-    return true
-  } catch {
-    return false
-  }
-}
-
-export function readHistory(userId: string): Focus[] | null {
-  const prefix = historyPrefix(userId)
-  const rows: Focus[] = []
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i)
-      if (!key?.startsWith(prefix)) continue
-      try {
-        const row = JSON.parse(localStorage.getItem(key) ?? "null")
-        if (
-          row &&
-          typeof row.day === "string" &&
-          sections.includes(row.section) &&
-          typeof row.itemId === "string" &&
-          Number.isFinite(row.elapsed) &&
-          row.elapsed > 0 &&
-          row.elapsed <= duration(false)
-        )
-          rows.push(row)
-      } catch {
-        // Ignore a malformed entry without losing the rest of the history.
-      }
-    }
-    return rows
-  } catch {
-    return null
-  }
-}
 
 export function summarize(rows: Focus[], period: Period, date: Date) {
   const range =
@@ -88,7 +30,7 @@ export function summarize(rows: Focus[], period: Period, date: Date) {
     if (!day) continue
     day.elapsed += row.elapsed
     total += row.elapsed
-    if (row.elapsed === duration(false)) completed++
+    if (row.elapsed === row.planned) completed++
     else interrupted++
     const key = row.itemId ? row.section + ":" + row.itemId : ""
     const group = groups.get(key)

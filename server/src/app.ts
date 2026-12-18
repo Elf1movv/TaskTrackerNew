@@ -19,6 +19,7 @@ import { meRouter } from "./routes/me.js"
 import { pushRouter } from "./routes/push.js"
 import { remindersRouter } from "./routes/reminders.js"
 import { notesRouter } from "./routes/notes.js"
+import { pomodoroRouter } from "./routes/pomodoro.js"
 import { plansRouter } from "./routes/plans.js"
 import { tasksRouter } from "./routes/tasks.js"
 
@@ -102,6 +103,7 @@ export function createApp() {
   // feedback's body before the larger one ever gets a chance to run.
   const DEFAULT_JSON_LIMIT = "256kb"
   app.use("/api/notes", express.json({ limit: DEFAULT_JSON_LIMIT }), notesRouter)
+  app.use("/api/pomodoro", express.json({ limit: DEFAULT_JSON_LIMIT }), pomodoroRouter)
   app.use("/api/plans", express.json({ limit: DEFAULT_JSON_LIMIT }), plansRouter)
   app.use("/api/tasks", express.json({ limit: DEFAULT_JSON_LIMIT }), tasksRouter)
   app.use("/api/goals", express.json({ limit: DEFAULT_JSON_LIMIT }), goalsRouter)
