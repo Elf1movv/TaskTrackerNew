@@ -80,7 +80,14 @@ try {
         return dates && rows.length >= 2 && rows.every(row => {
           const frame = row.closest("[data-habit-block]").getBoundingClientRect();
           const bounds = row.getBoundingClientRect();
-          return bounds.left > frame.left && bounds.right < frame.right &&
+          const controls = row.querySelector("[data-habit-actions]").getBoundingClientRect();
+          const title = row.querySelector("a").getBoundingClientRect();
+          const cells = [...row.children].slice(1).map(cell => cell.getBoundingClientRect());
+          return title.right <= controls.left && controls.right + 4 <= cells[0].left &&
+            Math.abs(controls.top + controls.height / 2 - bounds.top - bounds.height / 2) <= 1 &&
+            cells[cells.length - 1].right + 7 <= bounds.right &&
+            cells.every((cell, i) => !i || cells[i - 1].right + 1 <= cell.left) &&
+            bounds.left > frame.left && bounds.right < frame.right &&
             row.children.length === dates.children.length &&
             [...row.children].slice(1).every((cell, index) =>
               Math.abs(center(cell) - center(dates.children[index + 1])) <= 1

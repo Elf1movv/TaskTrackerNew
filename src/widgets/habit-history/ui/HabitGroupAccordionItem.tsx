@@ -197,13 +197,13 @@ function HabitGridRow({
       className={`group/row col-span-full grid min-h-12 min-w-0 grid-cols-subgrid select-none items-center rounded-md bg-card py-1 ring-1 ring-inset ${isOver ? "ring-primary" : "ring-border"}`}
       style={{ opacity: isDragging ? 0.4 : 1 }}
     >
-      <div className="grid min-w-0 grid-cols-[1.25rem_2rem_minmax(0,1fr)] items-center gap-x-1.5 gap-y-0.5 px-1.5">
+      <div className="grid min-w-0 grid-cols-[1.25rem_2rem_minmax(0,1fr)_auto] items-center gap-1.5 pl-1.5 pr-2">
         <button
           ref={handleRef}
           type="button"
           aria-label={t("habits.dragHabit")}
           title={t("habits.dragHabit")}
-          className="row-span-2 grid h-8 w-5 shrink-0 cursor-grab place-items-center rounded-md text-muted-foreground hover:bg-fill active:cursor-grabbing"
+          className="grid h-8 w-5 shrink-0 cursor-grab place-items-center rounded-md text-muted-foreground hover:bg-fill active:cursor-grabbing"
         >
           <GripVertical size={14} aria-hidden />
         </button>
@@ -216,14 +216,15 @@ function HabitGridRow({
         >
           <HabitIcon emoji={habit.icon} size={15} />
         </span>
-        <Link
-          to={`/habits/${habit.id}`}
-          title={t("habits.details")}
-          className="min-w-0 text-sm font-semibold leading-snug [overflow-wrap:anywhere] underline-offset-2 hover:underline"
-        >
-          {habit.title}
-        </Link>
-        <div className="col-span-2 flex items-center justify-between gap-1">
+        <div className="grid min-w-0 gap-0.5">
+          <Link
+            to={`/habits/${habit.id}`}
+            title={t("habits.details")}
+            className="min-w-0 text-sm font-semibold leading-snug [overflow-wrap:anywhere] underline-offset-2 hover:underline"
+          >
+            {habit.title}
+          </Link>
+
           <span
             className="tabular-nums flex items-center gap-1 text-xs shrink-0"
             style={{
@@ -237,11 +238,14 @@ function HabitGridRow({
             <Flame size={12} fill={streak > 0 ? "currentColor" : "none"} />
             {streak}
           </span>
-          <span className="flex shrink-0 items-center opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100">
-            <EditHabitButton onClick={onEdit} />
-            <DeleteHabitButton habitId={habit.id} />
-          </span>
         </div>
+        <span
+          data-habit-actions
+          className="flex items-center gap-0.5 group-hover/row:opacity-100 group-focus-within/row:opacity-100 [@media(hover:hover)]:opacity-0 [&>button]:grid [&>button]:size-6 [&>button]:place-items-center"
+        >
+          <EditHabitButton onClick={onEdit} />
+          <DeleteHabitButton habitId={habit.id} />
+        </span>
       </div>
       {days?.map(date => {
         const dateKey = formatDateKey(date)
@@ -255,15 +259,15 @@ function HabitGridRow({
             onClick={() => clickable && onToggle(dateKey)}
             aria-label={`${habit.title} ${dateKey}`}
             aria-pressed={state === "done"}
-            className="w-[calc(100%_-_2px)] max-w-7 aspect-square mx-auto rounded-full border flex items-center justify-center transition-colors disabled:cursor-default"
+            className="w-[calc(100%_-_3px)] min-w-0 max-w-7 aspect-square mx-auto rounded-full border flex items-center justify-center transition-colors disabled:cursor-default"
             style={getDayCellStyle(state, habit.color)}
           >
-            {state === "done" && <Check size={14} className="max-w-[72%]" strokeWidth={2.5} aria-hidden />}
+            {state === "done" && <Check size={14} className="size-[72%]" strokeWidth={2.5} aria-hidden />}
           </button>
         )
       })}
       {months?.map(month => (
-        <div key={month.toISOString()} className="w-full max-w-10 aspect-square mx-auto">
+        <div key={month.toISOString()} className="w-[calc(100%_-_3px)] max-w-10 aspect-square mx-auto">
           <MonthCell habit={habit} month={month} today={today} />
         </div>
       ))}

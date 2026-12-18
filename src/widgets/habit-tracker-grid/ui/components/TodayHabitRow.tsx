@@ -13,7 +13,11 @@ type TodayHabitRowProps = {
 }
 
 export function TodayHabitRow({ desktop, ...props }: TodayHabitRowProps & { desktop: boolean }) {
-  return desktop ? <DesktopHabitRow {...props} dateKey={getTodayKey()} feedback /> : <MobileTodayHabitRow {...props} />
+  return desktop ? (
+    <DesktopHabitRow {...props} dateKey={getTodayKey()} feedback />
+  ) : (
+    <MobileTodayHabitRow {...props} />
+  )
 }
 
 function MobileTodayHabitRow({ habit, onDropHabit, onEdit }: TodayHabitRowProps) {
@@ -39,7 +43,7 @@ function MobileTodayHabitRow({ habit, onDropHabit, onEdit }: TodayHabitRowProps)
       style={{ opacity: isDragging ? 0.4 : 1 }}
     >
       <HabitListRow habit={habit} />
-      <div className="absolute top-2 right-2 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition">
+      <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-0.5 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:hover)]:opacity-0 [&>button]:grid [&>button]:size-6 [&>button]:place-items-center">
         <EditHabitButton onClick={onEdit} />
         <DeleteHabitButton habitId={habit.id} />
       </div>

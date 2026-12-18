@@ -80,10 +80,17 @@ export function HabitHistoryGrid({ habits }: { habits: Habit[] }) {
           ? capitalizeFirst(format(anchor, "LLLL yyyy", { locale }))
           : format(anchor, "yyyy")
   const layoutLabel = t(side ? "habits.graphAbove" : "habits.graphAside")
+  // Month needs 224px for the title, 18px for the block edges and an 8px end gutter.
   const minMatrixWidth =
-    period === "month" ? 750 : period === "year" ? 550 : period === "week" ? 410 : undefined
+    period === "month"
+      ? 250 + dates.length * 18
+      : period === "year"
+        ? 550
+        : period === "week"
+          ? 410
+          : undefined
   const matrixStyle = {
-    "--habit-columns": `var(--habit-name-width) repeat(${dates.length}, minmax(0, 1fr))`,
+    "--habit-columns": `var(--habit-name-width) repeat(${dates.length}, minmax(0, 1fr)) 8px`,
     minWidth: minMatrixWidth,
   } as CSSProperties
 
@@ -216,7 +223,7 @@ export function HabitHistoryGrid({ habits }: { habits: Habit[] }) {
           className={`min-w-0 rounded-xl border border-border bg-card p-3.5 ${side ? "@min-[690px]:col-start-1 @min-[690px]:row-start-1" : ""}`}
         >
           <div
-            className="overflow-x-auto [--habit-name-width:clamp(11rem,27%,13.75rem)]"
+            className="overflow-x-auto [--habit-name-width:clamp(14rem,27%,17rem)]"
             role="region"
             aria-label={t("habits.historyMatrix")}
             tabIndex={0}
