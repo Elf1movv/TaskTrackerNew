@@ -1,20 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 
+const cues = {
+  start: [523.25, 659.25],
+  pause: [440],
+  stop: [523.25, 392],
+  finish: [784, 659.25, 523.25],
+} as const
+
 // Create the audio context only from a user gesture. A hidden or suspended
 // browser may decline playback, but the timer must still run.
-export async function playCue(audio: AudioContext, finish: boolean) {
+async function playCue(audio: AudioContext, cue: keyof typeof cues) {
   try {
     if (audio.state === "suspended") await audio.resume()
     if (audio.state !== "running") return
     const base = audio.currentTime
-    const notes = finish ? [784, 659.25, 523.25] : [523.25, 659.25]
+    const notes = cues[cue]
     notes.forEach((frequency, index) => {
-      const at = base + index * (finish ? 0.18 : 0.11)
+      const at = base + index * (cue === "finish" ? 0.18 : 0.11)
       const tone = audio.createOscillator()
       const gain = audio.createGain()
       tone.frequency.value = frequency
       gain.gain.setValueAtTime(0, at)
-      gain.gain.linearRampToValueAtTime(0.09, at + 0.015)
+      gain.gain.linearRampToValueAtTime(cue === "pause" ? 0.055 : 0.09, at + 0.015)
       gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.38)
       tone.connect(gain)
       gain.connect(audio.destination)
@@ -52,12 +59,12 @@ export function useChime(timerKey: string) {
     }
   }, [key, timerKey])
 
-  function arm(end: number | null, playStart: boolean, audible = sound) {
+  function arm(end: number | null, cue: "start" | "pause" | "stop" | null, audible = sound) {
     deadline.current = end
-    if (!audible || !end || !window.AudioContext) return
+    if (!audible || (!end && !cue) || !window.AudioContext) return
     try {
       const audio = (context.current ??= new AudioContext())
-      if (playStart) void playCue(audio, false)
+      if (cue) void playCue(audio, cue)
       else if (audio.state === "suspended") void audio.resume().catch(() => {})
     } catch {
       // Playback may be unavailable on this device.
@@ -72,7 +79,7 @@ export function useChime(timerKey: string) {
     } catch {
       // Keep the preference for this tab.
     }
-    if (next) arm(end, false, true)
+    if (next) arm(end, null, true)
   }
 
   const finish = useCallback(
@@ -80,7 +87,7 @@ export function useChime(timerKey: string) {
       // Only the tab that started or resumed this interval signals its end.
       if (deadline.current !== end) return
       deadline.current = null
-      if (context.current && sound && Date.now() - end < 5000) void playCue(context.current, true)
+      if (context.current && sound && Date.now() - end < 5000) void playCue(context.current, "finish")
     },
     [sound],
   )

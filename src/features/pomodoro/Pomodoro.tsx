@@ -215,7 +215,7 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
                     variant="outline"
                     className="min-h-11 flex-1"
                     onClick={() => {
-                      arm(null, false)
+                      arm(null, left(timer, Date.now()) > 0 ? "stop" : null)
                       save(null)
                       setOpen(false)
                     }}
@@ -232,7 +232,7 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
                       return
                     }
                     const next = timer ? advance(timer, time) : start(section, itemId, false, time)
-                    arm(next.end, !timer || !remaining)
+                    arm(next.end, !timer || !remaining ? "start" : next.end === null ? "pause" : null)
                     save(next)
                     if (!timer || !remaining) setOpen(false)
                   }}
