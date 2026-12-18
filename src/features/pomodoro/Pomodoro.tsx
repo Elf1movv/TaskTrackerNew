@@ -5,6 +5,7 @@ import { useHabits } from "@/entities/habit"
 import { useNotes } from "@/entities/note"
 import { useTasks } from "@/entities/task"
 import { useLanguage } from "@/shared/lib/i18n"
+import { Select, SelectTrigger, SelectValue, SelectItem, SelectContent } from "@/shared/ui/select"
 import { Button } from "@/shared/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/shared/ui/dialog"
 import { Statistics } from "./Statistics"
@@ -14,6 +15,40 @@ import { scenarioName, left, sections, type Action, type Scenario } from "./time
 import { ScenarioForm } from "./ScenarioForm"
 import { TomatoClock } from "./TomatoClock"
 import { breakMessage } from "./messages"
+
+function TimerSelect({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  options: { id: string; title: string }[]
+}) {
+  return (
+    <Select value={"item:" + value} onValueChange={key => onChange(key.slice(5))}>
+      <SelectTrigger
+        aria-label={label}
+        className="min-w-0 flex-1 rounded-xl border-card-border bg-fill text-left font-medium data-[size=default]:h-11 [&>span]:truncate"
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent className="w-[var(--radix-select-trigger-width)] rounded-xl border-card-border bg-card shadow-raised">
+        {options.map(o => (
+          <SelectItem
+            key={o.id}
+            value={"item:" + o.id}
+            className="min-h-10 rounded-lg [overflow-wrap:anywhere]"
+          >
+            {o.title}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
 
 export function Pomodoro({ userId, path }: { userId: string; path: string }) {
   const { t, language } = useLanguage()
@@ -94,7 +129,7 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
         ? t("pomo.paused")
         : t(timer?.rest ? "pomo.rest" : "pomo.focus")
   const pending = busy || !state || !!(end && !remaining)
-  const selectClass = "h-11 w-full min-w-0 rounded-lg border bg-input-background px-2 text-base font-normal"
+  const editable = state?.custom.some(s => s.id === scenario?.id) ?? false
   async function command(action: Action) {
     if (sound) void unlock()
     const ok = await send(action)
@@ -134,14 +169,14 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
               : "w-11 border-border bg-card hover:bg-fill")
           }
         >
-          <TomatoClock size={timer ? 21 : 26} />
+          <TomatoClock size={timer ? 21 : 24} />
           {paused && <Pause size={12} />}
           {timer && clock}
         </button>
       </DialogTrigger>
       {open && (
-        <DialogContent className="max-w-[min(374px,calc(100%-1.5rem))] max-h-[90dvh] overflow-y-auto gap-3 rounded-xl p-4 sm:max-w-[374px]">
-          <div className="flex items-center justify-between border-b pb-2 pr-8">
+        <DialogContent className="max-w-[min(374px,calc(100%-1.5rem))] flex h-[668px] flex-col overflow-hidden gap-3 [&>button:last-child]:grid [&>button:last-child]:size-9 [&>button:last-child]:place-items-center [&>button:last-child]:rounded-md p-4 sm:max-w-[374px]">
+          <div className="flex items-center shrink-0 justify-between border-b pb-2 pr-10">
             <DialogTitle className="flex items-center gap-2 text-[17px] font-bold">
               <TomatoClock />
               {t("pomo.title")}
@@ -181,207 +216,216 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
           {state &&
             scenario &&
             (editor ? (
-              <ScenarioForm
-                {...editor}
-                busy={busy}
-                send={send}
-                close={() => {
-                  setEditor(null)
-                  setChoice("")
-                }}
-              />
+              <div className="min-h-0 overflow-y-auto px-1 py-1">
+                <ScenarioForm
+                  {...editor}
+                  busy={busy}
+                  send={send}
+                  close={() => {
+                    setEditor(null)
+                    setChoice("")
+                  }}
+                />
+              </div>
             ) : (
               <>
-                <div className="grid grid-cols-2 gap-1 rounded-lg bg-fill p-1">
+                <div className="relative grid shrink-0 grid-cols-2 rounded-xl bg-fill p-1">
+                  <span
+                    aria-hidden="true"
+                    className={
+                      "absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-card shadow-card motion-safe:transition-transform motion-safe:duration-200 " +
+                      (stats ? "translate-x-full" : "")
+                    }
+                  />
                   {[false, true].map(value => (
                     <button
                       type="button"
                       key={String(value)}
                       aria-pressed={stats === value}
                       onClick={() => setStats(value)}
-                      className="min-h-9 rounded-md text-sm font-bold text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-card"
+                      className="relative min-h-9 rounded-lg text-sm font-bold text-muted-foreground transition-colors aria-pressed:text-foreground"
                     >
                       {t(value ? "pomo.stats" : "pomo.timer")}
                     </button>
                   ))}
                 </div>
-                {stats ? (
-                  <Statistics userId={userId} items={items} version={snapshot.version} />
-                ) : (
-                  <>
-                    {!timer ? (
-                      <div className="flex min-w-0 items-center gap-1">
-                        <select
-                          aria-label={t("pomo.profile")}
-                          className={selectClass}
-                          value={scenario.id}
-                          onChange={e => setChoice(e.target.value)}
+                <div
+                  key={stats ? "stats" : "timer"}
+                  className={
+                    "flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-1 py-1 [&>*]:shrink-0 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200 " +
+                    (stats ? "motion-safe:slide-in-from-right-2" : "motion-safe:slide-in-from-left-2")
+                  }
+                >
+                  {stats ? (
+                    <Statistics userId={userId} items={items} version={snapshot.version} />
+                  ) : (
+                    <>
+                      {!timer ? (
+                        <div className="grid gap-1.5">
+                          <span className="text-sm font-bold">{t("pomo.profile")}</span>
+                          <div className="flex min-w-0 items-center gap-2">
+                            <TimerSelect
+                              label={t("pomo.profile")}
+                              value={scenario.id}
+                              onChange={setChoice}
+                              options={scenarios.map(s => ({ id: s.id, title: scenarioName(s, language) }))}
+                            />
+                            <Button
+                              size="icon"
+                              variant="outline"
+                              className="size-11 shrink-0 rounded-xl border-card-border"
+                              title={t("pomo.configure")}
+                              aria-label={t("pomo.configure")}
+                              disabled={!editable}
+                              onClick={() => setEditor({ source: scenario, editing: true })}
+                            >
+                              <Settings2 size={19} />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="outline"
+                              className="size-11 shrink-0 rounded-xl border-card-border"
+                              title={t("pomo.create")}
+                              aria-label={t("pomo.create")}
+                              onClick={() => setEditor({ source: scenario, editing: false })}
+                            >
+                              <Plus size={19} />
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="truncate text-center text-sm font-bold">
+                          {scenarioName(scenario, language)}
+                        </p>
+                      )}
+                      <div className="relative mx-auto grid size-[158px] place-content-center text-center">
+                        <svg
+                          className="absolute inset-0 -rotate-90"
+                          viewBox="0 0 172 172"
+                          fill="none"
+                          strokeWidth="7"
+                          aria-hidden="true"
                         >
-                          {scenarios.map(s => (
-                            <option key={s.id} value={s.id}>
-                              {scenarioName(s, language)}
-                            </option>
-                          ))}
-                        </select>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          title={t("pomo.configure")}
-                          aria-label={t("pomo.configure")}
-                          onClick={() =>
-                            setEditor({
-                              source: scenario,
-                              editing: state.custom.some(s => s.id === scenario.id),
-                            })
-                          }
-                        >
-                          <Settings2 size={19} />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          title={t("pomo.create")}
-                          aria-label={t("pomo.create")}
-                          onClick={() => setEditor({ source: scenario, editing: false })}
-                        >
-                          <Plus size={19} />
-                        </Button>
-                      </div>
-                    ) : (
-                      <p className="truncate text-center text-sm font-bold">
-                        {scenarioName(scenario, language)}
-                      </p>
-                    )}
-                    <div className="relative mx-auto grid size-[158px] place-content-center text-center">
-                      <svg
-                        className="absolute inset-0 -rotate-90"
-                        viewBox="0 0 172 172"
-                        fill="none"
-                        strokeWidth="7"
-                        aria-hidden="true"
-                      >
-                        <circle cx="86" cy="86" r="79" stroke="var(--fill)" />
-                        <circle
-                          cx="86"
-                          cy="86"
-                          r="79"
-                          className="stroke-primary"
-                          pathLength="100"
-                          strokeDasharray="100"
-                          strokeDashoffset={timer ? 100 * (1 - remaining / timer.planned) : 0}
-                        />
-                      </svg>
-                      <strong className="text-4xl font-bold tracking-tight tabular-nums">{clock}</strong>
-                      <span role="status" className="mx-auto max-w-32 text-xs text-muted-foreground">
-                        {status}
-                      </span>
-                    </div>
-                    <div className="space-y-1.5 text-center">
-                      <div aria-hidden="true" className="flex justify-center gap-1.5">
-                        {Array.from({ length: scenario.cycles }, (_, i) => (
-                          <span
-                            key={i}
-                            className={
-                              "size-2 rounded-full border border-primary " +
-                              (i < (timer?.cycle ?? 1) ? "bg-primary" : "")
-                            }
+                          <circle cx="86" cy="86" r="79" stroke="var(--fill)" />
+                          <circle
+                            cx="86"
+                            cy="86"
+                            r="79"
+                            className="stroke-primary"
+                            pathLength="100"
+                            strokeDasharray={timer && remaining < timer.planned ? "100 100" : undefined}
+                            strokeDashoffset={timer ? 100 * (1 - remaining / timer.planned) : 0}
                           />
-                        ))}
+                        </svg>
+                        <strong className="text-4xl font-bold tracking-tight tabular-nums">{clock}</strong>
+                        <span role="status" className="mx-auto max-w-32 text-xs text-muted-foreground">
+                          {status}
+                        </span>
                       </div>
-                      <p className="text-sm font-bold">
-                        {t("pomo.cycle", { cycle: timer?.cycle ?? 1, count: scenario.cycles })}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {t("pomo.schedule", { work: scenario.work, rest: scenario.break })}
-                      </p>
-                    </div>
-                    {timer?.rest && scenario.quotes && !timer.waiting && (
-                      <p className="rounded-lg bg-fill p-3 text-center text-sm">
-                        {breakMessage(timer.id, language)}
-                      </p>
-                    )}
-                    {timer ? (
-                      <p className="text-center text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                        {items[timer.section].find(item => item.id === timer.itemId)?.title ?? t("pomo.none")}
-                      </p>
-                    ) : (
-                      <label className="grid min-w-0 gap-1.5 text-sm font-bold">
-                        {t(`pomo.${section}`)}
-                        <select
-                          value={itemId}
-                          onChange={e => setItemId(e.target.value)}
-                          className={selectClass}
-                        >
-                          <option value="">{t("pomo.none")}</option>
-                          {(section === "today"
-                            ? notes.filter(note => !note.archivedAt)
-                            : items[section]
-                          ).map(item => (
-                            <option key={item.id} value={item.id}>
-                              {item.title}
-                            </option>
+                      <div className="space-y-1.5 text-center">
+                        <div aria-hidden="true" className="flex justify-center gap-1.5">
+                          {Array.from({ length: scenario.cycles }, (_, i) => (
+                            <span
+                              key={i}
+                              className={
+                                "size-2 rounded-full border border-primary " +
+                                (i < (timer?.cycle ?? 1) ? "bg-primary" : "")
+                              }
+                            />
                           ))}
-                        </select>
-                      </label>
-                    )}
-                    <div className="flex flex-wrap gap-2">
-                      {timer && (
+                        </div>
+                        <p className="text-sm font-bold">
+                          {t("pomo.cycle", { cycle: timer?.cycle ?? 1, count: scenario.cycles })}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {t("pomo.schedule", { work: scenario.work, rest: scenario.break })}
+                        </p>
+                      </div>
+                      {timer?.rest && scenario.quotes && !timer.waiting && (
+                        <p className="rounded-lg bg-fill p-3 text-center text-sm">
+                          {breakMessage(timer.id, language)}
+                        </p>
+                      )}
+                      {timer ? (
+                        <p className="text-center text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                          {items[timer.section].find(item => item.id === timer.itemId)?.title ??
+                            t("pomo.none")}
+                        </p>
+                      ) : (
+                        <div className="grid min-w-0 gap-1.5">
+                          <span className="text-sm font-bold">{t(`pomo.${section}`)}</span>
+                          <TimerSelect
+                            label={t(`pomo.${section}`)}
+                            value={itemId}
+                            onChange={setItemId}
+                            options={[
+                              { id: "", title: t("pomo.none") },
+                              ...(section === "today"
+                                ? notes.filter(note => !note.archivedAt)
+                                : items[section]),
+                            ]}
+                          />
+                        </div>
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        {timer && (
+                          <Button
+                            variant="outline"
+                            className="min-h-11 flex-1"
+                            disabled={pending}
+                            onClick={() => void command({ type: "stop" })}
+                          >
+                            {t(done ? "pomo.close" : "pomo.stop")}
+                          </Button>
+                        )}
+                        {!done && (
+                          <Button
+                            className="min-h-11 flex-1"
+                            disabled={pending}
+                            onClick={() =>
+                              void command(
+                                !timer
+                                  ? { type: "start", section, itemId, scenario: scenario.id }
+                                  : { type: timer.waiting ? "next" : paused ? "resume" : "pause" },
+                              )
+                            }
+                          >
+                            {timer && !timer.waiting && !paused ? <Pause size={16} /> : <Play size={16} />}
+                            {!timer
+                              ? t("pomo.start")
+                              : timer.waiting
+                                ? t(timer.rest ? "pomo.next" : "pomo.break")
+                                : t(paused ? "pomo.resume" : "pomo.pause")}
+                          </Button>
+                        )}
+                      </div>
+                      {timer?.rest && !timer.waiting && (
                         <Button
-                          variant="outline"
-                          className="min-h-11 flex-1"
+                          variant="ghost"
                           disabled={pending}
-                          onClick={() => void command({ type: "stop" })}
+                          onClick={() => void command({ type: "next" })}
                         >
-                          {t(done ? "pomo.close" : "pomo.stop")}
+                          {t("pomo.skip")}
                         </Button>
                       )}
-                      {!done && (
-                        <Button
-                          className="min-h-11 flex-1"
-                          disabled={pending}
-                          onClick={() =>
-                            void command(
-                              !timer
-                                ? { type: "start", section, itemId, scenario: scenario.id }
-                                : { type: timer.waiting ? "next" : paused ? "resume" : "pause" },
-                            )
-                          }
+                      {sound && (
+                        <button
+                          type="button"
+                          className="mx-auto flex min-h-8 items-center gap-2 text-xs text-muted-foreground"
+                          onClick={() => void cue("finish")}
                         >
-                          {timer && !timer.waiting && !paused ? <Pause size={16} /> : <Play size={16} />}
-                          {!timer
-                            ? t("pomo.start")
-                            : timer.waiting
-                              ? t(timer.rest ? "pomo.next" : "pomo.break")
-                              : t(paused ? "pomo.resume" : "pomo.pause")}
-                        </Button>
+                          <Volume2 size={15} />
+                          {t("pomo.test")}
+                        </button>
                       )}
-                    </div>
-                    {timer?.rest && !timer.waiting && (
-                      <Button
-                        variant="ghost"
-                        disabled={pending}
-                        onClick={() => void command({ type: "next" })}
-                      >
-                        {t("pomo.skip")}
-                      </Button>
-                    )}
-                    {sound && (
-                      <button
-                        type="button"
-                        className="mx-auto flex min-h-8 items-center gap-2 text-xs text-muted-foreground"
-                        onClick={() => void cue("finish")}
-                      >
-                        <Volume2 size={15} />
-                        {t("pomo.test")}
-                      </button>
-                    )}
-                    {sound && blocked && (
-                      <p role="alert" className="text-xs text-destructive">
-                        {t("pomo.blocked")}
-                      </p>
-                    )}
-                  </>
-                )}
+                      {sound && blocked && (
+                        <p role="alert" className="text-xs text-destructive">
+                          {t("pomo.blocked")}
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>{" "}
               </>
             ))}
         </DialogContent>

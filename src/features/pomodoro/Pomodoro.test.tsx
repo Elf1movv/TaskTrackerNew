@@ -11,15 +11,23 @@ vi.mock("@/entities/goal", () => ({ useGoals: () => ({ goals: [{ id: "g", title:
 vi.mock("@/entities/habit", () => ({ useHabits: () => ({ habits: [{ id: "h", title: "Walk" }] }) }))
 
 beforeEach(() => {
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: vi.fn() })
   localStorage.clear()
   localStorage.setItem("mytracker-language", "en")
 })
 afterEach(() => {
   cleanup()
+  Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView")
   vi.unstubAllGlobals()
   vi.useRealTimers()
   localStorage.clear()
 })
+async function openLinks() {
+  const field = screen.getAllByRole("combobox")[1]
+  await act(async () => {
+    fireEvent.keyDown(field, { key: "ArrowDown" })
+  })
+}
 const view = (path: string, user = "one") => (
   <LanguageProvider>
     <Pomodoro key={user} userId={user} path={path} />
@@ -114,13 +122,15 @@ it.each([
   setup()
   render(view(path))
   await click("Pomodoro")
+  await openLinks()
   expect(await screen.findByRole("option", { name: title })).toBeTruthy()
 })
 it("syncs commands without browser writes and plays distinct cues", async () => {
   const { commands } = setup()
   const app = render(view("/tasks"))
   await click("Pomodoro")
-  fireEvent.change(screen.getAllByRole("combobox")[1], { target: { value: "t" } })
+  await openLinks()
+  fireEvent.click(await screen.findByRole("option", { name: "Read" }))
   await click("Start focus")
   expect(commands[0]).toMatchObject({ section: "tasks", itemId: "t", scenario: "classic" })
   expect(tone).toHaveBeenCalledTimes(2)
@@ -196,4 +206,20 @@ it("refreshes on focus and shows synced statistics", async () => {
   expect(screen.getByText("Today")).toBeTruthy()
   await click("Week")
   await click("Month")
+})
+
+it("draws a continuous full ring and reserves settings for saved scenarios", async () => {
+  const { state } = setup()
+  state.custom = [{ ...preset, id: "mine", name: "Sprint" }]
+  render(view("/today"))
+  await click("Pomodoro")
+  expect(
+    screen.getByRole("dialog").querySelector("circle.stroke-primary")?.hasAttribute("stroke-dasharray"),
+  ).toBe(false)
+  const settings = screen.getByRole("button", { name: "Configure scenario" })
+  expect(settings.hasAttribute("disabled")).toBe(true)
+  fireEvent.keyDown(screen.getAllByRole("combobox")[0], { key: "ArrowDown" })
+  fireEvent.click(await screen.findByRole("option", { name: "Sprint" }))
+  await click("Configure scenario")
+  expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("Sprint")
 })
