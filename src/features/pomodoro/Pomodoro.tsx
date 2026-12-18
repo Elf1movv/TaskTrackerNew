@@ -136,7 +136,7 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
     if (!ok) return
     if (sound) {
       if (action.type === "start" || action.type === "next") void cue("start")
-      if (action.type === "pause") void cue("pause")
+      if (action.type === "pause" || action.type === "resume") void cue(action.type)
       if (action.type === "stop" && remaining > 0) void cue("stop")
     }
     if (["start", "next", "stop"].includes(action.type)) setOpen(false)

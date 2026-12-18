@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 const cues = {
   start: [523.25, 659.25],
   pause: [440],
+  resume: [659.25],
   stop: [523.25, 392],
   finish: [784, 659.25, 523.25],
 } as const
@@ -15,7 +16,7 @@ function play(audio: AudioContext, kind: Cue) {
       gain = audio.createGain()
     tone.frequency.value = frequency
     gain.gain.setValueAtTime(0, at)
-    gain.gain.linearRampToValueAtTime(kind === "pause" ? 0.12 : 0.22, at + 0.015)
+    gain.gain.linearRampToValueAtTime(kind === "pause" || kind === "resume" ? 0.12 : 0.22, at + 0.015)
     gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.48)
     tone.connect(gain)
     gain.connect(audio.destination)

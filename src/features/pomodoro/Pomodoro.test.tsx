@@ -142,9 +142,9 @@ it("syncs commands without browser writes and plays distinct cues", async () => 
   await click("Pause")
   expect(tone).toHaveBeenCalledTimes(3)
   await click("Resume")
-  expect(tone).toHaveBeenCalledTimes(3)
+  expect(tone).toHaveBeenCalledTimes(4)
   await click("Stop")
-  expect(tone).toHaveBeenCalledTimes(5)
+  expect(tone).toHaveBeenCalledTimes(6)
   expect(localStorage.getItem("mytracker:pomodoro:one")).toBeNull()
 })
 it("restores a break after reload, tests sound and saves mute", async () => {
@@ -240,4 +240,18 @@ it("steps the duration and cycles within bounds without submitting", async () =>
   fireEvent.change(work, { target: { value: "1" } })
   expect(screen.getByRole("button", { name: "Decrease · Focus, min" }).hasAttribute("disabled")).toBe(true)
   expect(commands).toHaveLength(0)
+})
+
+it("resumes a muted break without playing a cue", async () => {
+  const { state, commands } = setup(true)
+  state.sound = false
+  state.timer!.rest = true
+  state.timer!.end = null
+  await act(async () => {
+    render(view("/today"))
+  })
+  await click(/Pomodoro ·/)
+  await click("Resume")
+  expect(commands).toEqual([{ type: "resume" }])
+  expect(tone).not.toHaveBeenCalled()
 })
