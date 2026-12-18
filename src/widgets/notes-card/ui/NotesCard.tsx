@@ -26,7 +26,7 @@ import { paginate, Pager } from "@/shared/ui/pager"
 import { cn } from "@/shared/ui/utils"
 import { useNoteConfirmation } from "../model/useNoteConfirmation"
 
-const NOTES_PAGE_SIZE = 5
+const MOBILE_NOTES_PAGE_SIZE = 5
 
 export function NoteSavedStatus({ noteId }: { noteId: string | null }) {
   const { t } = useLanguage()
@@ -38,6 +38,7 @@ export function NoteSavedStatus({ noteId }: { noteId: string | null }) {
 }
 
 interface NotebookOptions {
+  pageSize: number
   descriptionOpen: boolean
   onToggleDescription: () => void
   adding: boolean
@@ -97,11 +98,24 @@ export function NotesCard({
     confirmNotebookNote(id)
   }
   const filtered = notes.filter(note => (tab === "archive" ? !!note.archivedAt : !note.archivedAt))
+  const pageSize = notebook?.pageSize ?? MOBILE_NOTES_PAGE_SIZE
+  const [previousSize, setPreviousSize] = useState(pageSize)
+  if (previousSize !== pageSize) {
+    setPreviousSize(pageSize)
+    if (typeof requestedPage === "number") {
+      const current = paginate(filtered, requestedPage, previousSize)
+      const anchor = current.items.findIndex(note => note.id === selectedId)
+      setPage(Math.floor((current.start + Math.max(0, anchor)) / pageSize) + 1)
+    }
+  }
   const pageNumber =
     typeof requestedPage === "number"
       ? requestedPage
-      : Math.floor(filtered.findIndex(note => note.id === requestedPage) / NOTES_PAGE_SIZE) + 1
-  const { page, pageCount, start, items: pageNotes } = paginate(filtered, pageNumber, NOTES_PAGE_SIZE)
+      : Math.floor(filtered.findIndex(note => note.id === requestedPage) / pageSize) + 1
+  const { page, pageCount, start, items: pageNotes } = paginate(filtered, pageNumber, pageSize)
+  if (notebook && typeof requestedPage === "string" && pageNotes.some(note => note.id === requestedPage)) {
+    setPage(page)
+  }
   const selectedNote = pageNotes.find(note => note.id === selectedId) ?? pageNotes[0]
 
   const list = (
@@ -150,7 +164,7 @@ export function NotesCard({
           : "min-w-0 bg-card border border-card-border rounded-xl shadow-card overflow-hidden"
       }
     >
-      <div className={embedded ? "px-3 py-2 border-b border-border" : "p-4 border-b border-border space-y-3"}>
+      <div data-notes-header className={embedded ? "px-3 py-2 border-b border-border" : "p-4 border-b border-border space-y-3"}>
         {!embedded && (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-bold text-lg flex gap-2 items-center">

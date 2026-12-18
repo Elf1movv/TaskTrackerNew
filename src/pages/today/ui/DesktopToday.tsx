@@ -19,6 +19,7 @@ import {
   type DesktopTodayLayout,
 } from "../lib/desktopTodayLayout"
 import { formatHeroDate } from "../lib/formatHeroDate"
+import { useNotebookCapacity } from "../lib/useNotebookCapacity"
 import styles from "./DesktopToday.module.css"
 
 export function DesktopToday({ userId, children }: { userId?: string; children?: ReactNode }) {
@@ -32,6 +33,7 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
   const [addingGoal, setAddingGoal] = useState(false)
   const order = draftOrder ?? layout.order
   const descriptionOpen = draftOrder !== null || layout.descriptionOpen
+  const { boardRef, pageSize } = useNotebookCapacity(descriptionOpen, order)
   const summaryOrder = order.filter(block => block !== "habits")
   const visibleOrder = descriptionOpen
     ? order
@@ -77,6 +79,7 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
     notes: (
       <NotesCard
         notebook={{
+          pageSize,
           descriptionOpen,
           onToggleDescription: () => {
             if (!draftOrder) save({ ...layout, descriptionOpen: !layout.descriptionOpen })
@@ -175,6 +178,7 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
       )}
       <div
         className={styles.board}
+        ref={boardRef}
         data-today-board
         data-description-open={descriptionOpen}
         data-leading={order[0]}

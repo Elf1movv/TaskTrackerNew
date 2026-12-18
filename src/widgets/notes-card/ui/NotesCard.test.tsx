@@ -154,3 +154,23 @@ describe("Move to tasks", () => {
     expect(screen.getByRole("button", { name: "Remember milk" })).toBeTruthy()
   })
 })
+
+it("keeps the selected desktop note in view when the page capacity changes", () => {
+  state.notes = Array.from({ length: 22 }, (_, i) => note({ id: "n" + i, title: "Note " + i }))
+  const card = (pageSize: number) => (
+    <NotesCard notebook={{
+      pageSize, descriptionOpen: true, adding: false,
+      onAdd: vi.fn(), onCloseAdd: vi.fn(), onToggleDescription: vi.fn(),
+    }} />
+  )
+  const { rerender } = render(card(10), { wrapper })
+  expect(screen.getAllByRole("article")).toHaveLength(10)
+  fireEvent.click(screen.getByRole("button", { name: "Next" }))
+  fireEvent.click(screen.getByText("Note 18"))
+  rerender(card(7))
+  expect(document.querySelector("[data-note-detail]")?.getAttribute("data-note-detail")).toBe("n18")
+  expect(screen.getAllByRole("article")[0].dataset.noteId).toBe("n14")
+  rerender(card(15))
+  expect(screen.getAllByRole("article")[0].dataset.noteId).toBe("n15")
+  expect(document.querySelector("[data-note-detail]")?.getAttribute("data-note-detail")).toBe("n18")
+})
