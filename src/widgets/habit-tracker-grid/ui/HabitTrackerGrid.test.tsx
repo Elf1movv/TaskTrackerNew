@@ -69,6 +69,15 @@ describe("Today habit groups", () => {
     state.habits = []
   })
   afterEach(cleanup)
+  it("wraps an unbroken habit name without clipping the title", () => {
+    const title = "Walk" + "a".repeat(75)
+    state.habits = [habit({ title })]
+    renderGrid(state.habits)
+    fireEvent.click(screen.getByText("Morning"))
+    const name = screen.getByText(title)
+    expect(name.classList.contains("[overflow-wrap:anywhere]")).toBe(true)
+    expect(name.className).not.toMatch(/truncate|line-clamp/)
+  })
 
   it("starts with blocks collapsed and remembers an opened block for the session", () => {
     renderGrid()

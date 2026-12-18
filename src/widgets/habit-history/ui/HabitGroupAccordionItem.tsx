@@ -197,13 +197,13 @@ function HabitGridRow({
       className={`group/row col-span-full grid min-h-12 min-w-0 grid-cols-subgrid select-none items-center rounded-md bg-card py-1 ring-1 ring-inset ${isOver ? "ring-primary" : "ring-border"}`}
       style={{ opacity: isDragging ? 0.4 : 1 }}
     >
-      <div className="flex min-w-0 items-center gap-1.5 px-1.5">
+      <div className="grid min-w-0 grid-cols-[1.25rem_2rem_minmax(0,1fr)] items-center gap-x-1.5 gap-y-0.5 px-1.5">
         <button
           ref={handleRef}
           type="button"
           aria-label={t("habits.dragHabit")}
           title={t("habits.dragHabit")}
-          className="grid h-8 w-5 shrink-0 cursor-grab place-items-center rounded-md text-muted-foreground hover:bg-fill active:cursor-grabbing"
+          className="row-span-2 grid h-8 w-5 shrink-0 cursor-grab place-items-center rounded-md text-muted-foreground hover:bg-fill active:cursor-grabbing"
         >
           <GripVertical size={14} aria-hidden />
         </button>
@@ -219,27 +219,29 @@ function HabitGridRow({
         <Link
           to={`/habits/${habit.id}`}
           title={t("habits.details")}
-          className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold leading-tight break-words underline-offset-2 hover:underline"
+          className="min-w-0 text-sm font-semibold leading-snug [overflow-wrap:anywhere] underline-offset-2 hover:underline"
         >
           {habit.title}
         </Link>
-        <span
-          className="tabular-nums flex items-center gap-1 text-xs shrink-0"
-          style={{
-            color:
-              streak > 0
-                ? `color-mix(in srgb, ${habit.color} 80%, var(--foreground))`
-                : "var(--text-tertiary)",
-            fontWeight: streak > 0 ? 700 : 600,
-          }}
-        >
-          <Flame size={12} fill={streak > 0 ? "currentColor" : "none"} />
-          {streak}
-        </span>
-        <span className="flex shrink-0 items-center opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100">
-          <EditHabitButton onClick={onEdit} />
-          <DeleteHabitButton habitId={habit.id} />
-        </span>
+        <div className="col-span-2 flex items-center justify-between gap-1">
+          <span
+            className="tabular-nums flex items-center gap-1 text-xs shrink-0"
+            style={{
+              color:
+                streak > 0
+                  ? `color-mix(in srgb, ${habit.color} 80%, var(--foreground))`
+                  : "var(--text-tertiary)",
+              fontWeight: streak > 0 ? 700 : 600,
+            }}
+          >
+            <Flame size={12} fill={streak > 0 ? "currentColor" : "none"} />
+            {streak}
+          </span>
+          <span className="flex shrink-0 items-center opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100">
+            <EditHabitButton onClick={onEdit} />
+            <DeleteHabitButton habitId={habit.id} />
+          </span>
+        </div>
       </div>
       {days?.map(date => {
         const dateKey = formatDateKey(date)

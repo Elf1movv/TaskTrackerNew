@@ -223,3 +223,21 @@ it("draws a continuous full ring and reserves settings for saved scenarios", asy
   await click("Configure scenario")
   expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("Sprint")
 })
+
+it("steps the duration and cycles within bounds without submitting", async () => {
+  const { commands } = setup()
+  render(view("/today"))
+  await click("Pomodoro")
+  await click("Create scenario")
+  const [work, rest, cycles] = screen.getAllByRole("spinbutton") as HTMLInputElement[]
+  await click("Increase · Focus, min")
+  await click("Decrease · Break, min")
+  expect([work.value, rest.value]).toEqual(["26", "4"])
+  fireEvent.change(cycles, { target: { value: "11" } })
+  await click("Increase · Cycles")
+  expect(cycles.value).toBe("12")
+  expect(screen.getByRole("button", { name: "Increase · Cycles" }).hasAttribute("disabled")).toBe(true)
+  fireEvent.change(work, { target: { value: "1" } })
+  expect(screen.getByRole("button", { name: "Decrease · Focus, min" }).hasAttribute("disabled")).toBe(true)
+  expect(commands).toHaveLength(0)
+})

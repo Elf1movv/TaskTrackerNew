@@ -14,7 +14,9 @@ export function DayHabitRow({ habit }: { habit: Habit }) {
       >
         <HabitIcon emoji={habit.icon} size={14} />
       </span>
-      <span className="text-sm font-semibold flex-1 text-left leading-snug">{habit.title}</span>
+      <span className="text-sm font-semibold flex-1 min-w-0 text-left leading-snug [overflow-wrap:anywhere]">
+        {habit.title}
+      </span>
     </div>
   )
 }

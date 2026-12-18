@@ -77,6 +77,8 @@ export const en = {
   "pomo.distribution": "Time by activity",
   "pomo.unavailable": "Item unavailable",
   "pomo.empty": "No completed or interrupted sessions in this period yet.",
+  "pomo.increase": "Increase · {field}",
+  "pomo.decrease": "Decrease · {field}",
   "pomo.name": "Scenario name",
   "pomo.config.work": "Focus, min",
   "pomo.config.break": "Break, min",
