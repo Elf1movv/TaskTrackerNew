@@ -20,7 +20,9 @@ export function usePomodoro(user: string) {
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const latest = useRef<Snapshot | undefined>(undefined)
   const [busy, setBusy] = useState(true)
-  const [error, setError] = useState<"conflict" | "network" | "importError" | "invalid" | null>(null)
+  const [error, setError] = useState<
+    "unavailableLink" | "conflict" | "network" | "importError" | "invalid" | null
+  >(null)
   const [offset, setOffset] = useState(0)
   const channel = useRef<BroadcastChannel | null>(null)
   const sending = useRef(false)
@@ -134,7 +136,15 @@ export function usePomodoro(user: string) {
       return ok
     } catch (err) {
       const reason = err instanceof Error ? err.message : "network"
-      setError(reason === "invalid" ? "invalid" : reason === "conflict" ? "conflict" : "network")
+      setError(
+        reason === "invalid" && command.type === "start" && command.itemId
+          ? "unavailableLink"
+          : reason === "invalid"
+            ? "invalid"
+            : reason === "conflict"
+              ? "conflict"
+              : "network",
+      )
       return false
     } finally {
       sending.current = false

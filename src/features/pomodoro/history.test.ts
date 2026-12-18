@@ -34,3 +34,19 @@ it("uses local Monday and month boundaries and combines unlinked work", () => {
   expect(week.groups.map(g => g.elapsed)).toEqual([1500000, 120000])
   expect(summarize(rows, "month", date).total).toBe(1680000)
 })
+
+it("rolls up direct, subgoal and step time without counting it twice", () => {
+  const row: Focus = { section: "goals", itemId: "g", day: "2026-12-18", elapsed: 60000, planned: 60000 }
+  const summary = summarize(
+    [row, { ...row, subgoalId: "s" }, { ...row, subgoalId: "s", stepId: "p" }, { ...row, stepId: "p" }],
+    "today",
+    new Date(2026, 11, 18),
+  )
+  expect(summary.total).toBe(240000)
+  expect(summary.groups).toHaveLength(1)
+  const goal = summary.groups[0]
+  expect(goal.elapsed).toBe(summary.total)
+  expect(goal.direct).toBe(60000)
+  expect(goal.children.get("sub:s")?.elapsed).toBe(120000)
+  expect(goal.children.get("sub:s")?.children.get("step:p")?.elapsed).toBe(60000)
+})

@@ -413,6 +413,8 @@ model PomodoroSession {
   day String
   section String
   itemId String
+  subgoalId String?
+  stepId String?
   elapsed Int
   planned Int
   @@id([userId, id])

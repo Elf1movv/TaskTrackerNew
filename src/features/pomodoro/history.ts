@@ -1,15 +1,27 @@
 import { eachDayOfInterval, endOfMonth, endOfWeek, startOfMonth, startOfWeek } from "date-fns"
 import { formatDateKey } from "@/shared/lib/date"
-import type { Section } from "./timer"
+import type { Target } from "./timer"
 
-export interface Focus {
+export interface Focus extends Target {
   day: string
   elapsed: number
   planned: number
-  section: Section
-  itemId: string
 }
 
+export interface Group extends Target {
+  elapsed: number
+  direct: number
+  children: Map<string, Group>
+}
+function accumulate(groups: Map<string, Group>, key: string, link: Target, elapsed: number) {
+  let group = groups.get(key)
+  if (!group) {
+    group = { ...link, elapsed: 0, direct: 0, children: new Map() }
+    groups.set(key, group)
+  }
+  group.elapsed += elapsed
+  return group
+}
 export type Period = "today" | "week" | "month"
 
 export function summarize(rows: Focus[], period: Period, date: Date) {
@@ -21,7 +33,7 @@ export function summarize(rows: Focus[], period: Period, date: Date) {
         : { start: date, end: date }
   const days = eachDayOfInterval(range).map(day => ({ day, elapsed: 0 }))
   const byDay = new Map(days.map(d => [formatDateKey(d.day), d]))
-  const groups = new Map<string, Pick<Focus, "section" | "itemId" | "elapsed">>()
+  const groups = new Map<string, Group>()
   let total = 0,
     completed = 0,
     interrupted = 0
@@ -33,9 +45,14 @@ export function summarize(rows: Focus[], period: Period, date: Date) {
     if (row.elapsed === row.planned) completed++
     else interrupted++
     const key = row.itemId ? row.section + ":" + row.itemId : ""
-    const group = groups.get(key)
-    if (group) group.elapsed += row.elapsed
-    else groups.set(key, { section: row.section, itemId: row.itemId, elapsed: row.elapsed })
+
+    const { section, itemId, subgoalId, stepId, elapsed } = row
+    let group = accumulate(groups, key, { section, itemId }, elapsed)
+    if (subgoalId)
+      group = accumulate(group.children, "sub:" + subgoalId, { section, itemId, subgoalId }, elapsed)
+    if (stepId)
+      group = accumulate(group.children, "step:" + stepId, { section, itemId, subgoalId, stepId }, elapsed)
+    group.direct += elapsed
   }
   return {
     days,

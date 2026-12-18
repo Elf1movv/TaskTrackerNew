@@ -26,7 +26,13 @@ it("keeps settings in one account and rejects stale commands from another device
   expect(saved.body.state.custom[0].name).toBe("Study")
   expect((await other.agent.get(url)).body.state.custom).toHaveLength(0)
   await other.agent.get(url).set("X-Pomodoro-User", id).expect(403)
-  const start = { version: 1, command: { type: "start", ...link, scenario: saved.body.state.selected } }
+  const task = await db.task.create({
+    data: { title: "Read", userId: id, category: "Study", priority: "medium", order: 0 },
+  })
+  const start = {
+    version: 1,
+    command: { type: "start", ...link, itemId: task.id, scenario: saved.body.state.selected },
+  }
   const results = await Promise.all([agent.post(url).send(start), agent.post(url).send(start)])
   expect(results.map(r => r.status).sort()).toEqual([200, 409])
   const current = await agent.get(url).expect(200)
@@ -94,4 +100,67 @@ it("waits for manual transitions and counts only work before a paused stop", () 
   apply(s, { type: "pause" }, 730000, "UTC", rows, false)
   apply(s, { type: "stop" }, 900000, "UTC", rows, false)
   expect(rows.map(r => r.elapsed)).toEqual([600000, 20000])
+})
+
+it("authorizes nested links, syncs recents and keeps one history row per work interval", async () => {
+  const { agent, id } = await login()
+  const other = await login()
+  const goal = await db.goal.create({
+    data: {
+      userId: id,
+      title: "Study",
+      color: "#123456",
+      description: "",
+      progress: 0,
+      order: 0,
+      milestones: [],
+      subgoals: [
+        {
+          id: "s",
+          title: "Read",
+          milestones: [
+            { id: "p", title: "Step", completed: false },
+            { id: "x", title: "Done", completed: true },
+          ],
+        },
+      ],
+    },
+  })
+  const picked = { section: "goals", itemId: goal.id, subgoalId: "s", stepId: "p" }
+  const start = { type: "start", ...picked, scenario: "classic" }
+  await other.agent.post(url).send({ version: 0, command: start }).expect(400)
+  for (const change of [{ stepId: "x" }, { subgoalId: "missing" }, { section: "tasks" }])
+    await agent
+      .post(url)
+      .send({ version: 0, command: { ...start, ...change } })
+      .expect(400)
+  await agent.post(url).send({ version: 0, command: start }).expect(200)
+  const snapshot = (await agent.get(url)).body.state
+  expect(snapshot.recent).toEqual([picked])
+  expect(snapshot.timer).toMatchObject(picked)
+  await agent
+    .post(url)
+    .send({ version: 1, command: { type: "stop" } })
+    .expect(200)
+  const day = new Date().toISOString().slice(0, 10)
+  const rows = await agent.get(url + "/history?from=" + day + "&to=" + day).expect(200)
+  expect(rows.body).toHaveLength(1)
+  expect(rows.body[0]).toMatchObject(picked)
+})
+
+it("keeps three distinct recent starts and carries step IDs through breaks", () => {
+  const state = initial(),
+    rows: Session[] = []
+  for (const itemId of ["a", "b", "a", "c", "d", ""]) {
+    apply(state, { type: "start", section: "tasks", itemId, scenario: "classic" }, 0, "UTC", rows, false)
+    apply(state, { type: "stop" }, 0, "UTC", rows, false)
+  }
+  expect(state.recent?.map(r => r.itemId)).toEqual(["d", "c", "a"])
+  const target = { section: "goals" as const, itemId: "g", subgoalId: "s", stepId: "p" }
+  apply(state, { type: "start", ...target, scenario: "classic" }, 0, "UTC", rows, false)
+  settle(state, 1800000, rows)
+  apply(state, { type: "next" }, 1800000, "UTC", rows, false)
+  expect(state.timer).toMatchObject({ ...target, cycle: 2 })
+  expect(rows).toHaveLength(1)
+  expect(rows[0]).toMatchObject(target)
 })

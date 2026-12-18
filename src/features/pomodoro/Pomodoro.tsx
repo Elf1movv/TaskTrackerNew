@@ -1,9 +1,7 @@
 import { useEffect, useState, useRef } from "react"
 import { Pause, Play, Volume2, VolumeX, Settings2, Plus, RotateCw } from "lucide-react"
-import { useGoals } from "@/entities/goal"
-import { useHabits } from "@/entities/habit"
-import { useNotes } from "@/entities/note"
-import { useTasks } from "@/entities/task"
+import { LinkPicker } from "./LinkPicker"
+import { useTargets } from "./useTargets"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Select, SelectTrigger, SelectValue, SelectItem, SelectContent } from "@/shared/ui/select"
 import { Button } from "@/shared/ui/button"
@@ -11,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import { Statistics } from "./Statistics"
 import { useChime } from "./useChime"
 import { usePomodoro } from "./usePomodoro"
-import { scenarioName, left, sections, type Action, type Scenario } from "./timer"
+import { scenarioName, left, sections, type Target, type Action, type Scenario } from "./timer"
 import { ScenarioForm } from "./ScenarioForm"
 import { TomatoClock } from "./TomatoClock"
 import { breakMessage } from "./messages"
@@ -52,12 +50,8 @@ function TimerSelect({
 
 export function Pomodoro({ userId, path }: { userId: string; path: string }) {
   const { t, language } = useLanguage()
-  const { notes } = useNotes()
-  const { tasks } = useTasks()
-  const { goals } = useGoals()
-  const { habits } = useHabits()
   const section = sections.find(name => path.split("/")[1] === name)
-  const items = { today: notes, tasks, goals, habits }
+
   const { snapshot, busy, error, send, offset, refresh, reload } = usePomodoro(userId)
   const { blocked, cue, unlock, finish } = useChime()
   const state = snapshot?.state
@@ -67,7 +61,11 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
   const [stats, setStats] = useState(false)
   const [editor, setEditor] = useState<{ source: Scenario; editing: boolean } | null>(null)
   const [choice, setChoice] = useState("")
-  const [itemId, setItemId] = useState("")
+  const { catalog, habits } = useTargets(open)
+  const [linked, setLinked] = useState(false)
+  const [target, setTarget] = useState<Target>()
+  const picked = target ? catalog.find(target) : undefined
+  const selected = picked?.available ? picked : undefined
   const [now, setNow] = useState(Date.now)
   const notified = useRef("")
   const scenarios = snapshot ? [...snapshot.presets, ...snapshot.state.custom] : []
@@ -116,6 +114,7 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
   }, [end, timerId, offset, sound, finish, refresh])
 
   if (!section) return null
+  const startTarget = linked ? selected?.target : { section, itemId: "" }
   const remaining = timer ? left(timer, now) : (scenario?.work ?? 25) * 60000
   const seconds = Math.ceil(remaining / 1000)
   const clock = [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, "0")).join(":")
@@ -147,7 +146,9 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
       onOpenChange={value => {
         if (value) {
           if (sound && timer) void unlock()
-          setItemId(section === "habits" ? (habits.find(h => path === "/habits/" + h.id)?.id ?? "") : "")
+          const habit = habits.find(h => path === "/habits/" + h.id)
+          setTarget(habit ? { section: "habits", itemId: habit.id } : undefined)
+          setLinked(!!habit)
           setStats(false)
           setEditor(null)
           setChoice("")
@@ -252,12 +253,12 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
                 <div
                   key={stats ? "stats" : "timer"}
                   className={
-                    "flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-1 py-1 [&>*]:shrink-0 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200 " +
+                    "flex min-h-0 flex-1 flex-col gap-2.5 overflow-x-hidden overflow-y-auto px-1 py-1 [&>*]:shrink-0 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200 " +
                     (stats ? "motion-safe:slide-in-from-right-2" : "motion-safe:slide-in-from-left-2")
                   }
                 >
                   {stats ? (
-                    <Statistics userId={userId} items={items} version={snapshot.version} />
+                    <Statistics userId={userId} catalog={catalog} version={snapshot.version} />
                   ) : (
                     <>
                       {!timer ? (
@@ -298,7 +299,12 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
                           {scenarioName(scenario, language)}
                         </p>
                       )}
-                      <div className="relative mx-auto grid size-[158px] place-content-center text-center">
+                      <div
+                        className={
+                          "relative mx-auto grid place-content-center text-center " +
+                          (linked && !timer ? "size-[136px]" : "size-[158px]")
+                        }
+                      >
                         <svg
                           className="absolute inset-0 -rotate-90"
                           viewBox="0 0 172 172"
@@ -348,24 +354,19 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
                       )}
                       {timer ? (
                         <p className="text-center text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                          {items[timer.section].find(item => item.id === timer.itemId)?.title ??
-                            t("pomo.none")}
+                          {timer.itemId
+                            ? (catalog.find(timer)?.title ?? t("pomo.unavailable"))
+                            : t("pomo.none")}
                         </p>
                       ) : (
-                        <div className="grid min-w-0 gap-1.5">
-                          <span className="text-sm font-bold">{t(`pomo.${section}`)}</span>
-                          <TimerSelect
-                            label={t(`pomo.${section}`)}
-                            value={itemId}
-                            onChange={setItemId}
-                            options={[
-                              { id: "", title: t("pomo.none") },
-                              ...(section === "today"
-                                ? notes.filter(note => !note.archivedAt)
-                                : items[section]),
-                            ]}
-                          />
-                        </div>
+                        <LinkPicker
+                          catalog={catalog}
+                          linked={linked}
+                          selected={selected}
+                          toggle={setLinked}
+                          recent={state.recent}
+                          onPick={setTarget}
+                        />
                       )}
                       <div className="flex flex-wrap gap-2">
                         {timer && (
@@ -381,14 +382,13 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
                         {!done && (
                           <Button
                             className="min-h-11 flex-1"
-                            disabled={pending}
-                            onClick={() =>
-                              void command(
-                                !timer
-                                  ? { type: "start", section, itemId, scenario: scenario.id }
-                                  : { type: timer.waiting ? "next" : paused ? "resume" : "pause" },
-                              )
-                            }
+                            disabled={pending || (!timer && !startTarget)}
+                            onClick={() => {
+                              if (timer)
+                                void command({ type: timer.waiting ? "next" : paused ? "resume" : "pause" })
+                              else if (startTarget)
+                                void command({ type: "start", ...startTarget, scenario: scenario.id })
+                            }}
                           >
                             {timer && !timer.waiting && !paused ? <Pause size={16} /> : <Play size={16} />}
                             {!timer

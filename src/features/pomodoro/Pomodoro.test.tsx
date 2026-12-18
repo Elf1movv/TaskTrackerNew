@@ -5,10 +5,44 @@ import { Pomodoro } from "./Pomodoro"
 import type { Action, Snapshot } from "./timer"
 import { breakMessage } from "./messages"
 
-vi.mock("@/entities/note", () => ({ useNotes: () => ({ notes: [{ id: "n", title: "Write" }] }) }))
-vi.mock("@/entities/task", () => ({ useTasks: () => ({ tasks: [{ id: "t", title: "Read" }] }) }))
-vi.mock("@/entities/goal", () => ({ useGoals: () => ({ goals: [{ id: "g", title: "Learn" }] }) }))
-vi.mock("@/entities/habit", () => ({ useHabits: () => ({ habits: [{ id: "h", title: "Walk" }] }) }))
+vi.mock("@/entities/note", () => ({
+  useNotes: () => ({
+    notes: [
+      { id: "n", title: "Write" },
+      { id: "archive", title: "Archive", archivedAt: "yesterday" },
+    ],
+  }),
+}))
+vi.mock("@/entities/task", () => ({
+  useTasks: () => ({
+    tasks: [
+      { id: "t", title: "Read", category: "Work" },
+      { id: "d", title: "Finished", completed: true },
+    ],
+  }),
+}))
+vi.mock("@/entities/category", () => ({ useCategories: () => ({ categories: [{ name: "Work", id: "w" }] }) }))
+vi.mock("@/entities/goal", async () => ({
+  ...(await import("@/entities/goal/lib/goalItems")),
+  useGoals: () => ({
+    goals: [
+      {
+        id: "g",
+        title: "Learn",
+        progress: 0,
+        milestones: [],
+        subgoals: [{ id: "s", title: "Exam", milestones: [{ id: "p", title: "Essay" }] }],
+      },
+    ],
+  }),
+}))
+vi.mock("@/entities/habit", () => ({
+  useHabits: () => ({ habits: [{ id: "h", title: "Walk", groupId: "morning" }] }),
+}))
+vi.mock("@/entities/habit-group", () => ({
+  useHabitGroups: () => ({ habitGroups: [{ id: "morning", title: "Morning" }] }),
+  getHabitGroupTitle: (g: { title: string }) => g.title,
+}))
 
 beforeEach(() => {
   Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: vi.fn() })
@@ -23,10 +57,9 @@ afterEach(() => {
   localStorage.clear()
 })
 async function openLinks() {
-  const field = screen.getAllByRole("combobox")[1]
-  await act(async () => {
-    fireEvent.keyDown(field, { key: "ArrowDown" })
-  })
+  await click("Link to entry")
+  expect(screen.getByRole("button", { name: "Start focus" }).hasAttribute("disabled")).toBe(true)
+  await click("Choose entry")
 }
 const view = (path: string, user = "one") => (
   <LanguageProvider>
@@ -114,23 +147,29 @@ async function click(name: string | RegExp) {
   })
 }
 it.each([
-  ["/today", "Write"],
-  ["/tasks", "Read"],
-  ["/goals", "Learn"],
-  ["/habits", "Walk"],
-])("allows linking from %s", async (path, title) => {
-  setup()
+  ["/today", "Tasks", "Work", "Read", "tasks", "t"],
+  ["/tasks", "Habits", "Morning", "Walk", "habits", "h"],
+  ["/goals", "Notes", "", "Write", "today", "n"],
+  ["/habits", "Goals", "Learn", "Select this goal", "goals", "g"],
+])("links across sections from %s", async (path, root, folder, label, section, itemId) => {
+  const { commands } = setup()
   render(view(path))
   await click("Pomodoro")
   await openLinks()
-  expect(await screen.findByRole("option", { name: title })).toBeTruthy()
+  await click(root)
+  if (folder) await click(folder)
+  await click(label)
+  await click("Start focus")
+  expect(commands[0]).toMatchObject({ section, itemId })
 })
 it("syncs commands without browser writes and plays distinct cues", async () => {
   const { commands } = setup()
   const app = render(view("/tasks"))
   await click("Pomodoro")
   await openLinks()
-  fireEvent.click(await screen.findByRole("option", { name: "Read" }))
+  await click("Tasks")
+  await click("Work")
+  await click("Read")
   await click("Start focus")
   expect(commands[0]).toMatchObject({ section: "tasks", itemId: "t", scenario: "classic" })
   expect(tone).toHaveBeenCalledTimes(2)
@@ -254,4 +293,49 @@ it("resumes a muted break without playing a cue", async () => {
   await click("Resume")
   expect(commands).toEqual([{ type: "resume" }])
   expect(tone).not.toHaveBeenCalled()
+})
+
+it("goes back a level, filters search and attaches a goal step", async () => {
+  const { commands } = setup()
+  render(view("/today"))
+  await click("Pomodoro")
+  await openLinks()
+  await click("Goals")
+  await click("Learn")
+  await click("Exam")
+  await click("Back")
+  expect(screen.getByText("Select this goal")).toBeTruthy()
+  const input = screen.getByRole("searchbox")
+  for (const value of ["Archive", "Finished"]) {
+    fireEvent.change(input, { target: { value } })
+    expect(screen.getByText("No results")).toBeTruthy()
+  }
+  fireEvent.change(input, { target: { value: "ESSA" } })
+  await click(/Essay/)
+  await click("Start focus")
+  expect(commands[0]).toMatchObject({ section: "goals", itemId: "g", subgoalId: "s", stepId: "p" })
+})
+it("prefills a habit, but omits its id when switching off linking", async () => {
+  const { commands } = setup()
+  render(view("/habits/h"))
+  await click("Pomodoro")
+  expect(screen.getByText("Walk")).toBeTruthy()
+  await click("No link")
+  expect(screen.queryByText("Walk")).toBeNull()
+  await click("Start focus")
+  expect(commands[0]).toMatchObject({ itemId: "" })
+})
+it("offers only available recent entries", async () => {
+  const { commands, state } = setup()
+  state.recent = [
+    { section: "tasks", itemId: "d" },
+    { section: "habits", itemId: "h" },
+  ]
+  render(view("/goals"))
+  await click("Pomodoro")
+  await openLinks()
+  expect(screen.queryByText("Finished")).toBeNull()
+  await click(/Walk/)
+  await click("Start focus")
+  expect(commands[0]).toMatchObject({ section: "habits", itemId: "h" })
 })

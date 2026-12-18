@@ -46,7 +46,13 @@ const legacyRow = z.object({
   elapsed: z.number().int().positive().max(1500000),
 })
 export const command = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("start"), ...link, scenario: id }),
+  z.object({
+    type: z.literal("start"),
+    ...link,
+    subgoalId: id.optional(),
+    stepId: id.optional(),
+    scenario: id,
+  }),
   z.object({ type: z.literal("sound"), enabled: z.boolean() }),
   z.object({ type: z.literal("save"), scenario, id: id.optional() }),
   z.object({ type: z.literal("delete"), id }),
@@ -63,7 +69,7 @@ export const command = z.discriminatedUnion("type", [
 ])
 export const requestSchema = z.object({ version: z.number().int().nonnegative(), command })
 type Command = z.infer<typeof command>
-type Link = { section: z.infer<typeof section>; itemId: string }
+type Link = { section: z.infer<typeof section>; itemId: string; subgoalId?: string; stepId?: string }
 export type Session = Link & { id: string; day: string; elapsed: number; planned: number }
 type Timer = Link & {
   id: string
@@ -76,7 +82,13 @@ type Timer = Link & {
   planned: number
   waiting: boolean
 }
-export type State = { custom: Scenario[]; selected: string; sound: boolean; timer: Timer | null }
+export type State = {
+  recent?: Link[]
+  custom: Scenario[]
+  selected: string
+  sound: boolean
+  timer: Timer | null
+}
 export const initial = (): State => ({ custom: [], selected: "classic", sound: true, timer: null })
 
 export function zoneOrUtc(input?: string) {
@@ -87,6 +99,9 @@ export function zoneOrUtc(input?: string) {
   }
 }
 
+function target({ section, itemId, subgoalId, stepId }: Link): Link {
+  return { section, itemId, ...(subgoalId ? { subgoalId } : {}), ...(stepId ? { stepId } : {}) }
+}
 function interval(
   scenario: Scenario,
   link: Link,
@@ -97,8 +112,7 @@ function interval(
 ): Timer {
   const planned = (rest ? scenario.break : scenario.work) * 60000
   return {
-    section: link.section,
-    itemId: link.itemId,
+    ...target(link),
     scenario,
     cycle,
     rest,
@@ -117,8 +131,7 @@ function record(t: Timer, at: number, rows: Session[]) {
   if (elapsed < 1) return
   rows.push({
     id: t.id,
-    section: t.section,
-    itemId: t.itemId,
+    ...target(t),
     planned: t.planned,
     elapsed,
     day: new Intl.DateTimeFormat("sv-SE", { timeZone: t.zone }).format(at),
@@ -190,6 +203,19 @@ export function apply(
       if (t) fail(409, "Already running")
       const selected = [...presets, ...state.custom].find(s => s.id === action.scenario)
       if (!selected) fail(400, "Unknown scenario")
+      if (action.itemId) {
+        const picked = target(action)
+        state.recent = [
+          picked,
+          ...(state.recent ?? []).filter(
+            r =>
+              r.section !== picked.section ||
+              r.itemId !== picked.itemId ||
+              r.subgoalId !== picked.subgoalId ||
+              r.stepId !== picked.stepId,
+          ),
+        ].slice(0, 3)
+      }
       state.selected = selected.id
       state.timer = interval(selected, action, 1, false, now, zone)
       break

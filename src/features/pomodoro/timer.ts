@@ -10,10 +10,14 @@ export interface Scenario {
   autoWork: boolean
   quotes: boolean
 }
-export interface Interval {
-  id: string
+export interface Target {
   section: Section
   itemId: string
+  subgoalId?: string
+  stepId?: string
+}
+export interface Interval extends Target {
+  id: string
   scenario: Scenario
   cycle: number
   planned: number
@@ -26,10 +30,10 @@ export interface Snapshot {
   version: number
   now: number
   presets: Scenario[]
-  state: { timer: Interval | null; selected: string; sound: boolean; custom: Scenario[] }
+  state: { recent?: Target[]; timer: Interval | null; selected: string; sound: boolean; custom: Scenario[] }
 }
 export type Action =
-  | { type: "start"; section: Section; itemId: string; scenario: string }
+  | ({ type: "start"; scenario: string } & Target)
   | { type: "pause" | "resume" | "next" | "stop" }
   | { type: "sound"; enabled: boolean }
   | { type: "save"; scenario: Omit<Scenario, "id">; id?: string }

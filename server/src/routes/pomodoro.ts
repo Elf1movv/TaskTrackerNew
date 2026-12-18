@@ -2,7 +2,7 @@ import { Router } from "express"
 import type { Prisma } from "@prisma/client"
 import { requireAuth } from "../middleware/requireAuth.js"
 import { db } from "../db.js"
-import { ownerTransaction } from "../lib/productLogic.js"
+import { fail, ownerTransaction } from "../lib/productLogic.js"
 import {
   apply,
   initial,
@@ -27,6 +27,39 @@ pomodoroRouter.use((req, res, next) => {
 })
 
 type Update = ReturnType<typeof requestSchema.parse>
+async function allowed(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  link: Extract<Update["command"], { type: "start" }>,
+) {
+  const { section, itemId: id, subgoalId, stepId } = link
+  if ((subgoalId || stepId) && (!id || section !== "goals")) return false
+  if (!id) return true
+  const where = { id, userId }
+  const select = { id: true }
+  switch (section) {
+    case "tasks":
+      return !!(await tx.task.findFirst({ where: { ...where, completed: false }, select }))
+    case "today":
+      return !!(await tx.note.findFirst({ where: { ...where, completed: false, archivedAt: null }, select }))
+    case "habits":
+      return !!(await tx.habit.findFirst({ where, select }))
+    case "goals": {
+      const goal = await tx.goal.findFirst({
+        where: { ...where, progress: { lt: 100 } },
+        select: { milestones: true, subgoals: true },
+      })
+      if (!goal) return false
+      type Step = { id: string; completed: boolean }
+      const sub = (goal.subgoals as { id: string; milestones: Step[] }[]).find(s => s.id === subgoalId)
+      if (subgoalId && (!sub || (sub.milestones.length && sub.milestones.every(m => m.completed))))
+        return false
+      return (
+        !stepId || (sub?.milestones ?? (goal.milestones as Step[])).some(m => m.id === stepId && !m.completed)
+      )
+    }
+  }
+}
 function change(userId: string, zone: string, update?: Update) {
   return ownerTransaction(userId, async tx => {
     const saved = await tx.pomodoroState.findUnique({ where: { userId } })
@@ -37,6 +70,8 @@ function change(userId: string, zone: string, update?: Update) {
     const due = state.timer?.end != null && state.timer.end <= now
     if (due) settle(state, now, rows)
     const conflict = !!update && (update.version !== version || due)
+    if (!conflict && update?.command.type === "start" && !(await allowed(tx, userId, update.command)))
+      fail(400, "Unavailable Pomodoro link")
     if (update && !conflict) apply(state, update.command, now, zone, rows, !saved)
     const changed = due || (!!update && !conflict)
     if (changed) {
@@ -94,7 +129,15 @@ pomodoroRouter.get("/history", async (req, res) => {
   }
   const rows = await db.pomodoroSession.findMany({
     where: { userId: req.userId, day: { gte: from, lte: to } },
-    select: { day: true, section: true, itemId: true, elapsed: true, planned: true },
+    select: {
+      day: true,
+      section: true,
+      itemId: true,
+      subgoalId: true,
+      stepId: true,
+      elapsed: true,
+      planned: true,
+    },
   })
   res.json(rows)
 })
