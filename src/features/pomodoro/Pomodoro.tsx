@@ -409,14 +409,16 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
                         </Button>
                       )}
                       {sound && (
-                        <button
+                        <Button
                           type="button"
-                          className="mx-auto flex min-h-8 items-center gap-2 text-xs text-muted-foreground"
+                          variant="outline"
+                          size="sm"
+                          className="self-center rounded-full border-border bg-transparent text-xs text-muted-foreground hover:bg-fill hover:text-foreground active:bg-primary-soft"
                           onClick={() => void cue("finish")}
                         >
-                          <Volume2 size={15} />
+                          <Volume2 className="size-3.5" aria-hidden />
                           {t("pomo.test")}
-                        </button>
+                        </Button>
                       )}
                       {sound && blocked && (
                         <p role="alert" className="text-xs text-destructive">
