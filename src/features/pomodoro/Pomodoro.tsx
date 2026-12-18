@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Pause, Play, Timer } from "lucide-react"
+import { Pause, Play, Timer, Volume2, VolumeX } from "lucide-react"
 import { useGoals } from "@/entities/goal"
 import { useHabits } from "@/entities/habit"
 import { useNotes } from "@/entities/note"
@@ -7,6 +7,7 @@ import { useTasks } from "@/entities/task"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/shared/ui/dialog"
+import { useChime } from "./useChime"
 import { advance, duration, left, readTimer, sections, start, type Interval } from "./timer"
 
 export function Pomodoro({ userId, path }: { userId: string; path: string }) {
@@ -17,6 +18,7 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
   const { habits } = useHabits()
   const section = sections.find(name => path.split("/")[1] === name)
   const key = "mytracker:pomodoro:" + userId
+  const { sound, toggle, arm, finish } = useChime(key)
   const [timer, setTimer] = useState(() => readTimer(key))
   const [now, setNow] = useState(Date.now)
   const [openPath, setOpenPath] = useState("")
@@ -36,12 +38,15 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
   }, [key])
 
   useEffect(() => {
-    if (!timer?.end || !section) return
+    if (!timer?.end) return
     const end = timer.end
     function update() {
       const current = Date.now()
       setNow(current)
-      if (current >= end) window.clearInterval(id)
+      if (current >= end) {
+        window.clearInterval(id)
+        finish(end)
+      }
     }
     const id = window.setInterval(update, 1000)
     document.addEventListener("visibilitychange", update)
@@ -50,7 +55,7 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
       window.clearInterval(id)
       document.removeEventListener("visibilitychange", update)
     }
-  }, [timer, section])
+  }, [timer, finish])
 
   if (!section) return null
   const rest = timer?.rest ?? false
@@ -110,7 +115,20 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
       </DialogTrigger>
       {open && (
         <DialogContent className="max-w-[min(350px,calc(100%-2rem))] gap-3 rounded-xl p-4 sm:max-w-[350px]">
-          <DialogTitle className="border-b pb-3 text-[17px] font-bold">{t("pomo.title")}</DialogTitle>
+          <div className="flex items-center justify-between border-b pb-2 pr-8">
+            <DialogTitle className="text-[17px] font-bold">{t("pomo.title")}</DialogTitle>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t("pomo.sound")}
+              title={t("pomo.sound")}
+              aria-pressed={sound}
+              onClick={() => toggle(timer?.end ?? null)}
+            >
+              {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
+            </Button>
+          </div>
           <DialogDescription className="sr-only">{t("pomo.description")}</DialogDescription>
           <div className="relative mx-auto grid size-[172px] place-content-center text-center">
             <svg
@@ -168,6 +186,7 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
                 variant="outline"
                 className="min-h-11 flex-1"
                 onClick={() => {
+                  arm(null, false)
                   save(null)
                   setOpen(false)
                 }}
@@ -183,7 +202,9 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
                   setNow(time)
                   return
                 }
-                save(timer ? advance(timer, time) : start(section, itemId, false, time))
+                const next = timer ? advance(timer, time) : start(section, itemId, false, time)
+                arm(next.end, !timer || !remaining)
+                save(next)
                 if (!timer || !remaining) setOpen(false)
               }}
             >

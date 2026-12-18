@@ -63,6 +63,7 @@ export const ru: Record<keyof typeof en, string> = {
   "common.delete": "Удалить",
   "common.clear": "Очистить",
 
+  "pomo.sound": "Звук таймера",
   "pomo.title": "Помодоро",
   "pomo.description": "25 минут работы, 5 минут отдыха.",
   "pomo.start": "Начать фокус",

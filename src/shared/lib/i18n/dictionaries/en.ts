@@ -61,6 +61,7 @@ export const en = {
   "common.delete": "Delete",
   "common.clear": "Clear",
 
+  "pomo.sound": "Timer sound",
   "pomo.title": "Pomodoro",
   "pomo.description": "25 minutes of focus, 5 minutes of rest.",
   "pomo.start": "Start focus",

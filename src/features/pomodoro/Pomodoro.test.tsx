@@ -15,6 +15,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
   vi.useRealTimers()
   localStorage.clear()
 })
@@ -83,4 +84,56 @@ it("preserves sub-second precision on pause and handles malformed storage", () =
   expect(left(advance(paused, 5000), 6000)).toBe(1500000 - 2234)
   localStorage.setItem("bad", "{")
   expect(readTimer("bad")).toBeNull()
+})
+
+const toneStart = vi.fn()
+class TestAudio {
+  state = "running"
+  currentTime = 0
+  close = async () => {}
+  createOscillator() {
+    return { frequency: { value: 0 }, start: toneStart, stop: vi.fn(), connect: vi.fn() }
+  }
+  createGain() {
+    return {
+      gain: {
+        setValueAtTime: vi.fn(),
+        linearRampToValueAtTime: vi.fn(),
+        exponentialRampToValueAtTime: vi.fn(),
+      },
+      connect: vi.fn(),
+    }
+  }
+}
+
+it("plays two start tones and one finish chord even when the timer is hidden in Calendar", () => {
+  vi.useFakeTimers()
+  vi.stubGlobal("AudioContext", TestAudio)
+  toneStart.mockClear()
+  const app = render(view("/today"))
+  fireEvent.click(screen.getByRole("button", { name: "Pomodoro" }))
+  fireEvent.click(screen.getByText("Start focus"))
+  expect(toneStart).toHaveBeenCalledTimes(2)
+  app.rerender(view("/calendar"))
+  act(() => vi.advanceTimersByTime(1501000))
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"))
+  })
+  expect(toneStart).toHaveBeenCalledTimes(5)
+})
+
+it("remembers a muted timer and never sounds in a second tab", () => {
+  vi.useFakeTimers()
+  vi.stubGlobal("AudioContext", TestAudio)
+  toneStart.mockClear()
+  const app = render(view("/today"))
+  fireEvent.click(screen.getByRole("button", { name: "Pomodoro" }))
+  fireEvent.click(screen.getByRole("button", { name: "Timer sound" }))
+  fireEvent.click(screen.getByText("Start focus"))
+  app.unmount()
+  render(view("/today"))
+  act(() => vi.advanceTimersByTime(1501000))
+  fireEvent.click(screen.getByRole("button", { name: /00:00/ }))
+  expect(screen.getByRole("button", { name: "Timer sound" }).getAttribute("aria-pressed")).toBe("false")
+  expect(toneStart).not.toHaveBeenCalled()
 })
