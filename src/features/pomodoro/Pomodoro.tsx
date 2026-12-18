@@ -7,6 +7,8 @@ import { useTasks } from "@/entities/task"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/shared/ui/dialog"
+import { Statistics } from "./Statistics"
+import { recordFocus } from "./history"
 import { useChime } from "./useChime"
 import { advance, duration, left, readTimer, sections, start, type Interval } from "./timer"
 
@@ -25,6 +27,8 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
   const open = path === openPath
   const setOpen = (value: boolean) => setOpenPath(value ? path : "")
   const [itemId, setItemId] = useState("")
+  const [statistics, setStatistics] = useState(false)
+  const [historyFailed, setHistoryFailed] = useState(false)
   const [localOnly, setLocalOnly] = useState(false)
 
   useEffect(() => {
@@ -39,12 +43,15 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
 
   useEffect(() => {
     if (!timer?.end) return
+    const running = timer
     const end = timer.end
     function update() {
       const current = Date.now()
       setNow(current)
       if (current >= end) {
         window.clearInterval(id)
+        document.removeEventListener("visibilitychange", update)
+        if (!recordFocus(userId, running, current)) setHistoryFailed(true)
         finish(end)
       }
     }
@@ -55,7 +62,7 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
       window.clearInterval(id)
       document.removeEventListener("visibilitychange", update)
     }
-  }, [timer, finish])
+  }, [timer, finish, userId])
 
   if (!section) return null
   const rest = timer?.rest ?? false
@@ -76,6 +83,8 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
       : t(paused ? "pomo.resume" : "pomo.pause")
 
   function save(next: Interval | null) {
+    if (timer && (!next || next.id !== timer.id) && !recordFocus(userId, timer, Date.now()))
+      setHistoryFailed(true)
     try {
       if (next) localStorage.setItem(key, JSON.stringify(next))
       else localStorage.removeItem(key)
@@ -93,6 +102,7 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
       onOpenChange={value => {
         if (value)
           setItemId(section === "habits" ? (habits.find(h => path === "/habits/" + h.id)?.id ?? "") : "")
+        if (value) setStatistics(false)
         setOpen(value)
       }}
     >
@@ -130,88 +140,109 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
             </Button>
           </div>
           <DialogDescription className="sr-only">{t("pomo.description")}</DialogDescription>
-          <div className="relative mx-auto grid size-[172px] place-content-center text-center">
-            <svg
-              aria-hidden="true"
-              className="absolute inset-0 -rotate-90"
-              viewBox="0 0 172 172"
-              fill="none"
-              strokeWidth="7"
-            >
-              <circle cx="86" cy="86" r="79" stroke="var(--fill)" />
-              <circle
-                cx="86"
-                cy="86"
-                r="79"
-                className="stroke-primary"
-                pathLength="100"
-                strokeDasharray="100"
-                strokeDashoffset={100 * (1 - remaining / duration(rest))}
-              />
-            </svg>
-            <strong className="text-4xl font-bold tracking-tight tabular-nums">{clock}</strong>
-            <span className="text-sm text-muted-foreground" role="status">
-              {status}
-            </span>
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-fill p-1">
+            {[false, true].map(value => (
+              <button
+                type="button"
+                key={String(value)}
+                aria-pressed={statistics === value}
+                onClick={() => setStatistics(value)}
+                className="min-h-9 rounded-md text-sm font-bold text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-card"
+              >
+                {t(value ? "pomo.stats" : "pomo.timer")}
+              </button>
+            ))}
           </div>
-          {timer ? (
-            <p className="text-center text-sm text-muted-foreground [overflow-wrap:anywhere]">
-              {items[timer.section].find(item => item.id === timer.itemId)?.title ?? t("pomo.none")}
-            </p>
+          {statistics ? (
+            <Statistics userId={userId} items={items} failed={historyFailed} />
           ) : (
-            <label className="grid min-w-0 gap-1.5 text-sm font-bold">
-              {t(`pomo.${section}`)}
-              <select
-                value={itemId}
-                onChange={event => setItemId(event.target.value)}
-                className="h-11 w-full min-w-0 rounded-lg border bg-input-background px-2 text-base font-normal"
-              >
-                <option value="">{t("pomo.none")}</option>
-                {(section === "today" ? notes.filter(note => !note.archivedAt) : items[section]).map(item => (
-                  <option key={item.id} value={item.id}>
-                    {item.title}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <>
+              <div className="relative mx-auto grid size-[172px] place-content-center text-center">
+                <svg
+                  aria-hidden="true"
+                  className="absolute inset-0 -rotate-90"
+                  viewBox="0 0 172 172"
+                  fill="none"
+                  strokeWidth="7"
+                >
+                  <circle cx="86" cy="86" r="79" stroke="var(--fill)" />
+                  <circle
+                    cx="86"
+                    cy="86"
+                    r="79"
+                    className="stroke-primary"
+                    pathLength="100"
+                    strokeDasharray="100"
+                    strokeDashoffset={100 * (1 - remaining / duration(rest))}
+                  />
+                </svg>
+                <strong className="text-4xl font-bold tracking-tight tabular-nums">{clock}</strong>
+                <span className="text-sm text-muted-foreground" role="status">
+                  {status}
+                </span>
+              </div>
+              {timer ? (
+                <p className="text-center text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                  {items[timer.section].find(item => item.id === timer.itemId)?.title ?? t("pomo.none")}
+                </p>
+              ) : (
+                <label className="grid min-w-0 gap-1.5 text-sm font-bold">
+                  {t(`pomo.${section}`)}
+                  <select
+                    value={itemId}
+                    onChange={event => setItemId(event.target.value)}
+                    className="h-11 w-full min-w-0 rounded-lg border bg-input-background px-2 text-base font-normal"
+                  >
+                    <option value="">{t("pomo.none")}</option>
+                    {(section === "today" ? notes.filter(note => !note.archivedAt) : items[section]).map(
+                      item => (
+                        <option key={item.id} value={item.id}>
+                          {item.title}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </label>
+              )}
+              {localOnly && (
+                <p role="alert" className="text-sm text-muted-foreground">
+                  {t("pomo.localOnly")}
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {timer && (
+                  <Button
+                    variant="outline"
+                    className="min-h-11 flex-1"
+                    onClick={() => {
+                      arm(null, false)
+                      save(null)
+                      setOpen(false)
+                    }}
+                  >
+                    {t("pomo.stop")}
+                  </Button>
+                )}
+                <Button
+                  className="min-h-11 flex-1"
+                  onClick={() => {
+                    const time = Date.now()
+                    if (timer && remaining > 0 && !left(timer, time)) {
+                      setNow(time)
+                      return
+                    }
+                    const next = timer ? advance(timer, time) : start(section, itemId, false, time)
+                    arm(next.end, !timer || !remaining)
+                    save(next)
+                    if (!timer || !remaining) setOpen(false)
+                  }}
+                >
+                  {timer && remaining && !paused ? <Pause size={16} /> : <Play size={16} />}
+                  {action}
+                </Button>
+              </div>
+            </>
           )}
-          {localOnly && (
-            <p role="alert" className="text-sm text-muted-foreground">
-              {t("pomo.localOnly")}
-            </p>
-          )}
-          <div className="flex flex-wrap gap-2">
-            {timer && (
-              <Button
-                variant="outline"
-                className="min-h-11 flex-1"
-                onClick={() => {
-                  arm(null, false)
-                  save(null)
-                  setOpen(false)
-                }}
-              >
-                {t("pomo.stop")}
-              </Button>
-            )}
-            <Button
-              className="min-h-11 flex-1"
-              onClick={() => {
-                const time = Date.now()
-                if (timer && remaining > 0 && !left(timer, time)) {
-                  setNow(time)
-                  return
-                }
-                const next = timer ? advance(timer, time) : start(section, itemId, false, time)
-                arm(next.end, !timer || !remaining)
-                save(next)
-                if (!timer || !remaining) setOpen(false)
-              }}
-            >
-              {timer && remaining && !paused ? <Pause size={16} /> : <Play size={16} />}
-              {action}
-            </Button>
-          </div>
         </DialogContent>
       )}
     </Dialog>

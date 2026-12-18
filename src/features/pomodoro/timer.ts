@@ -1,7 +1,10 @@
+import { generateId } from "@/shared/lib/id"
+
 export const sections = ["today", "tasks", "goals", "habits"] as const
 export type Section = (typeof sections)[number]
 
 export interface Interval {
+  id?: string
   section: Section
   itemId: string
   rest: boolean
@@ -13,10 +16,10 @@ export const duration = (rest: boolean) => (rest ? 5 : 25) * 60_000
 
 export function start(section: Section, itemId: string, rest: boolean, now: number): Interval {
   const remaining = duration(rest)
-  return { section, itemId, rest, end: now + remaining, remaining }
+  return { id: generateId(), section, itemId, rest, end: now + remaining, remaining }
 }
 
-// Expiry is derived from one deadline. No background tab writes a second completion.
+// A suspended tab can derive elapsed time from the same deadline on return.
 export function left(timer: Interval, now: number) {
   return timer.end === null ? timer.remaining : Math.max(0, Math.min(timer.remaining, timer.end - now))
 }
@@ -32,6 +35,7 @@ export function readTimer(key: string): Interval | null {
     const value = JSON.parse(localStorage.getItem(key) ?? "null")
     if (
       value &&
+      (value.id === undefined || typeof value.id === "string") &&
       sections.includes(value.section) &&
       typeof value.itemId === "string" &&
       typeof value.rest === "boolean" &&
