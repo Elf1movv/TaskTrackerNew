@@ -1,0 +1,86 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { LanguageProvider } from "@/shared/lib/i18n"
+import { Pomodoro } from "./Pomodoro"
+import { advance, left, readTimer, start } from "./timer"
+
+vi.mock("@/entities/note", () => ({ useNotes: () => ({ notes: [{ id: "n", title: "Write" }] }) }))
+vi.mock("@/entities/task", () => ({ useTasks: () => ({ tasks: [{ id: "t", title: "Read" }] }) }))
+vi.mock("@/entities/goal", () => ({ useGoals: () => ({ goals: [{ id: "g", title: "Learn" }] }) }))
+vi.mock("@/entities/habit", () => ({ useHabits: () => ({ habits: [{ id: "h", title: "Walk" }] }) }))
+
+beforeEach(() => {
+  localStorage.clear()
+  localStorage.setItem("mytracker-language", "en")
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  localStorage.clear()
+})
+const view = (path: string, user = "one") => (
+  <LanguageProvider>
+    <Pomodoro key={user} userId={user} path={path} />
+  </LanguageProvider>
+)
+
+it.each([
+  ["/today", "Write"],
+  ["/tasks", "Read"],
+  ["/goals", "Learn"],
+  ["/habits", "Walk"],
+])("offers a contextual link on %s", (path, title) => {
+  render(view(path))
+  fireEvent.click(screen.getByRole("button", { name: "Pomodoro" }))
+  expect(screen.getByRole("option", { name: title })).toBeTruthy()
+  expect(screen.getByRole("option", { name: "No link" })).toBeTruthy()
+})
+
+it("keeps the active link across navigation, reload and calendar, and scopes it by user", () => {
+  vi.useFakeTimers()
+  const app = render(view("/tasks"))
+  fireEvent.click(screen.getByRole("button", { name: "Pomodoro" }))
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "t" } })
+  fireEvent.click(screen.getByRole("button", { name: "Start focus" }))
+  expect(localStorage.getItem("mytracker:pomodoro:one")).not.toContain("Read")
+  app.rerender(view("/calendar"))
+  expect(screen.queryByRole("button")).toBeNull()
+  act(() => vi.advanceTimersByTime(60000))
+  app.rerender(view("/today", "two"))
+  expect(screen.getByRole("button", { name: "Pomodoro" })).toBeTruthy()
+  app.rerender(view("/goals"))
+  fireEvent.click(screen.getByRole("button", { name: /24:00/ }))
+  expect(screen.getByText("Read")).toBeTruthy()
+  fireEvent.click(screen.getByText("Pause"))
+  act(() => vi.advanceTimersByTime(10000))
+  expect(screen.getByText("Paused")).toBeTruthy()
+  fireEvent.click(screen.getByText("Resume"))
+  fireEvent.click(screen.getByText("Stop"))
+  expect(readTimer("mytracker:pomodoro:one")).toBeNull()
+})
+
+it("reflects another tab and waits at zero until the next interval is started", () => {
+  vi.useFakeTimers()
+  render(view("/today"))
+  const key = "mytracker:pomodoro:one"
+  localStorage.setItem(key, JSON.stringify(start("today", "", false, Date.now() - 1499000)))
+  act(() => {
+    window.dispatchEvent(new StorageEvent("storage", { key }))
+  })
+  act(() => vi.advanceTimersByTime(6000))
+  fireEvent.click(screen.getByRole("button", { name: /00:00/ }))
+  fireEvent.click(screen.getByRole("button", { name: "Break · 5 min" }))
+  expect(screen.getByRole("button", { name: /05:00/ })).toBeTruthy()
+  localStorage.removeItem(key)
+  act(() => {
+    window.dispatchEvent(new StorageEvent("storage", { key }))
+  })
+  expect(screen.getByRole("button", { name: "Pomodoro" })).toBeTruthy()
+})
+
+it("preserves sub-second precision on pause and handles malformed storage", () => {
+  const paused = advance(start("tasks", "", false, 0), 1234)
+  expect(left(advance(paused, 5000), 6000)).toBe(1500000 - 2234)
+  localStorage.setItem("bad", "{")
+  expect(readTimer("bad")).toBeNull()
+})

@@ -8,10 +8,10 @@ import { BrandMark } from "@/shared/ui/brand-mark"
 // On phones it also carries the logo (the desktop sidebar has its own).
 export function TopBar({ children }: { children: ReactNode }) {
   return (
-    <div className="sticky top-0 z-30 flex h-[60px] items-center gap-2 border-b border-border/60 bg-background/90 px-4 backdrop-blur md:h-[68px] md:px-6">
+    <div className="group/topbar sticky top-0 z-30 flex h-[60px] items-center gap-2 border-b border-border/60 bg-background/90 px-4 backdrop-blur md:h-[68px] md:px-6">
       <div className="flex flex-1 items-center gap-2.5 md:invisible">
         <BrandMark size={30} iconSize={16} radius={9} />
-        <span className="text-body font-bold">MyTracker</span>
+        <span className="text-body font-bold max-[375px]:group-has-[[data-pomodoro-active]]/topbar:hidden">MyTracker</span>
       </div>
       <div className="flex items-center gap-2">{children}</div>
     </div>

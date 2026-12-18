@@ -13,6 +13,7 @@ import { useSession } from "@/shared/lib/auth"
 import { markOnline, markStartedOffline } from "@/shared/lib/pwa"
 import { clearAllCaches, readLastUser, saveLastUser, setCacheUser } from "@/shared/lib/storage"
 import { usePushSync } from "@/features/notifications/push"
+import { Pomodoro } from "@/features/pomodoro"
 import { FeedbackBanner } from "@/widgets/feedback"
 import { OnboardingRoot, useOnboarding } from "@/widgets/onboarding"
 import { MobileNav, SidebarNav } from "@/widgets/navigation"
@@ -102,6 +103,7 @@ export function RootLayout() {
                           iPhone home-indicator strip under it (MobileNav). */}
                       <main className="flex-1 overflow-y-auto pb-[calc(4rem+max(0px,calc(env(safe-area-inset-bottom)-20px)))] md:pb-0">
                         <TopBar>
+                          <Pomodoro key={user.id} userId={user.id} path={location.pathname} />
                           {/* Today already includes its own reminders view. */}
                           {location.pathname !== "/today" && <ReminderBell />}
                           <SettingsPanel email={user.email} onRestartOnboarding={onboarding.restart} />
