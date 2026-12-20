@@ -15,7 +15,7 @@ import {
 import { BrandMark } from "@/shared/ui/brand-mark"
 import { useIsMobile } from "@/shared/ui/use-mobile"
 import type { WeeklyActivityPoint } from "@/shared/ui/weekly-activity-chart"
-import { NAV_ITEMS } from "../model/navItems"
+import { groups } from "../model/navItems"
 
 // The chart library (Recharts) is a big part of the code and the sidebar is
 // desktop-only — phones never download it (speed iteration 2026-11-18).
@@ -63,7 +63,7 @@ export function SidebarNav() {
   }
 
   return (
-    <aside className="hidden md:flex w-[264px] shrink-0 flex-col bg-sidebar border-r border-sidebar-border px-4 py-6">
+    <aside className="hidden md:flex w-[264px] shrink-0 flex-col overflow-y-auto bg-sidebar border-r border-sidebar-border px-4 py-6">
       <div className="flex items-center gap-3 px-2 pt-1 pb-7">
         <BrandMark size={36} iconSize={20} radius={10} />
         <div className="flex flex-col">
@@ -76,22 +76,29 @@ export function SidebarNav() {
       </div>
 
       <nav className="flex flex-col gap-0.5">
-        {NAV_ITEMS.map(({ path, labelKey, Icon }) => (
-          <NavLink
-            key={path}
-            to={path}
-            className={({ isActive }) =>
-              `flex h-10 items-center gap-3 rounded-md px-3 text-body transition-colors ${
-                isActive ? "bg-primary-soft text-primary font-semibold" : "text-muted-foreground font-medium"
-              }`
-            }
-          >
-            <Icon size={18} strokeWidth={1.75} />
-            <span className="flex-1">{t(labelKey)}</span>
-            {badgeCounts[path] !== undefined && (
-              <span className="text-xs font-semibold text-tertiary">{badgeCounts[path]}</span>
-            )}
-          </NavLink>
+        {groups.map(group => (
+          <div key={group.label}>
+            <div className="px-3 py-2 text-meta font-semibold text-tertiary">{t(group.label)}</div>
+            {group.items.map(({ path, labelKey, Icon }) => (
+              <NavLink
+                key={path}
+                to={path}
+                className={({ isActive }) =>
+                  `flex h-10 items-center gap-3 rounded-md px-3 text-body transition-colors ${
+                    isActive
+                      ? "bg-primary-soft text-primary font-semibold"
+                      : "text-muted-foreground font-medium"
+                  }`
+                }
+              >
+                <Icon size={18} strokeWidth={1.75} />
+                <span className="flex-1">{t(labelKey)}</span>
+                {badgeCounts[path] !== undefined && (
+                  <span className="text-xs font-semibold text-tertiary">{badgeCounts[path]}</span>
+                )}
+              </NavLink>
+            ))}
+          </div>
         ))}
       </nav>
 

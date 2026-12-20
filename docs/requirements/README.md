@@ -101,6 +101,9 @@
 - [15. PWA](./15.%20PWA.md)
   - [15.01. Install & Offline-FRONTEND](./15.%20PWA/15.01.%20Install%20%26%20Offline-FRONTEND.md)
     (без BACKEND — своих серверных методов нет)
+- [16. Сон](./16.%20Sleep.md)
+  - [Ввод и графики](./16.%20Sleep/16.01.%20Sleep-FRONTEND.md)
+  - [Хранение и API](./16.%20Sleep/16.01.%20Sleep-BACKEND.md)
 
 Дерево полностью покрывает текущий функционал приложения (обновлено
 2026-09-22 — сущность `Reminder` получила поле `'priority'`

@@ -142,6 +142,11 @@ export const ru: Record<keyof typeof en, string> = {
   "nav.goals": "Цели",
   "nav.habits": "Привычки",
   "nav.calendar": "Календарь",
+  "nav.sleep": "Сон",
+  "nav.more": "Ещё",
+  "nav.sections": "Все разделы",
+  "nav.planning": "Планирование",
+  "nav.trackers": "Трекеры",
 
   "sidebar.statChartLabel": "Активность за неделю",
   "sidebar.statChartValueLabel": "Выполнено",
@@ -462,10 +467,8 @@ export const ru: Record<keyof typeof en, string> = {
   "toast.deleteFailed": "Не удалось удалить. Попробуйте ещё раз.",
   "toast.reorderFailed": "Не удалось сохранить новый порядок. Попробуйте ещё раз.",
 
-  "reminders.tasksDueSoon":
-    "{count} задача со сроком|{count} задачи со сроком|{count} задач со сроком",
-  "reminders.goalsDueSoon":
-    "{count} цель со сроком|{count} цели со сроком|{count} целей со сроком",
+  "reminders.tasksDueSoon": "{count} задача со сроком|{count} задачи со сроком|{count} задач со сроком",
+  "reminders.goalsDueSoon": "{count} цель со сроком|{count} цели со сроком|{count} целей со сроком",
 
   "auth.email": "Почта",
   "auth.password": "Пароль",

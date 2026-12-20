@@ -1,4 +1,7 @@
-import { useState, type ReactNode } from "react"
+import { useMemo, useState, type ReactNode } from "react"
+import { useSleep } from "@/entities/sleep"
+import { useLocalDay } from "@/shared/lib/date"
+import { TodaySleep } from "./components/TodaySleep"
 import { GripVertical, Plus, SlidersHorizontal, Target } from "lucide-react"
 import { GoalForm } from "@/features/goal-form"
 import { useDragItem, useDropTarget } from "@/shared/lib/dnd"
@@ -31,17 +34,23 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
   const [draftOrder, setDraftOrder] = useState<DesktopTodayBlock[] | null>(null)
   const [addingNote, setAddingNote] = useState(false)
   const [addingGoal, setAddingGoal] = useState(false)
-  const order = draftOrder ?? layout.order
+  const sleep = useSleep(useLocalDay())
+  const order = useMemo(
+    () => (draftOrder ?? layout.order).filter(b => b !== "sleep" || sleep.showToday),
+    [draftOrder, layout.order, sleep.showToday],
+  )
   const descriptionOpen = draftOrder !== null || layout.descriptionOpen
   const { boardRef, pageSize } = useNotebookCapacity(descriptionOpen, order)
-  const summaryOrder = order.filter(block => block !== "habits")
+  const summaryOrder = order.filter(block => block !== "habits" && block !== "sleep")
+  const wide = order.filter(block => block === "habits" || block === "sleep")
   const visibleOrder = descriptionOpen
     ? order
-    : order[0] === "habits"
-      ? (["habits", ...summaryOrder] as const)
-      : ([...summaryOrder, "habits"] as const)
+    : order[0] === "habits" || order[0] === "sleep"
+      ? [wide[0], ...summaryOrder, ...wide.slice(1)]
+      : [...summaryOrder, ...wide]
 
   const titles = {
+    sleep: t("nav.sleep"),
     notes: t("notes.title"),
     reminders: t("reminderSummary.title"),
     goals: t("goals.title"),
@@ -52,6 +61,7 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
     t("today.desktop.slotTopRight"),
     t("today.desktop.slotBottomRight"),
     t("today.desktop.slotBottom"),
+    ...(sleep.showToday ? [language === "ru" ? "Внизу, второй ряд" : "Bottom, second row"] : []),
   ]
 
   function save(next: DesktopTodayLayout) {
@@ -76,6 +86,7 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
   }
 
   const blocks = {
+    sleep: <TodaySleep sleep={sleep} desktop />,
     notes: (
       <NotesCard
         notebook={{
@@ -142,7 +153,7 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
             data-today-arrange
             aria-expanded={draftOrder !== null}
             onClick={() => {
-              setDraftOrder(draftOrder ? null : layout.order)
+              setDraftOrder(draftOrder ? null : order)
             }}
           >
             <SlidersHorizontal size={16} />

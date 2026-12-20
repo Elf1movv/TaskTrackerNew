@@ -22,6 +22,7 @@ import { notesRouter } from "./routes/notes.js"
 import { pomodoroRouter } from "./routes/pomodoro.js"
 import { plansRouter } from "./routes/plans.js"
 import { tasksRouter } from "./routes/tasks.js"
+import { sleepRouter } from "./routes/sleep.js"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -106,6 +107,7 @@ export function createApp() {
   app.use("/api/pomodoro", express.json({ limit: DEFAULT_JSON_LIMIT }), pomodoroRouter)
   app.use("/api/plans", express.json({ limit: DEFAULT_JSON_LIMIT }), plansRouter)
   app.use("/api/tasks", express.json({ limit: DEFAULT_JSON_LIMIT }), tasksRouter)
+  app.use("/api/sleep", express.json({ limit: DEFAULT_JSON_LIMIT }), sleepRouter)
   app.use("/api/goals", express.json({ limit: DEFAULT_JSON_LIMIT }), goalsRouter)
   app.use("/api/habits", express.json({ limit: DEFAULT_JSON_LIMIT }), habitsRouter)
   app.use("/api/habit-groups", express.json({ limit: DEFAULT_JSON_LIMIT }), habitGroupsRouter)

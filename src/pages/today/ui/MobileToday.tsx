@@ -1,5 +1,7 @@
 import { useId, useState, type ReactNode } from "react"
-import { Bell, ChevronDown, Plus, Repeat, StickyNote, Target, type LucideIcon } from "lucide-react"
+import { Bell, ChevronDown, Moon, Plus, Repeat, StickyNote, Target, type LucideIcon } from "lucide-react"
+import { useSleep } from "@/entities/sleep"
+import { TodaySleep } from "./components/TodaySleep"
 import { HabitForm } from "@/features/habit-form"
 import { NoteForm } from "@/features/note-form"
 import { GoalForm } from "@/features/goal-form"
@@ -107,6 +109,8 @@ export function MobileToday({
   const { goals, reminders, remindersLoaded } = useTodayContext()
   const { habits: allHabits } = useHabits()
   const today = useLocalDay()
+  const sleep = useSleep(today)
+  const visible = layout.order.filter(block => block !== "sleep" || sleep.showToday)
   const reference = new Date(today + "T12:00:00")
   const habits = selectHabitsOnDay(allHabits, reference)
   const offline = useIsOffline()
@@ -118,7 +122,7 @@ export function MobileToday({
   const [defaultMode, setDefaultMode] = useState<TodayFocusMode>()
   if (!defaultMode && remindersLoaded) setDefaultMode(reminderCount > 0 ? "reminders" : "goals")
   const mode = layout.focusMode ?? defaultMode ?? "goals"
-  const firstOpen = layout.order.find(isOpen)
+  const firstOpen = visible.find(block => block !== "sleep" && isOpen(block))
   const addKind =
     firstOpen === "notes"
       ? "note"
@@ -206,11 +210,12 @@ export function MobileToday({
 
   const done = habits.filter(habit => hasCompletion(habit, today)).length
   const titles = {
+    sleep: t("nav.sleep"),
     notes: t("notes.title"),
     focus: t(mode === "goals" ? "goalProgress.title" : "reminderSummary.title"),
     habits: t("habits.sectionLabel"),
   }
-  const icons = { notes: StickyNote, focus: mode === "goals" ? Target : Bell, habits: Repeat }
+  const icons = { notes: StickyNote, focus: mode === "goals" ? Target : Bell, habits: Repeat, sleep: Moon }
   return (
     <div data-mobile-today className="mx-auto max-w-lg space-y-3 px-3 py-3">
       <div className="grid gap-3">
@@ -226,7 +231,7 @@ export function MobileToday({
             <Plus size={18} />
             {t(addLabels[addKind])}
           </Button>
-        ) : (
+        ) : sleep.showToday && isOpen("sleep") ? null : (
           <p
             data-today-empty-action
             className="rounded-lg border border-border bg-card p-3 text-sm text-muted-foreground"
@@ -237,7 +242,7 @@ export function MobileToday({
       </div>
       {children}
       <PointerSortList className="space-y-3" onMove={moveBlock}>
-        {layout.order.map(block => (
+        {visible.map(block => (
           <MobileTodayBlock
             key={block}
             block={block}
@@ -252,7 +257,9 @@ export function MobileToday({
             }
             onToggle={() => toggleBlock(block)}
           >
-            {block === "notes" ? (
+            {block === "sleep" ? (
+              <TodaySleep sleep={sleep} />
+            ) : block === "notes" ? (
               <NotesCard embedded createdNoteId={savedNoteId} />
             ) : block === "focus" ? (
               renderFocus()

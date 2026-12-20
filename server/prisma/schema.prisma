@@ -211,6 +211,8 @@ model Feedback {
 // Better Auth's Prisma adapter expects.
 model User {
   pomodoroState PomodoroState?
+  sleepEntries SleepEntry[]
+  sleepGoal SleepGoal?
   pomodoroSessions PomodoroSession[]
   id                String       @id
   name              String
@@ -397,6 +399,29 @@ model PushSent {
 
   @@unique([userId, key])
   @@index([sentAt])
+}
+
+model SleepGoal {
+  userId String @id
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goalMinutes Int?
+}
+
+model SleepEntry {
+  id String @id
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startAt DateTime
+  endAt DateTime?
+  startZone String
+  endZone String
+  kind String
+  quality Int?
+  comment String
+  goalMinutes Int?
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, startAt])
 }
 
 model PomodoroState {

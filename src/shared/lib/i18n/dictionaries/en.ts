@@ -140,6 +140,11 @@ export const en = {
   "nav.goals": "Goals",
   "nav.habits": "Habits",
   "nav.calendar": "Calendar",
+  "nav.sleep": "Sleep",
+  "nav.more": "More",
+  "nav.sections": "All sections",
+  "nav.planning": "Planning",
+  "nav.trackers": "Trackers",
 
   "sidebar.statChartLabel": "Weekly activity",
   "sidebar.statChartValueLabel": "Done",

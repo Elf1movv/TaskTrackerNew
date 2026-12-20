@@ -1,4 +1,4 @@
-export const todayBlocks = ["notes", "focus", "habits"] as const
+export const todayBlocks = ["notes", "focus", "habits", "sleep"] as const
 export type TodayBlock = (typeof todayBlocks)[number]
 export type TodayFocusMode = "goals" | "reminders"
 export type TodayHabitView = "grid" | "list"

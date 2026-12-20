@@ -77,6 +77,10 @@ const TasksPage = lazyPage(
   () => import("@/pages/tasks"),
   m => m.TasksPage,
 )
+const SleepPage = lazyPage(
+  () => import("@/pages/sleep"),
+  m => m.SleepPage,
+)
 const TodayPage = lazyPage(
   () => import("@/pages/today"),
   m => m.TodayPage,
@@ -114,6 +118,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <Navigate to="/today" replace /> },
           { path: "today", element: page(TodayPage) },
+          { path: "sleep", element: page(SleepPage) },
           { path: "tasks", element: page(TasksPage) },
           { path: "goals", element: page(GoalsPage) },
           { path: "habits", element: page(HabitsPage) },

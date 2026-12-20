@@ -71,8 +71,11 @@ export function RootLayout() {
     // Logged out or the session expired: no copy of anyone's data stays on
     // the device (shared/lib/storage/collectionCache.ts).
     clearAllCaches()
-    const opensReminder = location.pathname === "/calendar" && new URLSearchParams(location.search).has("reminder")
-    const login = opensReminder ? "/login?" + new URLSearchParams({ next: location.pathname + location.search }) : "/login"
+    const opensReminder =
+      location.pathname === "/calendar" && new URLSearchParams(location.search).has("reminder")
+    const login = opensReminder
+      ? "/login?" + new URLSearchParams({ next: location.pathname + location.search })
+      : "/login"
     return <Navigate to={login} replace />
   }
   const user = session ? { id: session.user.id, email: session.user.email } : lastUser!
@@ -87,7 +90,7 @@ export function RootLayout() {
     // LanguageProvider (in AppProviders, an ancestor of this component) is
     // still above these — usePersistedCollection's error toasts call
     // useLanguage() to translate, and need it as an ancestor.
-    <TaskProvider>
+    <TaskProvider key={user.id}>
       <PlanProvider>
         <NoteProvider>
           <GoalProvider>
