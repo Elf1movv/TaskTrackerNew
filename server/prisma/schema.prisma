@@ -212,6 +212,7 @@ model Feedback {
 model User {
   pomodoroState PomodoroState?
   sleepEntries SleepEntry[]
+  moodEntries MoodEntry[]
   sleepGoal SleepGoal?
   pomodoroSessions PomodoroSession[]
   id                String       @id
@@ -399,6 +400,20 @@ model PushSent {
 
   @@unique([userId, key])
   @@index([sentAt])
+}
+
+model MoodEntry {
+  id String @id
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recordedAt DateTime
+  timeZone String
+  score Int
+  factors String[]
+  comment String
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, recordedAt])
 }
 
 model SleepGoal {

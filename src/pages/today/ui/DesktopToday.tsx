@@ -1,5 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react"
 import { useSleep } from "@/entities/sleep"
+import { useMood } from "@/entities/mood"
+import { TodayMood } from "./components/TodayMood"
 import { useLocalDay } from "@/shared/lib/date"
 import { TodaySleep } from "./components/TodaySleep"
 import { GripVertical, Plus, SlidersHorizontal, Target } from "lucide-react"
@@ -34,22 +36,29 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
   const [draftOrder, setDraftOrder] = useState<DesktopTodayBlock[] | null>(null)
   const [addingNote, setAddingNote] = useState(false)
   const [addingGoal, setAddingGoal] = useState(false)
-  const sleep = useSleep(useLocalDay())
+  const day = useLocalDay()
+  const sleep = useSleep(day)
+  const mood = useMood(day)
   const order = useMemo(
-    () => (draftOrder ?? layout.order).filter(b => b !== "sleep" || sleep.showToday),
-    [draftOrder, layout.order, sleep.showToday],
+    () =>
+      (draftOrder ?? layout.order).filter(
+        b => (b !== "sleep" || sleep.showToday) && (b !== "mood" || mood.showToday),
+      ),
+    [draftOrder, layout.order, sleep.showToday, mood.showToday],
   )
   const descriptionOpen = draftOrder !== null || layout.descriptionOpen
   const { boardRef, pageSize } = useNotebookCapacity(descriptionOpen, order)
-  const summaryOrder = order.filter(block => block !== "habits" && block !== "sleep")
-  const wide = order.filter(block => block === "habits" || block === "sleep")
+  const isWide = (block: DesktopTodayBlock) => block === "habits" || block === "sleep" || block === "mood"
+  const summaryOrder = order.filter(block => !isWide(block))
+  const wide = order.filter(isWide)
   const visibleOrder = descriptionOpen
     ? order
-    : order[0] === "habits" || order[0] === "sleep"
+    : isWide(order[0])
       ? [wide[0], ...summaryOrder, ...wide.slice(1)]
       : [...summaryOrder, ...wide]
 
   const titles = {
+    mood: t("nav.mood"),
     sleep: t("nav.sleep"),
     notes: t("notes.title"),
     reminders: t("reminderSummary.title"),
@@ -61,7 +70,8 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
     t("today.desktop.slotTopRight"),
     t("today.desktop.slotBottomRight"),
     t("today.desktop.slotBottom"),
-    ...(sleep.showToday ? [language === "ru" ? "Внизу, второй ряд" : "Bottom, second row"] : []),
+    ...(order.length >= 5 ? [language === "ru" ? "Внизу, второй ряд" : "Bottom, second row"] : []),
+    ...(order.length >= 6 ? [language === "ru" ? "Внизу, третий ряд" : "Bottom, third row"] : []),
   ]
 
   function save(next: DesktopTodayLayout) {
@@ -86,6 +96,7 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
   }
 
   const blocks = {
+    mood: <TodayMood mood={mood} desktop />,
     sleep: <TodaySleep sleep={sleep} desktop />,
     notes: (
       <NotesCard

@@ -1,12 +1,13 @@
 import { useRef, useState } from "react"
 import { useSearchParams } from "react-router"
 import { format } from "date-fns"
-import { Angry, Frown, Laugh, Meh, Moon, Pencil, Plus, Smile, Sunrise, Trash2 } from "lucide-react"
+import { Moon, Pencil, Plus, Sunrise, Trash2 } from "lucide-react"
 import { type SleepEntry, type SleepInput, useSleep } from "@/entities/sleep"
 import { useLanguage } from "@/shared/lib/i18n"
 import { useIsOffline } from "@/shared/lib/pwa"
 import { Button } from "@/shared/ui/button"
-import { DatePickerField, TimePickerField } from "@/shared/ui/schedule-picker"
+import { TrackerMoment } from "@/shared/ui/tracker-moment"
+import { RatingFace, RatingPicker } from "@/shared/ui/rating-face"
 import { Checkbox } from "@/shared/ui/checkbox"
 import { Textarea } from "@/shared/ui/textarea"
 import { NumberStepper } from "@/shared/ui/number-stepper"
@@ -23,12 +24,6 @@ import {
 } from "@/shared/ui/alert-dialog"
 import { SleepAnalytics } from "@/widgets/sleep-analytics"
 
-const faces = [Angry, Frown, Meh, Smile, Laugh]
-
-function SleepRating({ value }: { value: number }) {
-  const Icon = faces[value - 1]
-  return <Icon className="inline-block size-5 align-middle" strokeWidth={1.75} aria-hidden />
-}
 const panel = "rounded-xl border border-border bg-card p-4 md:p-5 space-y-4"
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 const local = (d: Date) => format(d, "yyyy-MM-dd'T'HH:mm")
@@ -37,42 +32,6 @@ const duration = (minutes: number) => Math.floor(minutes / 60) + ":" + String(mi
 function useCopy() {
   const { language } = useLanguage()
   return (ru: string, en: string) => (language === "ru" ? ru : en)
-}
-
-function SleepMoment({
-  label,
-  value,
-  onChange,
-}: {
-  label: string
-  value: string
-  onChange: (value: string) => void
-}) {
-  const [date, time] = value.split("T")
-  const { t } = useLanguage()
-  return (
-    <fieldset className="min-w-0">
-      <legend className="mb-1 text-sm font-semibold">{label}</legend>
-      <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-2">
-        <DatePickerField
-          label={label + " · " + t("calendar.entryDate")}
-          value={date}
-          maxDate={format(new Date(), "yyyy-MM-dd")}
-          onChange={next => {
-            if (next) onChange(next + "T" + time)
-          }}
-        />
-        <TimePickerField
-          label={label + " · " + t("calendar.entryTime")}
-          value={time}
-          clearable={false}
-          onChange={next => {
-            if (next) onChange(date + "T" + next)
-          }}
-        />
-      </div>
-    </fieldset>
-  )
 }
 
 function GoalForm({ sleep, disabled }: { sleep: ReturnType<typeof useSleep>; disabled: boolean }) {
@@ -202,7 +161,7 @@ function EditSleep({
               </Button>
             ))}
           </div>
-          <SleepMoment
+          <TrackerMoment
             label={t("Начало", "Start")}
             value={start}
             onChange={next => {
@@ -212,7 +171,7 @@ function EditSleep({
           />
           {!active && (
             <>
-              <SleepMoment
+              <TrackerMoment
                 label={t("Пробуждение", "End")}
                 value={end}
                 onChange={next => {
@@ -225,25 +184,11 @@ function EditSleep({
                   {t("Продолжительность", "Duration")} · {duration(minutes)}
                 </p>
               )}
-              <fieldset>
-                <legend>{t("Качество сна", "Sleep quality")}</legend>
-                <div className="flex justify-between">
-                  {faces.map((_, i) => (
-                    <Button
-                      key={i}
-                      type="button"
-                      variant={quality === i + 1 ? "default" : "ghost"}
-                      size="icon"
-                      className="size-11"
-                      aria-label={t("Оценка ", "Rating ") + (i + 1) + "/5"}
-                      aria-pressed={quality === i + 1}
-                      onClick={() => setQuality(quality === i + 1 ? null : i + 1)}
-                    >
-                      <SleepRating value={i + 1} />
-                    </Button>
-                  ))}
-                </div>
-              </fieldset>
+              <RatingPicker
+                label={t("Качество сна", "Sleep quality")}
+                value={quality}
+                onChange={setQuality}
+              />
             </>
           )}
           <label>
@@ -432,7 +377,7 @@ export function SleepPage() {
                     {duration(Math.round((Date.parse(e.endAt!) - Date.parse(e.startAt)) / 60000))}{" "}
                     {e.quality && (
                       <span className="inline-flex items-center gap-1 text-sm font-medium text-primary">
-                        <SleepRating value={e.quality} />
+                        <RatingFace value={e.quality} />
                         {e.quality}/5
                       </span>
                     )}

@@ -1,0 +1,59 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, expect, it, vi } from "vitest"
+import type { MoodEntry } from "@/entities/mood"
+import { factorsFor, indexDays, summarize } from "../lib/summary"
+import { MoodAnalytics } from "./MoodAnalytics"
+vi.mock("@/shared/lib/i18n", () => ({ useLanguage: () => ({ language: "en" }) }))
+vi.mock("@/shared/lib/date", async importOriginal => ({
+  ...(await importOriginal<typeof import("@/shared/lib/date")>()),
+  useLocalDay: () => "2026-12-31",
+}))
+afterEach(cleanup)
+const entry = (id: string, recordedAt: string, score: number, factors: MoodEntry["factors"]): MoodEntry => ({
+  id,
+  recordedAt,
+  updatedAt: recordedAt,
+  score,
+  factors,
+  timeZone: "Europe/Moscow",
+  comment: "",
+})
+const rows = [
+  entry("a", "2026-12-30T22:00:00Z", 1, ["work", "sleep"]),
+  entry("b", "2026-12-31T09:00:00Z", 3, ["work"]),
+  entry("c", "2026-12-29T09:00:00Z", 5, []),
+]
+it("averages local days equally and ignores gaps", () => {
+  const days = indexDays(rows)
+  expect(days.get("2026-12-31")).toEqual(rows.slice(0, 2))
+  expect(summarize([...days.values(), []])).toMatchObject({ quality: 3.5, min: 1, max: 5, count: 2 })
+  expect(summarize([[]]).quality).toBeNull()
+  expect(factorsFor(rows)).toMatchObject([
+    { factor: "work", days: 1, mean: 2, items: rows.slice(0, 2) },
+    { factor: "sleep", mean: 1 },
+  ])
+})
+it("opens day, rating and factor groups without excluding untagged records", () => {
+  const onSelect = vi.fn()
+  const { container } = render(<MoodAnalytics entries={rows} onSelect={onSelect} />)
+  const choose = (label: string) => fireEvent.click(screen.getByText(label))
+  const points = () => container.querySelectorAll("button[title]")
+  expect(points()).toHaveLength(7)
+  expect(container.querySelectorAll("circle")).toHaveLength(2)
+  fireEvent.click(points()[3])
+  expect(onSelect).toHaveBeenLastCalledWith(rows.slice(0, 2), expect.any(String))
+  choose("Day")
+  expect(points()).toHaveLength(2)
+  choose("Year")
+  choose("Calendar")
+  expect(points()).toHaveLength(12)
+  fireEvent.click(points()[11])
+  expect(points()).toHaveLength(31)
+  choose("Distribution")
+  choose("Great")
+  expect(onSelect).toHaveBeenLastCalledWith([rows[2]], "Great")
+  choose("Factors")
+  choose("Work")
+  expect(onSelect).toHaveBeenLastCalledWith(rows.slice(0, 2), "Work")
+  expect(container.querySelector(".overflow-x-auto, [style*='min-width']")).toBeNull()
+})

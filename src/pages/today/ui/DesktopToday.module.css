@@ -65,8 +65,8 @@
     grid-template-columns: var(--summary) var(--summary) minmax(0, 1fr);
   }
 
-  .board[data-description-open="true"] > [data-slot="4"],
-  .board[data-description-open="false"] > :is([data-block="habits"], [data-block="sleep"]) {
+  .board[data-description-open="true"] > :is([data-slot="4"], [data-slot="5"]),
+  .board[data-description-open="false"] > :is([data-block="habits"], [data-block="sleep"], [data-block="mood"]) {
     grid-column: 1 / -1;
   }
 }

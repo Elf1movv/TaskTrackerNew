@@ -19,7 +19,9 @@ export function useNotebookCapacity(descriptionOpen: boolean, order: readonly st
     const notes = board.querySelector<HTMLElement>('[data-block="notes"]')
     const header = notes?.querySelector<HTMLElement>("[data-notes-header]")
     if (!header || !notes) return
-    const peers = Array.from(board.querySelectorAll<HTMLElement>(":scope > [data-block]")).filter(el => el !== notes)
+    const peers = Array.from(board.querySelectorAll<HTMLElement>(":scope > [data-block]")).filter(
+      el => el !== notes,
+    )
     const slot = Number(notes.dataset.slot)
 
     function measure() {
@@ -27,10 +29,15 @@ export function useNotebookCapacity(descriptionOpen: boolean, order: readonly st
       const available = window.innerHeight - 180
       let target = 0
       if (board.clientWidth >= 700) {
-        const height = (index: number) => peers.find(el => Number(el.dataset.slot) === index)?.offsetHeight ?? 0
+        const height = (index: number) =>
+          peers.find(el => Number(el.dataset.slot) === index)?.offsetHeight ?? 0
         const gap = parseFloat(getComputedStyle(board).rowGap) || 16
         if (!descriptionOpen) {
-          target = Math.max(...peers.filter(el => el.dataset.block !== "habits").map(el => el.offsetHeight))
+          target = Math.max(
+            ...peers
+              .filter(el => el.dataset.block === "goals" || el.dataset.block === "reminders")
+              .map(el => el.offsetHeight),
+          )
         } else if (slot === 0) {
           target = height(1) + gap + height(2)
         } else if (slot === 1 || slot === 2) {

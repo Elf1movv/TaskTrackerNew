@@ -1,4 +1,4 @@
-import { CalendarDays, Flame, Layers, Moon, Repeat, Target, type LucideIcon } from "lucide-react"
+import { CalendarDays, Flame, Layers, Moon, Repeat, Smile, Target, type LucideIcon } from "lucide-react"
 import type { TranslationKey } from "@/shared/lib/i18n"
 
 export interface NavItem {
@@ -14,10 +14,13 @@ export const NAV_ITEMS: NavItem[] = [
   { path: "/habits", labelKey: "nav.habits", Icon: Repeat },
   { path: "/calendar", labelKey: "nav.calendar", Icon: CalendarDays },
   { path: "/sleep", labelKey: "nav.sleep", Icon: Moon },
+  { path: "/mood", labelKey: "nav.mood", Icon: Smile },
 ]
 
-export const quickItems = NAV_ITEMS.filter(item => item.path !== "/goals" && item.path !== "/sleep")
-const trackers = NAV_ITEMS.filter(item => item.path === "/habits" || item.path === "/sleep")
+export const quickItems = NAV_ITEMS.filter(item =>
+  ["/today", "/tasks", "/habits", "/calendar"].includes(item.path),
+)
+const trackers = NAV_ITEMS.filter(item => ["/habits", "/sleep", "/mood"].includes(item.path))
 export const groups = [
   { label: "nav.planning", items: NAV_ITEMS.filter(item => !trackers.includes(item)) },
   { label: "nav.trackers", items: trackers },

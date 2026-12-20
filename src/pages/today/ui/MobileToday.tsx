@@ -1,5 +1,17 @@
 import { useId, useState, type ReactNode } from "react"
-import { Bell, ChevronDown, Moon, Plus, Repeat, StickyNote, Target, type LucideIcon } from "lucide-react"
+import {
+  Bell,
+  ChevronDown,
+  Moon,
+  Plus,
+  Repeat,
+  Smile,
+  StickyNote,
+  Target,
+  type LucideIcon,
+} from "lucide-react"
+import { useMood } from "@/entities/mood"
+import { TodayMood } from "./components/TodayMood"
 import { useSleep } from "@/entities/sleep"
 import { TodaySleep } from "./components/TodaySleep"
 import { HabitForm } from "@/features/habit-form"
@@ -110,7 +122,10 @@ export function MobileToday({
   const { habits: allHabits } = useHabits()
   const today = useLocalDay()
   const sleep = useSleep(today)
-  const visible = layout.order.filter(block => block !== "sleep" || sleep.showToday)
+  const mood = useMood(today)
+  const visible = layout.order.filter(
+    block => (block !== "sleep" || sleep.showToday) && (block !== "mood" || mood.showToday),
+  )
   const reference = new Date(today + "T12:00:00")
   const habits = selectHabitsOnDay(allHabits, reference)
   const offline = useIsOffline()
@@ -122,7 +137,7 @@ export function MobileToday({
   const [defaultMode, setDefaultMode] = useState<TodayFocusMode>()
   if (!defaultMode && remindersLoaded) setDefaultMode(reminderCount > 0 ? "reminders" : "goals")
   const mode = layout.focusMode ?? defaultMode ?? "goals"
-  const firstOpen = visible.find(block => block !== "sleep" && isOpen(block))
+  const firstOpen = visible.find(block => block !== "sleep" && block !== "mood" && isOpen(block))
   const addKind =
     firstOpen === "notes"
       ? "note"
@@ -210,12 +225,19 @@ export function MobileToday({
 
   const done = habits.filter(habit => hasCompletion(habit, today)).length
   const titles = {
+    mood: t("nav.mood"),
     sleep: t("nav.sleep"),
     notes: t("notes.title"),
     focus: t(mode === "goals" ? "goalProgress.title" : "reminderSummary.title"),
     habits: t("habits.sectionLabel"),
   }
-  const icons = { notes: StickyNote, focus: mode === "goals" ? Target : Bell, habits: Repeat, sleep: Moon }
+  const icons = {
+    notes: StickyNote,
+    focus: mode === "goals" ? Target : Bell,
+    habits: Repeat,
+    sleep: Moon,
+    mood: Smile,
+  }
   return (
     <div data-mobile-today className="mx-auto max-w-lg space-y-3 px-3 py-3">
       <div className="grid gap-3">
@@ -231,7 +253,7 @@ export function MobileToday({
             <Plus size={18} />
             {t(addLabels[addKind])}
           </Button>
-        ) : sleep.showToday && isOpen("sleep") ? null : (
+        ) : visible.some(isOpen) ? null : (
           <p
             data-today-empty-action
             className="rounded-lg border border-border bg-card p-3 text-sm text-muted-foreground"
@@ -257,7 +279,9 @@ export function MobileToday({
             }
             onToggle={() => toggleBlock(block)}
           >
-            {block === "sleep" ? (
+            {block === "mood" ? (
+              <TodayMood mood={mood} />
+            ) : block === "sleep" ? (
               <TodaySleep sleep={sleep} />
             ) : block === "notes" ? (
               <NotesCard embedded createdNoteId={savedNoteId} />
