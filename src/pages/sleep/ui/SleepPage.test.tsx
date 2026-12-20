@@ -67,6 +67,10 @@ it("saves a manual nap with its score, then renders the refreshed history", asyn
   await screen.findByText("Sleep statistics")
   fireEvent.click(screen.getByRole("button", { name: "Add sleep" }))
   const dialog = within(await screen.findByRole("dialog"))
+  expect(document.querySelectorAll("[data-schedule-date]")).toHaveLength(2)
+  expect(document.querySelectorAll("[data-schedule-time]")).toHaveLength(2)
+  expect(document.querySelector('input[type="datetime-local"]')).toBeNull()
+  expect(dialog.getByRole("button", { name: "Rating 4/5" }).querySelector("svg")).toBeTruthy()
   fireEvent.click(dialog.getByRole("button", { name: "Nap" }))
   fireEvent.click(dialog.getByRole("button", { name: "Rating 4/5" }))
   fireEvent.change(dialog.getByRole("textbox"), { target: { value: "Afternoon rest" } })
@@ -93,5 +97,27 @@ it("saves a manual nap with its score, then renders the refreshed history", asyn
       method: "POST",
       body: expect.stringContaining('"kind":"nap","quality":4,"comment":"Afternoon rest"'),
     }),
+  )
+})
+
+it("uses the Pomodoro steppers and the shared checkbox for sleep settings", async () => {
+  const api = show()
+  fireEvent.click(await screen.findByRole("button", { name: "Goal and display" }))
+  const hours = screen.getByRole("spinbutton", { name: "Hours" }) as HTMLInputElement
+  expect(hours.value).toBe("8")
+  fireEvent.click(screen.getByRole("button", { name: "Decrease · Hours" }))
+  fireEvent.click(screen.getByRole("button", { name: "Increase · Minutes" }))
+  expect(hours.value).toBe("7")
+  const card = screen.getByRole("checkbox")
+  expect(card.tagName).toBe("BUTTON")
+  fireEvent.click(card)
+  expect(card.getAttribute("aria-checked")).toBe("false")
+  fireEvent.click(screen.getByRole("button", { name: "Save" }))
+  await waitFor(() =>
+    expect(api).toHaveBeenNthCalledWith(
+      2,
+      expect.stringMatching(/sleep\/goal$/),
+      expect.objectContaining({ body: '{"goalMinutes":421}' }),
+    ),
   )
 })

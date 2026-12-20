@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import {
   add,
   eachDayOfInterval,
@@ -15,6 +15,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react"
 import type { SleepEntry } from "@/entities/sleep"
 import { formatDateKey, useLocalDay } from "@/shared/lib/date"
 import { useLanguage } from "@/shared/lib/i18n"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select"
 import { byDay, summarize } from "../lib/summary"
 
 const periods = ["days", "weeks", "months", "years"] as const
@@ -117,7 +118,27 @@ export function SleepAnalytics({
   const peak = axis * 60
   const from = Math.floor(Math.min(-360, ...stats.intervals.map(v => v.from)) / 360) * 360
   const to = Math.ceil(Math.max(720, ...stats.intervals.map(v => v.to)) / 360) * 360
-  const tick = Math.ceil((to - from) / (360 * 10)) * 360
+  const plot = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(240)
+  useEffect(() => {
+    if (!plot.current || typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
+    observer.observe(plot.current)
+    return () => observer.disconnect()
+  }, [])
+  const month = period === "months"
+  const columns = month ? (width >= 850 ? 3 : 2) : 1
+  const rowWidth = (width - 16 * (columns - 1)) / columns
+  const shortHours = month && rowWidth < 200
+  const divisions = Math.max(
+    1,
+    Math.floor((rowWidth - (shortHours ? 34 : month ? 52 : 84)) / (shortHours ? 22 : 38)),
+  )
+  const tick = Math.ceil((to - from) / (360 * divisions)) * 360
+  const column = (width - 30) / points.length
+  const compact = column < (month ? 32 : 48)
+  const stride = Math.max(1, Math.ceil((year ? 38 : 22) / Math.max(1, column)))
+  const perColumn = Math.ceil(points.length / columns)
   const pos = (n: number) => (100 * (n - from)) / (to - from) + "%"
   const metrics = [
     [
@@ -155,37 +176,42 @@ export function SleepAnalytics({
     ),
   ]
   return (
-    <section className="space-y-4 rounded-2xl border border-border bg-card p-3 sm:p-5">
-      <h2 className="font-semibold">{t("Статистика сна", "Sleep statistics")}</h2>
-      {tabs(
-        ru ? ["День", "Неделя", "Месяц", "Год"] : ["Day", "Week", "Month", "Year"],
-        periods.indexOf(period),
-        i => setPeriod(periods[i]),
-      )}
-      <div className="flex items-center justify-between text-center text-sm font-medium">
-        <button
-          type="button"
-          className="rounded-md p-2 hover:bg-muted"
-          aria-label={t("Предыдущий период", "Previous period")}
-          onClick={() => shift(-1)}
-        >
-          <ChevronLeft size={18} />
-        </button>
-        {title}
-        <button
-          type="button"
-          className="rounded-md p-2 hover:bg-muted disabled:opacity-30"
-          aria-label={t("Следующий период", "Next period")}
-          disabled={formatDateKey(range.end) >= today}
-          onClick={() => shift(1)}
-        >
-          <ChevronRight size={18} />
-        </button>
+    <section className="min-w-0 space-y-2 rounded-2xl border border-border bg-card p-3 sm:px-4">
+      <div className="grid items-center gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,1.25fr)]">
+        <h2 className="font-semibold">{t("Статистика сна", "Sleep statistics")}</h2>
+        {tabs(
+          ru ? ["День", "Неделя", "Месяц", "Год"] : ["Day", "Week", "Month", "Year"],
+          periods.indexOf(period),
+          i => setPeriod(periods[i]),
+        )}
+        <div className="flex items-center justify-between text-center text-sm font-medium">
+          <button
+            type="button"
+            className="rounded-md p-2 hover:bg-muted"
+            aria-label={t("Предыдущий период", "Previous period")}
+            onClick={() => shift(-1)}
+          >
+            <ChevronLeft size={18} />
+          </button>
+          {title}
+          <button
+            type="button"
+            className="rounded-md p-2 hover:bg-muted disabled:opacity-30"
+            aria-label={t("Следующий период", "Next period")}
+            disabled={formatDateKey(range.end) >= today}
+            onClick={() => shift(1)}
+          >
+            <ChevronRight size={18} />
+          </button>
+        </div>
+        {tabs(views, view, setView)}
       </div>
-      {tabs(views, view, setView)}
       <div className="grid grid-cols-2 gap-2">
         {metrics.map(([name, value]) => (
-          <div key={name} className="rounded-xl bg-muted/50 p-3">
+          <div
+            key={name}
+            className="flex flex-wrap items-center justify-between gap-x-2 rounded-xl bg-muted/50 px-3 py-2"
+          >
             <div className="text-xs text-muted-foreground">{name}</div>
             <strong className="tabular-nums">{value}</strong>
           </div>
@@ -196,7 +222,7 @@ export function SleepAnalytics({
           {t("Нет завершённых записей за период", "No completed entries in this period")}
         </p>
       )}
-      <div key={period + view + title} className="overflow-x-auto text-xs tabular-nums">
+      <div ref={plot} className="min-w-0 text-xs tabular-nums">
         {view === 3 ? (
           <div
             className={
@@ -216,13 +242,14 @@ export function SleepAnalytics({
                 key={p.key}
                 type="button"
                 title={tip(p)}
+                aria-label={tip(p)}
                 disabled={p.key > today}
                 onClick={() => select(p.key)}
                 style={
                   !i && period === "months" ? { gridColumnStart: ((p.date.getDay() + 6) % 7) + 1 } : undefined
                 }
                 className={
-                  "min-h-12 rounded-lg border border-transparent hover:border-primary disabled:opacity-40 " +
+                  "min-h-10 min-w-0 rounded-lg border border-transparent hover:border-primary disabled:opacity-40 " +
                   (!p.count
                     ? "!border-border"
                     : !p.goals
@@ -233,7 +260,7 @@ export function SleepAnalytics({
                 }
               >
                 {year ? p.label : p.date.getDate()}
-                <span className="block text-[10px]">
+                <span className={width < 260 && !year ? "sr-only" : "block text-[10px]"}>
                   {year
                     ? rate(p)
                     : p.total !== null
@@ -246,43 +273,79 @@ export function SleepAnalytics({
             ))}
           </div>
         ) : view === 1 ? (
-          <div style={{ minWidth: Math.max(240, ((to - from) / tick) * 55) }}>
-            <div className="relative mr-4 ml-16 h-6">
-              {Array.from({ length: Math.floor((to - from) / tick) + 1 }, (_, i) => from + i * tick).map(
-                v => (
-                  <span key={v} style={{ left: pos(v) }} className="absolute -translate-x-1/2 text-[10px]">
-                    {tick >= 1440
-                      ? Math.floor(v / 1440) + t(" дн.", " d")
-                      : String((((v / 60) % 24) + 24) % 24).padStart(2, "0") + ":00"}
-                  </span>
-                ),
-              )}
-            </div>
-            {points.map(p => (
-              <button
-                key={p.key}
-                type="button"
-                disabled={p.key > today}
-                onClick={() => select(p.key)}
-                className="flex min-h-9 w-full items-center rounded-md hover:bg-muted disabled:opacity-40"
-              >
-                <span className="w-16 text-left">{p.label}</span>
-                <span className="relative mr-4 h-6 flex-1 rounded-md bg-muted">
-                  {p.intervals.map((v, i) => (
-                    <span
-                      key={i}
-                      className={"absolute inset-y-1 rounded-md bg-blue-500 " + (year ? "opacity-20" : "")}
-                      style={{ left: pos(v.from), width: (100 * (v.to - v.from)) / (to - from) + "%" }}
-                    />
+          <div
+            className="grid gap-4"
+            style={{ gridTemplateColumns: "repeat(" + columns + ", minmax(0, 1fr))" }}
+          >
+            {Array.from({ length: columns }, (_, i) => points.slice(i * perColumn, (i + 1) * perColumn)).map(
+              rows => (
+                <div key={rows[0].key}>
+                  <div
+                    className={
+                      "relative h-5 " + (shortHours ? "ml-6 mr-2.5" : month ? "ml-8 mr-5" : "ml-16 mr-5")
+                    }
+                  >
+                    {Array.from(
+                      { length: Math.floor((to - from) / tick) + 1 },
+                      (_, i) => from + i * tick,
+                    ).map(v => (
+                      <span
+                        key={v}
+                        style={{ left: pos(v) }}
+                        className="absolute -translate-x-1/2 text-[10px]"
+                      >
+                        {tick >= 1440
+                          ? Math.floor(v / 1440) + t(" дн.", " d")
+                          : String((((v / 60) % 24) + 24) % 24).padStart(2, "0") + (shortHours ? "" : ":00")}
+                      </span>
+                    ))}
+                  </div>
+                  {rows.map(p => (
+                    <button
+                      key={p.key}
+                      type="button"
+                      aria-label={tip(p)}
+                      title={tip(p)}
+                      disabled={p.key > today}
+                      onClick={() => select(p.key)}
+                      className={
+                        "flex w-full items-center rounded-md hover:bg-muted disabled:opacity-40 " +
+                        (month ? "h-4 text-[11px]" : year ? "h-5" : "h-7")
+                      }
+                    >
+                      <span
+                        className={shortHours ? "w-6 text-left" : month ? "w-8 text-left" : "w-16 text-left"}
+                      >
+                        {p.label}
+                      </span>
+                      <span
+                        className={
+                          "relative flex-1 rounded-md bg-muted " +
+                          (shortHours ? "mr-2.5 h-3" : month ? "mr-5 h-3" : "mr-5 h-5")
+                        }
+                      >
+                        {p.intervals.map((v, i) => (
+                          <span
+                            key={i}
+                            className={
+                              "absolute inset-y-0.5 rounded-md bg-blue-500 " + (year ? "opacity-20" : "")
+                            }
+                            style={{ left: pos(v.from), width: (100 * (v.to - v.from)) / (to - from) + "%" }}
+                          />
+                        ))}
+                        <span
+                          className="absolute inset-y-0 border-l border-dashed border-foreground/60"
+                          style={{ left: pos(0) }}
+                        />
+                        {!p.intervals.length && (
+                          <span className="absolute inset-0 flex items-center justify-center">—</span>
+                        )}
+                      </span>
+                    </button>
                   ))}
-                  <span
-                    className="absolute inset-y-0 border-l border-dashed border-foreground/60"
-                    style={{ left: pos(0) }}
-                  />
-                  {!p.intervals.length && "—"}
-                </span>
-              </button>
-            ))}
+                </div>
+              ),
+            )}
           </div>
         ) : (
           <div className="flex pt-2">
@@ -293,7 +356,7 @@ export function SleepAnalytics({
                 </span>
               ))}
             </div>
-            <div className="relative flex flex-1" style={{ minWidth: points.length * 46 }}>
+            <div className="relative flex min-w-0 flex-1">
               <svg
                 aria-hidden="true"
                 className="pointer-events-none absolute top-0 left-0 h-40 w-full overflow-visible"
@@ -319,21 +382,22 @@ export function SleepAnalytics({
                             strokeWidth="2"
                           />
                         )}
-                        <circle cx={x} cy={y} r="4" fill="currentColor" />
+                        <circle cx={x} cy={y} r={column < 12 ? 2 : 4} fill="currentColor" />
                       </g>
                     )
                   })}
               </svg>
-              {points.map(p => (
+              {points.map((p, i) => (
                 <button
                   type="button"
                   key={p.key}
                   title={tip(p)}
+                  aria-label={tip(p)}
                   disabled={p.key > today}
                   onClick={() => select(p.key)}
-                  className="relative flex flex-1 flex-col items-center rounded-md hover:bg-primary/5 disabled:opacity-40"
+                  className="relative flex min-w-0 flex-1 flex-col items-center rounded-md hover:bg-primary/5 disabled:opacity-40"
                 >
-                  <span className="relative flex h-40 w-6 flex-col-reverse rounded-sm">
+                  <span className="relative flex h-40 w-3/4 max-w-8 flex-col-reverse rounded-sm">
                     {!quality && (
                       <>
                         <span
@@ -346,29 +410,54 @@ export function SleepAnalytics({
                         />
                         {p.goal != null && (
                           <span
-                            className="absolute -inset-x-1 border-t-2 border-amber-500"
+                            className="absolute inset-x-0 border-t-2 border-amber-500"
                             style={{ bottom: (100 * p.goal) / peak + "%" }}
                           />
                         )}
                       </>
                     )}
                   </span>
-                  <span className="mt-2">{p.label}</span>
-                  <span className="text-[10px] text-muted-foreground">
-                    {quality
-                      ? (p.quality?.toFixed(1) ?? "—")
-                      : p.total == null
-                        ? "—"
-                        : Math.floor(Math.round(p.total) / 60) +
-                          ":" +
-                          String(Math.round(p.total) % 60).padStart(2, "0")}
+                  <span className="mt-2 h-4 whitespace-nowrap text-[10px]">
+                    {i % stride === 0 &&
+                      (i === 0 || (points.length - i - 0.5) * column >= (year ? 18 : 8)) &&
+                      (compact && period === "weeks" ? p.date.getDate() : p.label)}
                   </span>
+                  {!compact && (
+                    <span className="text-[10px] text-muted-foreground">
+                      {quality
+                        ? (p.quality?.toFixed(1) ?? "—")
+                        : p.total == null
+                          ? "—"
+                          : Math.floor(Math.round(p.total) / 60) +
+                            ":" +
+                            String(Math.round(p.total) % 60).padStart(2, "0")}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
           </div>
         )}
       </div>
+      {view !== 3 && (month || compact) && (
+        <Select value="" onValueChange={select}>
+          <SelectTrigger
+            className="w-full min-w-0"
+            aria-label={year ? t("Выбрать месяц", "Select month") : t("Выбрать день", "Select day")}
+          >
+            <SelectValue
+              placeholder={year ? t("Выбрать месяц", "Select month") : t("Выбрать день", "Select day")}
+            />
+          </SelectTrigger>
+          <SelectContent>
+            {points.map(p => (
+              <SelectItem key={p.key} value={p.key} disabled={p.key > today}>
+                {tip(p)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
       <p className="text-xs text-muted-foreground">
         {captions[view]}{" "}
         {year &&

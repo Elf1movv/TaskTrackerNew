@@ -1,0 +1,33 @@
+/* Reserve room for eight links. Keep type, icons and the weekly chart at
+   their normal sizes. Overflow remains available for zoomed text. */
+.sidebar {
+  --space: clamp(3px, 3vh - 15px, 10px);
+  padding-block: calc(2 * var(--space));
+}
+
+.brand {
+  padding-bottom: calc(2 * var(--space));
+}
+
+.heading {
+  padding-block: calc(0.75 * var(--space));
+}
+
+.link {
+  min-height: clamp(34px, 5vh + 4px, 40px);
+}
+
+.summary {
+  margin-top: calc(2 * var(--space));
+  padding-top: calc(2 * var(--space));
+  gap: calc(1.5 * var(--space));
+}
+
+.activity {
+  padding-block: var(--space);
+  gap: var(--space);
+}
+
+.stats {
+  gap: var(--space);
+}
