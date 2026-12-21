@@ -211,7 +211,22 @@ model Feedback {
 // history of overwriting hand-maintained models in schema.prisma (see
 // LEARNING.md). Field shapes and @@map names must match exactly what
 // Better Auth's Prisma adapter expects.
+model OfflineReceipt {
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  operationId String   @db.Uuid
+  digest      String
+  target      String
+  version     DateTime
+  receivedAt  DateTime @default(now())
+
+  @@id([userId, operationId])
+  @@index([receivedAt])
+  @@index([userId, target, version])
+}
+
 model User {
+  offlineReceipts OfflineReceipt[]
   pomodoroState PomodoroState?
   sleepEntries SleepEntry[]
   moodEntries MoodEntry[]

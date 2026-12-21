@@ -141,7 +141,7 @@ function MobileTasksContent({
           completed={task.completed}
           size={19}
           className="grid min-h-11 w-9 place-items-center"
-          disabled={offline}
+
         />
         <button
           type="button"

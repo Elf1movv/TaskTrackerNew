@@ -1,3 +1,4 @@
+import { setCompletion } from "./completion.js"
 import { Router } from "express"
 import { db } from "../db.js"
 import { requireAuth } from "../middleware/requireAuth.js"
@@ -6,6 +7,7 @@ import { createHabitSchema, reorderSchema, updateHabitSchema } from "../validati
 export const habitsRouter = Router()
 
 habitsRouter.use(requireAuth)
+habitsRouter.put("/:id/completion", setCompletion("habit"))
 
 interface ClientHabit {
   id: string

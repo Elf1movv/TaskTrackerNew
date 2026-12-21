@@ -103,7 +103,7 @@ export function MobileTodayHabits({
           type="button"
           className="grid min-h-11 w-11 shrink-0 place-items-center"
           aria-pressed={marked}
-          disabled={offline}
+
           aria-label={t(marked ? "today.undoHabit" : "today.markHabit", { title: habit.title })}
           onClick={event =>
             toggleHabitWithFeedback(event.currentTarget, !marked, habit.color, false, () => toggleHabit(habit.id, today))
@@ -157,7 +157,7 @@ export function MobileTodayHabits({
           type="button"
           className="grid h-full min-h-[122px] w-full min-w-0 grid-rows-[auto_1fr_auto_auto] gap-1.5 rounded-lg p-2 text-left"
           aria-pressed={marked}
-          disabled={offline}
+
           aria-label={t(marked ? "today.undoHabit" : "today.markHabit", { title: habit.title })}
           aria-describedby={"today-habit-week-" + habit.id}
           onClick={event =>

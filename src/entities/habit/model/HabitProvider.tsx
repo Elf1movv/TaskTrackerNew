@@ -1,14 +1,14 @@
 import { useCallback, useMemo, type ReactNode } from "react"
 import { generateId } from "@/shared/lib/id"
 import { reorderById } from "@/shared/lib/reorder"
-import { usePersistedCollection } from "@/shared/lib/storage"
+import { overlayHabits, useCompletions, usePersistedCollection } from "@/shared/lib/storage"
 import { habitRepository } from "../api/habitRepository"
 import { HabitContext } from "./habitContext"
 import type { Habit } from "./habit"
 
 export function HabitProvider({ children }: { children: ReactNode }) {
   const {
-    items: habits,
+    items: confirmedHabits,
     isLoaded,
     hasSnapshot,
     loadFailed,
@@ -20,6 +20,10 @@ export function HabitProvider({ children }: { children: ReactNode }) {
     refresh,
   } = usePersistedCollection<Habit>(habitRepository, "habit")
 
+  const queue = useCompletions()
+  const pending = queue?.rows
+  const habits = useMemo(() => pending ? overlayHabits(confirmedHabits, pending) : confirmedHabits, [confirmedHabits, pending])
+  const enqueue = queue?.enqueue
   const addHabit = useCallback(
     (habit: Omit<Habit, "id" | "updatedAt" | "createdAt" | "completedDates">) => {
       // updatedAt/createdAt are placeholders here — usePersistedCollection.create
@@ -87,12 +91,16 @@ export function HabitProvider({ children }: { children: ReactNode }) {
       const habit = habits.find(h => h.id === id)
       if (!habit) return
       const hasDate = habit.completedDates.includes(date)
+      if (enqueue) {
+        await enqueue({ kind: "habit", id, day: date, completed: !hasDate, expectedUpdatedAt: habit.updatedAt })
+        return
+      }
       const completedDates = hasDate
         ? habit.completedDates.filter(d => d !== date)
         : [...habit.completedDates, date]
       await update(id, { completedDates })
     },
-    [habits, update],
+    [habits, update, enqueue],
   )
 
   const value = useMemo(

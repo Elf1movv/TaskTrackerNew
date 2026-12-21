@@ -20,6 +20,7 @@ import { OnboardingRoot, useOnboarding } from "@/widgets/onboarding"
 import { MobileNav, SidebarNav } from "@/widgets/navigation"
 import { ReminderBell } from "@/widgets/reminder-summary"
 import { SettingsPanel } from "@/widgets/settings-panel"
+import { CompletionContext, useCompletionQueue } from "@/shared/lib/storage"
 import { OfflineBanner } from "./OfflineBanner"
 import { StartupNotifications } from "./StartupNotifications"
 import { TopBar } from "./TopBar"
@@ -95,6 +96,7 @@ export function RootLayout() {
     // LanguageProvider (in AppProviders, an ancestor of this component) is
     // still above these — usePersistedCollection's error toasts call
     // useLanguage() to translate, and need it as an ancestor.
+    <QueueScope key={user.id} owner={user.id}>
     <TaskProvider
       key={user.id}
       view={location.pathname === "/tasks" ? "tasks" : location.pathname === "/calendar" ? "calendar"
@@ -142,5 +144,11 @@ export function RootLayout() {
         </NoteProvider>
       </PlanProvider>
     </TaskProvider>
+    </QueueScope>
   )
+}
+
+function QueueScope({ owner, children }: { owner: string; children: React.ReactNode }) {
+  const queue = useCompletionQueue(owner)
+  return <CompletionContext.Provider value={queue}>{children}</CompletionContext.Provider>
 }

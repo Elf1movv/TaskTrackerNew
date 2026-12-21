@@ -3,7 +3,7 @@ import { useState } from "react"
 import { NotificationsSection } from "@/features/notifications/push"
 import { signOut } from "@/shared/lib/auth"
 import { useIsOffline } from "@/shared/lib/pwa"
-import { clearAllCaches } from "@/shared/lib/storage"
+import { clearAllCaches, useCompletions } from "@/shared/lib/storage"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
 import { ConfirmAction } from "@/shared/ui/confirm-action"
@@ -46,6 +46,9 @@ export function SettingsPanel({
   const [open, setOpen] = useState(false)
   const [view, setView] = useState<SettingsView>("account")
   const isOffline = useIsOffline()
+  const queue = useCompletions()
+  const [logoutIds, setLogoutIds] = useState<string[] | null>(null)
+  const pending = !!logoutIds?.length
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -121,11 +124,14 @@ export function SettingsPanel({
             </Button>
           ) : (
             <ConfirmAction
+              open={logoutIds !== null}
+              onOpenChange={open => setLogoutIds(open ? queue?.rows.map(row => row.operationId) ?? [] : null)}
               title={t("settings.logoutConfirmTitle")}
-              description={t("settings.logoutConfirmBody")}
-              confirmLabel={t("settings.logoutConfirm")}
+              description={t(pending ? "offline.logoutPending" : "settings.logoutConfirmBody")}
+              confirmLabel={t(pending ? "offline.logoutDelete" : "settings.logoutConfirm")}
               onConfirm={async () => {
                 // Forget the data kept on the phone, then log out (2026-11-18).
+                if (queue && !(await queue.prepareLogout(logoutIds ?? []))) return
                 clearAllCaches()
                 await signOut()
               }}

@@ -138,6 +138,16 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
   const sync = useCallback(() => read(true), [read])
   useSyncRefresh(entityLabel, sync)
 
+  useEffect(() => {
+    if (entityLabel !== "habit" && entityLabel !== "task") return
+    const handler = (event: Event) => {
+      const { kind, reads } = (event as CustomEvent).detail
+      if (kind === entityLabel) reads.push(read(false))
+    }
+    window.addEventListener("completion-saved", handler)
+    return () => window.removeEventListener("completion-saved", handler)
+  }, [entityLabel, read])
+
   const cancelReads = useCallback(() => {
     readId.current++
   }, [])

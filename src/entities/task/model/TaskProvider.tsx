@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 import { generateId } from "@/shared/lib/id"
 import { reorderById } from "@/shared/lib/reorder"
-import { usePersistedCollection } from "@/shared/lib/storage"
+import { overlayTasks, useCompletions, usePersistedCollection } from "@/shared/lib/storage"
 import { createTaskReader, type TaskPage, type TaskSummary, type TaskView } from "../api/taskWindow"
 import { TaskContext, type TaskContextValue, type TaskDraft } from "./taskContext"
 import type { Task } from "./task"
@@ -21,7 +21,7 @@ export function TaskProvider({ children, view = "current", focus = null }: {
       (category == null || row.category === category) && (!day || day === row.day) ? sum + row.count : sum,
     0) ?? 0, [summary])
   const {
-    items: tasks,
+    items: confirmedTasks,
     isLoaded,
     hasSnapshot,
     loadFailed,
@@ -32,14 +32,22 @@ export function TaskProvider({ children, view = "current", focus = null }: {
     refresh,
   } = usePersistedCollection<Task>(repository, "task")
 
+  const queue = useCompletions()
+  const pending = queue?.rows
+  const tasks = useMemo(() => pending ? overlayTasks(confirmedTasks, pending) : confirmedTasks, [confirmedTasks, pending])
+  const enqueue = queue?.enqueue
   const toggleTask = useCallback(
     (id: string) => {
       const task = tasks.find(t => t.id === id)
       if (!task) return
       const completed = !task.completed
+      if (enqueue) {
+        void enqueue({ kind: "task", id, completed, expectedUpdatedAt: task.updatedAt })
+        return
+      }
       update(id, { completed, completedAt: completed ? new Date().toISOString() : null })
     },
-    [tasks, update],
+    [tasks, update, enqueue],
   )
 
   const deleteTask = useCallback((id: string) => remove(id), [remove])

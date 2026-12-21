@@ -1,3 +1,4 @@
+import { setCompletion } from "./completion.js"
 import { taskRevision } from "./sync.js"
 import { readTaskWindow, taskWindowQuery } from "./taskWindow.js"
 import { Router } from "express"
@@ -8,6 +9,7 @@ import { createTaskSchema, reorderSchema, updateTaskSchema } from "../validation
 export const tasksRouter = Router()
 
 tasksRouter.use(requireAuth)
+tasksRouter.put("/:id/completion", setCompletion("task"))
 
 import type { Task } from "@prisma/client"
 import { fail, ownerTransaction } from "../lib/productLogic.js"

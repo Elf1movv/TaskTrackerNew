@@ -39,7 +39,7 @@ export function TaskRow({
         " group flex min-h-11 items-center gap-2 rounded-md border-t border-border px-3 first:border-t-0 hover:bg-sunken"
       }
     >
-      <TaskToggleCheckbox taskId={task.id} completed={task.completed} size={19} disabled={readOnly} />
+      <TaskToggleCheckbox taskId={task.id} completed={task.completed} size={19} />
       <div className="min-w-0 flex-1 items-center justify-between gap-x-3 gap-y-0.5 py-2 @min-[32rem]:flex">
         <div className="min-w-0">
           <button
