@@ -261,17 +261,10 @@ export function TaskBoard({
                       <h2 className="text-title font-bold [overflow-wrap:anywhere]">
                         {t("tasks.editTitle")}
                       </h2>
-                      {offline ? (
-                        <Button type="button" size="sm" variant="ghost" onClick={close}>
-                          {t("tasks.closePanel")}
-                        </Button>
-                      ) : (
-                        <DeleteTaskButton
-                          taskId={editing.id}
-                          taskTitle={editing.title}
-                          className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-error-bg hover:text-destructive"
-                        />
-                      )}
+                      <DeleteTaskButton
+                        task={editing}
+                        className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-error-bg hover:text-destructive"
+                      />
                     </div>
                     <div>
                       <TaskForm

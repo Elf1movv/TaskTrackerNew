@@ -262,6 +262,9 @@ export const en = {
   "habitForm.activeDays": "Repeats on",
   "habitForm.group": "Block",
 
+  "offline.deleteChanged": "This item changed after you requested deletion",
+  "offline.deleteAgain": "Delete updated item",
+  "offline.keep": "Keep item",
   "offline.choose": "Choose version",
   "offline.mine": "My version",
   "offline.remote": "Server version",
@@ -269,7 +272,7 @@ export const en = {
   "offline.empty": "Empty",
   "offline.title": "Title",
   "offline.description": "Description",
-  "offline.marks": "Offline. You can create and edit tasks and notes and mark tasks and habits",
+  "offline.marks": "Offline. You can create, edit and delete tasks and notes and mark tasks and habits",
   "offline.wait": "Wait for this item to sync first",
   "offline.pending": "Pending",
   "offline.writeFailed": "Could not save this change on the device",

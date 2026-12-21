@@ -14,7 +14,7 @@ describe("Deleting a task asks first (audit П10)", () => {
   afterEach(cleanup)
 
   function open() {
-    render(<DeleteTaskButton taskId="t1" taskTitle="Report" />, { wrapper: LanguageProvider })
+    render(<DeleteTaskButton task={{ id: "t1", title: "Report", updatedAt: "2026-12-21T00:00:00Z" }} />, { wrapper: LanguageProvider })
     fireEvent.click(screen.getByRole("button", { name: "Delete task" }))
   }
 

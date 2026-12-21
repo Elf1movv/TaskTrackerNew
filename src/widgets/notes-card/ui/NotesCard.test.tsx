@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DndProvider } from "react-dnd"
 import { TestBackend } from "react-dnd-test-backend"
 import { MemoryRouter } from "react-router"
+import { markOnline, markStartedOffline } from "@/shared/lib/pwa"
 import { LanguageProvider } from "@/shared/lib/i18n"
 import type { Note } from "@/entities/note"
 import { NotesCard } from "./NotesCard"
@@ -48,7 +49,10 @@ beforeEach(() => {
   localStorage.setItem("mytracker-language", "en")
   state.notes = [note()]
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  markOnline()
+})
 describe("Note actions", () => {
   it("offers only Current and Archive — notes are undated", () => {
     render(<NotesCard />, { wrapper })
@@ -85,6 +89,15 @@ describe("Note actions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete note" }))
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }))
     expect(state.deleteNote).toHaveBeenCalledWith("first")
+  })
+  it("keeps the confirmation available offline without enabling archive or conversion", () => {
+    markStartedOffline()
+    render(<NotesCard />, { wrapper })
+    fireEvent.click(screen.getByRole("button", { name: "Delete note" }))
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel" }))
+    expect(state.deleteNote).not.toHaveBeenCalled()
+    expect(screen.queryByRole("button", { name: "Move to tasks" })).toBeNull()
+    expect(screen.getAllByRole("button", { name: "Archive" })).toHaveLength(1)
   })
   it("respects manual order and moves within the visible tab using the handle", () => {
     state.notes = [

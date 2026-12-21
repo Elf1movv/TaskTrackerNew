@@ -241,3 +241,31 @@ it.each(["task", "note"] as const)("only creates a new %s after explicit copy of
   expect(rows[0].creation).toMatchObject({ ...local, id: rows[0].operationId, completed: false })
   expect(fetchMock.mock.calls[1][1].method).toBe("POST")
 })
+
+it("supersedes unsent toggles only after deletion is persisted and preserves other records", async () => {
+  const toggled = { ...mark, kind: "task" as const, id: "task", day: undefined }
+  const target = { id: "task", title: "Work", updatedAt: version }
+  const { result } = renderQueue()
+  await act(async () => {})
+  rows = [toggled, undo]
+  vi.mocked(queueTransaction).mockRejectedValueOnce(Error("quota"))
+  await act(async () => result.current.deleteQueued("task", target))
+  expect(rows).toEqual([toggled, undo])
+  expect(fetchMock).not.toHaveBeenCalled()
+  fetchMock.mockRejectedValue(new TypeError("network"))
+  await act(async () => result.current.deleteQueued("task", target))
+  expect(rows).toHaveLength(2)
+  expect(rows[0]).toEqual(undo)
+  const deletion = rows[1]
+  expect(deletion.deletion?.title).toBe("Work")
+  const stored = storeOperation(deletion)
+  expect(stored.kind).toBe("delete")
+  expect(stored.issue).toBeTruthy()
+  expect(loadOperation(structuredClone(stored))).toEqual(deletion)
+  const task = { id: "task", completed: true, completedAt: version }
+  expect(overlayTasks([task], rows)).toEqual([])
+  expect(overlayTasks([task], [{ ...deletion, issue: "expired" }])).toEqual([task])
+  await act(async () => result.current.deleteQueued("task", target))
+  expect(rows[1].operationId).toBe(deletion.operationId)
+  expect(acknowledge(rows, toggled, "late")).toEqual(rows)
+})

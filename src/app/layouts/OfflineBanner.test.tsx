@@ -5,6 +5,8 @@ import { LanguageProvider } from "@/shared/lib/i18n"
 import { markStartedOffline, markOnline } from "@/shared/lib/pwa"
 import { clearAllCaches, CompletionContext, setCacheUser, useCompletionQueue } from "@/shared/lib/storage"
 import { queueTransaction } from "@/shared/lib/storage/completionQueue"
+import { DeleteTaskButton } from "@/features/delete-task"
+import { overlayEdits } from "@/shared/lib/storage"
 import { OfflineBanner } from "./OfflineBanner"
 
 vi.mock("@/entities/habit", () => ({ useHabits: () => ({ habits: [] }) }))
@@ -25,6 +27,12 @@ function Panel({ owner, kind }: { owner: string; kind: "task" | "note" }) {
   return (
     <CompletionContext.Provider value={queue}>
       <button onClick={() => void queue.editQueued(kind, id, base, { ...base, title: "Телефон" })}>Edit</button>
+      {overlayEdits([{ ...base, id, updatedAt: version }], queue.rows, kind).map(record =>
+        <div key={record.id} data-testid="record">
+          {kind === "task" ? <DeleteTaskButton task={record} /> :
+            <button onClick={() => void queue.deleteQueued(kind, record)}>Delete note</button>}
+        </div>,
+      )}
       <OfflineBanner />
     </CompletionContext.Provider>
   )
@@ -170,4 +178,67 @@ it("serializes concurrent writes and rolls back an invalid cross-account transac
   await expect(queueTransaction("a", () => [{ ...entries[0], owner: "b" }])).rejects.toBeDefined()
   expect(await queueTransaction("a")).toEqual(saved)
   expect(await queueTransaction("b")).toEqual([])
+})
+
+it.each(["task", "note"] as const)("persists a confirmed %s deletion offline and retries after a lost response", async kind => {
+  markStartedOffline()
+  const first = open("a", kind)
+  if (kind === "task") {
+    await press("Удалить задачу")
+    await press("Отмена")
+    expect(await queueTransaction("a")).toEqual([])
+    await press("Удалить задачу")
+    await press("Удалить")
+  } else await press("Delete note")
+  await waitFor(() => expect(screen.queryByTestId("record")).toBeNull())
+  expect(send).not.toHaveBeenCalled()
+  const [op] = await queueTransaction("a")
+  expect(op.deletion?.title).toBe("Исходное")
+  first.unmount()
+  const other = open("b", kind)
+  expect(await queueTransaction("b")).toEqual([])
+  expect(screen.getByTestId("record")).toBeTruthy()
+  other.unmount()
+  const restored = open("a", kind)
+  await waitFor(() => expect(screen.queryByTestId("record")).toBeNull())
+  send.mockRejectedValueOnce(new TypeError("lost")).mockResolvedValueOnce(Response.json({ version, replay: true }))
+  act(() => markOnline())
+  await waitFor(() => expect(send).toHaveBeenCalledTimes(1))
+  restored.unmount()
+  open("a", kind)
+  await waitFor(async () => expect(await queueTransaction("a")).toEqual([]))
+  expect(send).toHaveBeenCalledTimes(2)
+  const [url, options] = send.mock.calls[0]
+  expect(url).toContain("/" + kind + "s/queued/delete")
+  expect(options.method).toBe("POST")
+  expect(options.headers["X-Collection-Owner"]).toBe("a")
+  expect(JSON.parse(options.body)).toEqual({ id, operationId: op.operationId, occurredAt: op.occurredAt, expectedUpdatedAt: version })
+  expect(send.mock.calls[1][1].body).toBe(options.body)
+})
+
+it("requires a fresh deletion decision for each newer version and can keep the record", async () => {
+  const changed = (title: string, updatedAt: string) => Response.json({
+    current: { title, description: "Новый текст", updatedAt },
+  }, { status: 409 })
+  const second = "2026-12-21T18:00:00.000Z"
+  send.mockResolvedValueOnce(changed("Компьютер", second))
+    .mockResolvedValueOnce(changed("Компьютер 2", "2026-12-21T19:00:00.000Z"))
+  open()
+  await press("Удалить задачу")
+  await press("Удалить")
+  await screen.findByText(/Версия на сервере · Компьютер/)
+  expect(screen.getByText("Новый текст")).toBeTruthy()
+  expect(screen.getByTestId("record")).toBeTruthy()
+  await press("Удалить изменённую запись")
+  await press("Отмена")
+  expect(send).toHaveBeenCalledTimes(1)
+  await press("Удалить изменённую запись")
+  await press("Удалить")
+  await screen.findByText(/Версия на сервере · Компьютер 2/)
+  expect(JSON.parse(send.mock.calls[1][1].body).expectedUpdatedAt).toBe(second)
+  expect(JSON.parse(send.mock.calls[1][1].body).operationId).not.toBe(JSON.parse(send.mock.calls[0][1].body).operationId)
+  await press("Оставить запись")
+  await waitFor(async () => expect(await queueTransaction("a")).toEqual([]))
+  expect(screen.getByTestId("record")).toBeTruthy()
+  expect(send).toHaveBeenCalledTimes(2)
 })

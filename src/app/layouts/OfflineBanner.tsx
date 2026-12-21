@@ -17,6 +17,7 @@ export function OfflineBanner({ partialTasks = false }: { partialTasks?: boolean
   const rows = queue?.rows ?? []
   const issue = rows.find(row => row.issue)
   if (!offline && !rows.length && !queue?.unavailable) return null
+  const changed = issue?.deletion?.current
   const field = issue?.review?.conflicts[0]
   const labels = {
     title: "offline.title", description: "offline.description", priority: "taskForm.priority",
@@ -44,8 +45,8 @@ export function OfflineBanner({ partialTasks = false }: { partialTasks?: boolean
       </button>
       {issue && (
         <div className="w-full break-words">
-          {t("offline.review")} · {t(`offline.${issue.issue!}`)} · {issue.edit?.local.title ?? issue.creation?.title ?? item?.title ?? issue.id} {issue.day}
-          {!issue.edit && !issue.creation && t(issue.completed ? "offline.done" : "offline.undone")}
+          {t("offline.review")} · {changed ? t("offline.deleteChanged") : t(`offline.${issue.issue!}`)} · {issue.deletion?.title ?? issue.edit?.local.title ?? issue.creation?.title ?? item?.title ?? issue.id} {issue.day}
+          {!issue.deletion && !issue.edit && !issue.creation && t(issue.completed ? "offline.done" : "offline.undone")}
           {issue.creation?.description && <p className="max-h-24 overflow-auto whitespace-pre-wrap">{issue.creation.description}</p>}
           {issue.edit && field && issue.review && (
             <Dialog key={issue.operationId}>
@@ -83,19 +84,44 @@ export function OfflineBanner({ partialTasks = false }: { partialTasks?: boolean
           {issue.edit && !issue.review && issue.edit.local.description && (
             <p className="max-h-24 overflow-auto whitespace-pre-wrap">{issue.edit.local.description}</p>
           )}
-          {!issue.edit && !issue.creation && issue.issue === "conflict" && item && !offline && (
+          {!issue.deletion && !issue.edit && !issue.creation && issue.issue === "conflict" && item && !offline && (
             <button type="button" className="mx-2 underline" onClick={() => void queue?.reapply(issue, item.updatedAt)}>
               {t("offline.apply")}
             </button>
           )}
-          <ConfirmAction
-            title={t("offline.discard")}
-            description={t("offline.discardBody")}
-            confirmLabel={t("offline.discard")}
-            onConfirm={() => void queue?.discard(issue)}
-          >
-            <button type="button" className="mx-2 underline">{t("offline.discard")}</button>
-          </ConfirmAction>
+          {issue.deletion ? (
+            <div className="mt-2 space-y-2" key={issue.operationId}>
+              {changed && (
+                <div className="max-h-32 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  <p>{t("offline.remote")} · {changed.title}</p>
+                  {changed.description && <p>{changed.description}</p>}
+                </div>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" onClick={() => void queue?.discard(issue)}>
+                  {t("offline.keep")}
+                </Button>
+                {changed && (
+                  <ConfirmAction
+                    title={t("offline.deleteAgain")}
+                    description={t("offline.deleteChanged") + " · " + changed.title}
+                    onConfirm={() => void queue?.reapply(issue, changed.updatedAt)}
+                  >
+                    <Button size="sm" variant="destructive">{t("offline.deleteAgain")}</Button>
+                  </ConfirmAction>
+                )}
+              </div>
+            </div>
+          ) : (
+            <ConfirmAction
+              title={t("offline.discard")}
+              description={t("offline.discardBody")}
+              confirmLabel={t("offline.discard")}
+              onConfirm={() => void queue?.discard(issue)}
+            >
+              <button type="button" className="mx-2 underline">{t("offline.discard")}</button>
+            </ConfirmAction>
+          )}
         </div>
       )}
     </div>

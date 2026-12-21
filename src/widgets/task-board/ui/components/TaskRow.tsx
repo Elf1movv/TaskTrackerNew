@@ -76,8 +76,8 @@ export function TaskRow({
       <span className="shrink-0" role="img" aria-label={t(`taskForm.${task.priority}`)}>
         <PriorityDot priority={task.priority} size={15} aria-hidden />
       </span>
-      {!readOnly && (
-        <div className="flex shrink-0 items-center gap-0.5">
+      <div className="flex shrink-0 items-center gap-0.5">
+        {!readOnly && <>
           <AddToMatrixButton kind="task" id={task.id} completed={task.completed} />
           {draggable ? (
             <PointerSortHandle label={t("tasks.move") + " · " + task.title} disabled={false} />
@@ -91,9 +91,9 @@ export function TaskRow({
               <Pencil size={14} aria-hidden />
             </button>
           )}
-          <DeleteTaskButton taskId={task.id} taskTitle={task.title} />
-        </div>
-      )}
+        </>}
+        <DeleteTaskButton task={task} />
+      </div>
     </div>
   )
 }

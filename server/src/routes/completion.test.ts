@@ -134,3 +134,51 @@ it.each(["tasks", "notes"])("merges independent %s edits and requires review of 
   await send({ ...edit, operationId: crypto.randomUUID() }).expect(404)
   expect(await read()).toBeNull()
 })
+
+it.each(["tasks", "notes"])("protects changed %s and acknowledges duplicate and already completed deletes", async kind => {
+  const { agent, userId } = await setup()
+  const other = await setup()
+  const id = crypto.randomUUID()
+  const path = "/api/" + kind + "/queued/delete"
+  const first = new Date(Date.now() - 3000)
+  const data = { id, userId, title: "Original", description: null, updatedAt: first, order: 0 }
+  const insert = () => kind === "tasks"
+    ? db.task.create({ data: { ...data, category: "Work", priority: "low", completed: false } })
+    : db.note.create({ data })
+  const read = () => kind === "tasks" ? db.task.findUnique({ where: { id } }) : db.note.findUnique({ where: { id } })
+  await insert()
+  const body = { id, operationId: crypto.randomUUID(), occurredAt: new Date().toISOString(), expectedUpdatedAt: first.toISOString() }
+  const send = (payload: object) => agent.post(path).set("X-Collection-Owner", userId).send(payload)
+  await request(app).post(path).send(body).expect(401)
+  await other.agent.post(path).set("X-Collection-Owner", userId).send(body).expect(403)
+  const absent = await other.agent.post(path).set("X-Collection-Owner", other.userId).send(body).expect(200)
+  expect(absent.body.current).toBeUndefined()
+  await send({ ...body, force: true }).expect(400)
+  await send({ ...body, occurredAt: new Date(0).toISOString() }).expect(422)
+  expect((await read())?.title).toBe("Original")
+  const before = (await agent.get("/api/sync").expect(200)).body.versions
+  for (const title of ["Changed", "Changed again"]) {
+    const patch = { title, updatedAt: new Date(Date.parse(body.expectedUpdatedAt) + 1000) }
+    if (kind === "tasks") await db.task.update({ where: { id }, data: patch })
+    else await db.note.update({ where: { id }, data: patch })
+    const conflict = await send(body).expect(409)
+    expect(conflict.body.current).toEqual({ title, description: null, updatedAt: patch.updatedAt.toISOString() })
+    expect((await read())?.title).toBe(title)
+    body.operationId = crypto.randomUUID()
+    body.expectedUpdatedAt = conflict.body.current.updatedAt
+  }
+  expect((await agent.get("/api/sync").expect(200)).body.versions).toEqual(before)
+  const pair = await Promise.all([send(body).expect(200), send(body).expect(200)])
+  const after = (await agent.get("/api/sync").expect(200)).body.versions
+  if (kind === "tasks") expect(after.matrix).toBeGreaterThan(before.matrix ?? 0)
+  else expect(after.matrix).toBe(before.matrix)
+  expect(pair.map(r => r.body.replay).sort()).toEqual([false, true])
+  expect(await read()).toBeNull()
+  const missing = { ...body, operationId: crypto.randomUUID(), expectedUpdatedAt: first.toISOString() }
+  await send(missing).expect(200)
+  await insert()
+  await send(missing).expect(200)
+  await send(body).expect(200)
+  await send({ ...body, expectedUpdatedAt: first.toISOString() }).expect(409)
+  expect((await read())?.title).toBe("Original")
+})

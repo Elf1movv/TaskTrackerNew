@@ -1,28 +1,31 @@
 import { Trash2 } from "lucide-react"
 import { useTasks } from "@/entities/task"
-import { usePendingCreation } from "@/shared/lib/storage"
+import { useState } from "react"
+import { useCompletions, usePendingCreation, type DeleteTarget } from "@/shared/lib/storage"
 import { useLanguage } from "@/shared/lib/i18n"
 import { ConfirmAction } from "@/shared/ui/confirm-action"
 
 // Asks first, like every other delete (decision 8 of the 2026-11-09 audit).
 export function DeleteTaskButton({
-  taskId,
-  taskTitle,
+  task,
   className,
 }: {
-  taskId: string
-  taskTitle: string
+  task: DeleteTarget
   className?: string
 }) {
   const { deleteTask } = useTasks()
   const { t } = useLanguage()
-  if (usePendingCreation(taskId)) return null
+  const queue = useCompletions()
+  const [target, setTarget] = useState<DeleteTarget | null>(null)
+  if (usePendingCreation(task.id)) return null
 
   return (
     <ConfirmAction
+      open={!!target}
+      onOpenChange={open => setTarget(open ? task : null)}
       title={t("delete.taskTitle")}
-      description={t("delete.taskBody", { title: taskTitle })}
-      onConfirm={() => deleteTask(taskId)}
+      description={t("delete.taskBody", { title: (target ?? task).title })}
+      onConfirm={() => target && (queue ? queue.deleteQueued("task", target) : deleteTask(target.id))}
     >
       <button
         type="button"

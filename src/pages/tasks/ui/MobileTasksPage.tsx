@@ -28,7 +28,7 @@ import { TaskForm } from "@/features/task-form"
 import { TaskToggleCheckbox } from "@/features/toggle-task"
 import { useLocalDay } from "@/shared/lib/date"
 import { formatDay, useLanguage } from "@/shared/lib/i18n"
-import { usePendingCreation } from "@/shared/lib/storage"
+import { useCompletions, usePendingCreation, type DeleteTarget } from "@/shared/lib/storage"
 import { useIsOffline } from "@/shared/lib/pwa"
 import { Button } from "@/shared/ui/button"
 import { ConfirmAction } from "@/shared/ui/confirm-action"
@@ -42,7 +42,7 @@ const sheetClass =
 const confirmClass =
   "top-auto bottom-0 left-0 max-w-none sm:max-w-none translate-x-0 translate-y-0 rounded-t-2xl rounded-b-none pb-[max(1.25rem,env(safe-area-inset-bottom))] data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100 [&_[data-slot=alert-dialog-header]]:text-left [&_[data-slot=alert-dialog-footer]]:grid [&_[data-slot=alert-dialog-footer]]:grid-cols-2"
 
-type Surface = { kind: "new" | "categories" } | { kind: "view" | "menu" | "edit" | "delete"; id: string }
+type Surface = { kind: "new" | "categories" } | { kind: "view" | "menu" | "edit"; id: string } | { kind: "delete"; id: string; target: DeleteTarget }
 
 function MobileTasksContent({
   category,
@@ -80,6 +80,7 @@ function MobileTasksContent({
         ? ({ kind: "new" } as const)
         : null)
   const currentTask = current && "id" in current ? allTasks.find(task => task.id === current.id) : undefined
+  const queue = useCompletions()
   const pending = usePendingCreation(currentTask?.id)
   const dialogTitle = useRef<HTMLHeadingElement>(null)
   const dialogOpen = Boolean(
@@ -435,8 +436,8 @@ function MobileTasksContent({
                     type="button"
                     variant="ghost"
                     className="text-destructive"
-                    disabled={offline || pending}
-                    onClick={() => setSurface({ kind: "delete", id: currentTask.id })}
+                    disabled={pending}
+                    onClick={() => setSurface({ kind: "delete", id: currentTask.id, target: currentTask })}
                   >
                     <Trash2 size={15} />
                     {t("tasks.delete")}
@@ -454,10 +455,11 @@ function MobileTasksContent({
             if (!open) close()
           }}
           title={t("delete.taskTitle")}
-          description={t("delete.taskBody", { title: currentTask.title })}
+          description={t("delete.taskBody", { title: current.target.title })}
           contentClassName={confirmClass}
           onConfirm={() => {
-            void deleteTask(currentTask.id)
+            if (queue) void queue.deleteQueued("task", current.target)
+            else void deleteTask(currentTask.id)
           }}
         />
       )}

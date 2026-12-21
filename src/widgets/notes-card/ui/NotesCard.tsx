@@ -16,7 +16,7 @@ import {
 import { moveNoteToTask, useNotes, type Note } from "@/entities/note"
 import { useTasks } from "@/entities/task"
 import { useIsOffline } from "@/shared/lib/pwa"
-import { usePendingCreation } from "@/shared/lib/storage"
+import { useCompletions, usePendingCreation } from "@/shared/lib/storage"
 import { NoteForm } from "@/features/note-form"
 import { TaskForm, type TaskDraftFields } from "@/features/task-form"
 import { useLanguage } from "@/shared/lib/i18n"
@@ -423,17 +423,14 @@ function NoteActions({
 }) {
   const { t } = useLanguage()
   const { updateNote, deleteNote } = useNotes()
+  const queue = useCompletions()
+  const [target, setTarget] = useState<Note | null>(null)
   const offline = useIsOffline()
   if (usePendingCreation(note.id)) return <span className="text-meta">{t("offline.pending")}</span>
   const archiveLabel = t(note.archivedAt ? "notes.restore" : "notes.archiveAction")
   const variant = showLabels ? "outline" : "ghost"
   const size = showLabels ? "sm" : "icon"
   const className = showLabels ? "h-auto min-h-8 whitespace-normal" : "size-8 shrink-0"
-  if (offline) return (
-    <Button variant={variant} size={size} className={className} aria-label={t("notes.edit")} onClick={onEdit}>
-      {showLabels ? t("notes.edit") : <Pencil size={14} />}
-    </Button>
-  )
   return (
     <>
       <Button
@@ -445,29 +442,35 @@ function NoteActions({
       >
         {showLabels ? t("notes.edit") : <Pencil size={14} />}
       </Button>
-      <Button
-        variant={variant}
-        size={size}
-        className={className}
-        aria-label={t("notes.toTask")}
-        title={t("notes.toTask")}
-        onClick={onMove}
-      >
-        {showLabels ? t("notes.toTask") : <ListPlus size={14} />}
-      </Button>
-      <Button
-        variant={variant}
-        size={size}
-        className={className}
-        aria-label={archiveLabel}
-        onClick={() => updateNote(note.id, { archivedAt: note.archivedAt ? null : new Date().toISOString() })}
-      >
-        {showLabels ? archiveLabel : note.archivedAt ? <RotateCcw size={14} /> : <Archive size={14} />}
-      </Button>
+      {!offline && (
+        <>
+          <Button
+            variant={variant}
+            size={size}
+            className={className}
+            aria-label={t("notes.toTask")}
+            title={t("notes.toTask")}
+            onClick={onMove}
+          >
+            {showLabels ? t("notes.toTask") : <ListPlus size={14} />}
+          </Button>
+          <Button
+            variant={variant}
+            size={size}
+            className={className}
+            aria-label={archiveLabel}
+            onClick={() => updateNote(note.id, { archivedAt: note.archivedAt ? null : new Date().toISOString() })}
+          >
+            {showLabels ? archiveLabel : note.archivedAt ? <RotateCcw size={14} /> : <Archive size={14} />}
+          </Button>
+        </>
+      )}
       <ConfirmAction
+        open={!!target}
+        onOpenChange={open => setTarget(open ? note : null)}
         title={t("notes.deleteTitle")}
         description={t("notes.deleteBody")}
-        onConfirm={() => deleteNote(note.id)}
+        onConfirm={() => target && (queue ? queue.deleteQueued("note", target) : deleteNote(target.id))}
       >
         <Button
           variant={variant}

@@ -33,7 +33,8 @@ export const trackChanges: RequestHandler = (req, res, next) => {
     const changed = [label]
     if (label === "category" || (label === "note" && path.endsWith("/to-task"))) changed.push("task")
     if (label === "habitGroup") changed.push("habit")
-    if (req.method === "DELETE" && ["task", "goal", "category"].includes(label)) changed.push("matrix")
+    const deletesTask = req.method === "POST" && path === "/tasks/queued/delete"
+    if (deletesTask || (req.method === "DELETE" && ["task", "goal", "category"].includes(label))) changed.push("matrix")
     // Routes end the response after committing. "finish" alone misses a client
     // disconnecting between the commit and delivery of the response.
     const end = res.end

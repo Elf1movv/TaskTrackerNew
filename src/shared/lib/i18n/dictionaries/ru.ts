@@ -264,6 +264,9 @@ export const ru: Record<keyof typeof en, string> = {
   "habitForm.activeDays": "Повторять по дням",
   "habitForm.group": "Блок",
 
+  "offline.deleteChanged": "Запись изменилась после запроса на удаление",
+  "offline.deleteAgain": "Удалить изменённую запись",
+  "offline.keep": "Оставить запись",
   "offline.choose": "Выбрать версию",
   "offline.mine": "Моя версия",
   "offline.remote": "Версия на сервере",
@@ -271,7 +274,7 @@ export const ru: Record<keyof typeof en, string> = {
   "offline.empty": "Пусто",
   "offline.title": "Название",
   "offline.description": "Описание",
-  "offline.marks": "Нет сети. Можно создавать и редактировать задачи и заметки, отмечать задачи и привычки",
+  "offline.marks": "Нет сети. Можно создавать, редактировать и удалять задачи и заметки, отмечать задачи и привычки",
   "offline.wait": "Сначала дождитесь синхронизации записи",
   "offline.pending": "Ожидают отправки",
   "offline.writeFailed": "Не удалось сохранить изменение на устройстве",

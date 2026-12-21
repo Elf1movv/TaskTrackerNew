@@ -1,3 +1,4 @@
+import { queuedDelete } from "./queuedDelete.js"
 import { queuedEdit } from "./queuedEdit.js"
 import { queuedCreate } from "./queuedCreate.js"
 import { Router } from "express"
@@ -14,6 +15,7 @@ export const notesRouter = Router()
 notesRouter.use(requireAuth)
 notesRouter.post("/queued", queuedCreate("note"))
 notesRouter.put("/queued", queuedEdit("note"))
+notesRouter.post("/queued/delete", queuedDelete("note"))
 notesRouter.get("/", async (req, res) =>
   res.json(
     (await db.note.findMany({ where: { userId: req.userId }, orderBy: { order: "asc" } })).map(client),

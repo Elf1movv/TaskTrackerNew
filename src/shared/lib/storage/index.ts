@@ -1,5 +1,5 @@
 export { CompletionContext, useCompletionQueue, useCompletions, usePendingCreation } from "./useCompletionQueue"
-export { overlayHabits, overlayTasks, overlayEdits, type EditFields } from "./completionQueue"
+export { overlayHabits, overlayTasks, overlayEdits, type EditFields, type DeleteTarget } from "./completionQueue"
 export type { Repository } from "./repository"
 export { ConflictError } from "./repository"
 export { createRestRepository } from "./createRestRepository"

@@ -1,3 +1,4 @@
+import { queuedDelete } from "./queuedDelete.js"
 import { queuedEdit } from "./queuedEdit.js"
 import { queuedCreate } from "./queuedCreate.js"
 import { setCompletion } from "./completion.js"
@@ -13,6 +14,7 @@ export const tasksRouter = Router()
 tasksRouter.use(requireAuth)
 tasksRouter.post("/queued", queuedCreate("task"))
 tasksRouter.put("/queued", queuedEdit("task"))
+tasksRouter.post("/queued/delete", queuedDelete("task"))
 tasksRouter.put("/:id/completion", setCompletion("task"))
 
 import type { Task } from "@prisma/client"
