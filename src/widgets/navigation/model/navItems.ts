@@ -1,4 +1,14 @@
-import { CalendarDays, Flame, Layers, Moon, Repeat, Smile, Target, type LucideIcon } from "lucide-react"
+import {
+  CalendarDays,
+  LayoutGrid,
+  Flame,
+  Layers,
+  Moon,
+  Repeat,
+  Smile,
+  Target,
+  type LucideIcon,
+} from "lucide-react"
 import type { TranslationKey } from "@/shared/lib/i18n"
 
 export interface NavItem {
@@ -13,6 +23,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: "/goals", labelKey: "nav.goals", Icon: Target },
   { path: "/habits", labelKey: "nav.habits", Icon: Repeat },
   { path: "/calendar", labelKey: "nav.calendar", Icon: CalendarDays },
+  { path: "/matrix", labelKey: "nav.matrix", Icon: LayoutGrid },
   { path: "/sleep", labelKey: "nav.sleep", Icon: Moon },
   { path: "/mood", labelKey: "nav.mood", Icon: Smile },
 ]

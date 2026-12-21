@@ -22,6 +22,7 @@ import {
   type Task,
 } from "@/entities/task"
 import { CategoryChips } from "@/features/category/manage-categories"
+import { AddToMatrixButton } from "@/entities/matrix"
 import { TaskForm } from "@/features/task-form"
 import { TaskToggleCheckbox } from "@/features/toggle-task"
 import { useLocalDay } from "@/shared/lib/date"
@@ -61,18 +62,21 @@ function MobileTasksContent({
   const { t, language } = useLanguage()
   const { categories } = useCategories()
   const { isLoaded, reorderTasks, toggleTask, deleteTask } = useTasks()
-  const { allTasks, selectedTasks, activeTasks, completedPage, completedCount, page, pageCount, setPage } = useTasksContext()
+  const { allTasks, selectedTasks, activeTasks, completedPage, completedCount, page, pageCount, setPage } =
+    useTasksContext()
   const day = useLocalDay()
   const groupOf = groupTaskDeadlines(activeTasks, new Date(day + "T12:00:00"))
   const offline = useIsOffline()
   const [surface, setSurface] = useState<Surface | null>(null)
   const [showHistory, setShowHistory] = useState(false)
   const focused = allTasks.find(task => task.id === focusedId)
-  const current = surface ?? (focused
-    ? ({ kind: "edit", id: focused.id } as const)
-    : startNew && !offline
-      ? ({ kind: "new" } as const)
-      : null)
+  const current =
+    surface ??
+    (focused
+      ? ({ kind: "edit", id: focused.id } as const)
+      : startNew && !offline
+        ? ({ kind: "new" } as const)
+        : null)
   const currentTask = current && "id" in current ? allTasks.find(task => task.id === current.id) : undefined
   const dialogTitle = useRef<HTMLHeadingElement>(null)
   const dialogOpen = Boolean(
@@ -407,6 +411,12 @@ function MobileTasksContent({
                     <Pencil size={15} />
                     {t("tasks.edit")}
                   </Button>
+                  <AddToMatrixButton
+                    kind="task"
+                    id={currentTask.id}
+                    completed={currentTask.completed}
+                    mobile
+                  />
                   <Button
                     type="button"
                     variant="outline"
@@ -490,11 +500,13 @@ export function MobileTasksPage() {
     <div ref={root}>
       {dueOnly && (
         <div className="mx-auto max-w-lg px-3 pt-3">
-          <DueFilterNotice onClear={() => {
-            const next = new URLSearchParams(params)
-            next.delete("due")
-            setParams(next, { replace: true, state: location.state })
-          }} />
+          <DueFilterNotice
+            onClear={() => {
+              const next = new URLSearchParams(params)
+              next.delete("due")
+              setParams(next, { replace: true, state: location.state })
+            }}
+          />
         </div>
       )}
       <TasksProvider categoryName={category?.name ?? null} dueOnly={dueOnly}>

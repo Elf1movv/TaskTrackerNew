@@ -12,9 +12,9 @@ function visible(key: string) {
 }
 
 // Today requests only its local day. Never persist personal records in browser storage.
-export function useTracker<Snapshot>(tracker: "sleep" | "mood", today?: string) {
+export function useTracker<Snapshot>(tracker: "sleep" | "mood" | "matrix", today?: string) {
   const url = import.meta.env.VITE_API_URL + "/" + tracker
-  const header = tracker === "sleep" ? "X-Sleep-Owner" : "X-Mood-Owner"
+  const header = { sleep: "X-Sleep-Owner", mood: "X-Mood-Owner", matrix: "X-Matrix-Owner" }[tracker]
   const { data } = useSession()
   const owner = data?.user.id
   const key = "mytracker:" + tracker + "-card:" + owner
@@ -24,7 +24,7 @@ export function useTracker<Snapshot>(tracker: "sleep" | "mood", today?: string) 
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState("")
-  const [showToday, setVisible] = useState(() => visible(key))
+  const [showToday, setVisible] = useState(() => tracker === "matrix" || visible(key))
   const writing = useRef(false)
   const sequence = useRef(0)
   const invalidate = useCallback(() => {
@@ -91,7 +91,12 @@ export function useTracker<Snapshot>(tracker: "sleep" | "mood", today?: string) 
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(10000),
       })
-      if (!response.ok) {
+      if (response.ok && tracker === "matrix") {
+        // Matrix writes already return the complete, committed board.
+        const next: Snapshot = await response.json()
+        setSnapshot(next)
+        setFailure("")
+      } else if (!response.ok) {
         problem =
           response.status === 409
             ? ((await response.json()).error ?? "conflict")
@@ -105,25 +110,39 @@ export function useTracker<Snapshot>(tracker: "sleep" | "mood", today?: string) 
     } finally {
       writing.current = false
     }
-    await refresh()
+    if (tracker !== "matrix" || problem) await refresh()
     setBusy(false)
     if (problem) setFailure(problem)
     return !problem
   }
 
   const messages: Record<string, string> = {
-    load: ru ? "Не удалось загрузить историю" : "Could not load history",
+    load:
+      tracker === "matrix"
+        ? ru
+          ? "Не удалось загрузить матрицу"
+          : "Could not load matrix"
+        : ru
+          ? "Не удалось загрузить историю"
+          : "Could not load history",
     save: ru ? "Не удалось сохранить. Проверьте данные." : "Could not save. Check the values.",
-    uncertain: ru
-      ? "Ответ не получен. Проверьте историю перед повтором."
-      : "No response. Check history before retrying.",
+    uncertain:
+      tracker === "matrix"
+        ? ru
+          ? "Ответ не получен. Обновите матрицу перед повтором."
+          : "No response. Refresh the matrix before retrying."
+        : ru
+          ? "Ответ не получен. Проверьте историю перед повтором."
+          : "No response. Check history before retrying.",
     conflict: ru ? "Запись изменилась. Откройте её заново." : "Entry changed. Please reopen it.",
     overlap: ru ? "Это время уже занято другой записью сна." : "This overlaps another sleep entry.",
   }
   const error =
     offline || !owner
       ? ru
-        ? "Для работы с трекером нужно подключение"
+        ? tracker === "matrix"
+          ? "Для работы с матрицей нужно подключение"
+          : "Для работы с трекером нужно подключение"
         : "A connection is required"
       : failure
         ? (messages[failure] ?? messages.save)

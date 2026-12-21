@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "react"
 import { Pause, Play, Volume2, VolumeX, Settings2, Plus, RotateCw } from "lucide-react"
+import { openRequest } from "./model/openPomodoro"
 import { LinkPicker } from "./LinkPicker"
 import { useTargets } from "./useTargets"
 import { useLanguage } from "@/shared/lib/i18n"
@@ -50,7 +51,7 @@ function TimerSelect({
 
 export function Pomodoro({ userId, path }: { userId: string; path: string }) {
   const { t, language } = useLanguage()
-  const section = sections.find(name => path.split("/")[1] === name)
+  const section = path === "/matrix" ? "tasks" : sections.find(name => path.split("/")[1] === name)
 
   const { snapshot, busy, error, send, offset, refresh, reload } = usePomodoro(userId)
   const { blocked, cue, unlock, finish } = useChime()
@@ -113,6 +114,26 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
     }
   }, [end, timerId, offset, sound, finish, refresh])
 
+  function show(request?: Target) {
+    if (sound && timer) void unlock()
+    const habit = habits.find(h => path === "/habits/" + h.id)
+    const next = request ?? (habit ? { section: "habits" as const, itemId: habit.id } : undefined)
+    setTarget(timer ? undefined : next)
+    setLinked(!timer && !!next)
+    setStats(false)
+    setEditor(null)
+    setChoice("")
+    void refresh()
+    setOpen(true)
+  }
+  useEffect(() => {
+    if (path !== "/matrix") return
+    function handle(event: Event) {
+      show((event as CustomEvent<Target>).detail)
+    }
+    window.addEventListener(openRequest, handle)
+    return () => window.removeEventListener(openRequest, handle)
+  })
   if (!section) return null
   const startTarget = linked ? selected?.target : { section, itemId: "" }
   const remaining = timer ? left(timer, now) : (scenario?.work ?? 25) * 60000
@@ -141,22 +162,7 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
     if (["start", "next", "stop"].includes(action.type)) setOpen(false)
   }
   return (
-    <Dialog
-      open={open}
-      onOpenChange={value => {
-        if (value) {
-          if (sound && timer) void unlock()
-          const habit = habits.find(h => path === "/habits/" + h.id)
-          setTarget(habit ? { section: "habits", itemId: habit.id } : undefined)
-          setLinked(!!habit)
-          setStats(false)
-          setEditor(null)
-          setChoice("")
-          void refresh()
-        }
-        setOpen(value)
-      }}
-    >
+    <Dialog open={open} onOpenChange={value => (value ? show() : setOpen(false))}>
       <DialogTrigger asChild>
         <button
           type="button"

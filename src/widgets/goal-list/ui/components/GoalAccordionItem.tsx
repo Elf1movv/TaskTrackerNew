@@ -2,6 +2,7 @@ import type { CSSProperties } from "react"
 import { CalendarDays } from "lucide-react"
 import { AddMilestoneForm } from "./AddMilestoneForm"
 import { DeleteGoalButton } from "@/features/delete-goal"
+import { AddToMatrixButton } from "@/entities/matrix"
 import { EditGoalButton } from "@/features/edit-goal"
 import { MilestoneRow } from "./MilestoneRow"
 import { SubgoalItem } from "./SubgoalItem"
@@ -85,6 +86,7 @@ export function GoalAccordionItem({ goal, onEdit }: { goal: GoalListItem; onEdit
             </AccordionTrigger>
           </div>
           <div className="flex items-center gap-0.5 shrink-0 -mt-1.5">
+            <AddToMatrixButton kind="goal" id={goal.id} completed={goal.progress >= 100} />
             <EditGoalButton onClick={onEdit} />
             <DeleteGoalButton goalId={goal.id} goalTitle={goal.title} />
           </div>

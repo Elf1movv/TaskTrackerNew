@@ -143,6 +143,7 @@ export const ru: Record<keyof typeof en, string> = {
   "nav.habits": "Привычки",
   "nav.calendar": "Календарь",
   "nav.sleep": "Сон",
+  "nav.matrix": "Матрица",
   "nav.mood": "Настроение",
   "nav.more": "Ещё",
   "nav.sections": "Все разделы",

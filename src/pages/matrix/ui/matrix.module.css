@@ -1,0 +1,112 @@
+.grid {
+  display: grid;
+  grid-template-columns: 24px repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.grid > span {
+  place-self: center;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+.axis {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+:is(.zone, .mini, .choice)[data-zone="0"] {
+  --tone: var(--destructive);
+}
+:is(.zone, .mini, .choice)[data-zone="1"] {
+  --tone: var(--success);
+}
+:is(.zone, .mini, .choice)[data-zone="2"] {
+  --tone: var(--warning);
+}
+:is(.zone, .mini, .choice)[data-zone="3"] {
+  --tone: var(--primary);
+}
+:is(.zone, .mini, .choice)[data-zone="4"] {
+  --tone: var(--muted-foreground);
+}
+.zone,
+.mini,
+.choice {
+  min-width: 0;
+  height: auto;
+  border-radius: 1rem;
+  border: 1px solid color-mix(in srgb, var(--tone) 22%, transparent);
+  background: color-mix(in srgb, var(--tone) 8%, var(--card));
+  padding: 12px;
+  white-space: normal;
+}
+.dot {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border-radius: 100%;
+  background: var(--tone);
+}
+.zone[data-over="true"],
+.mini[aria-pressed="true"],
+.choice[aria-pressed="true"] {
+  border-color: var(--tone);
+  box-shadow: inset 0 0 0 1px var(--tone);
+  background: color-mix(in srgb, var(--tone) 14%, var(--card));
+}
+.choice,
+.mini {
+  padding: 10px;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 48px;
+}
+.choice:last-child {
+  grid-column: 1/-1;
+}
+.mini {
+  width: 100%;
+  flex-wrap: wrap;
+}
+.grid .mini {
+  flex-direction: column;
+  justify-content: center;
+  min-height: 92px;
+}
+.grid .mini > span {
+  text-align: center;
+}
+.card {
+  height: auto;
+  min-width: 0;
+  width: 100%;
+  padding: 12px;
+  white-space: normal;
+  border-radius: 12px;
+  background: var(--card);
+  border-color: var(--card-border);
+  box-shadow: var(--shadow-card);
+}
+@media (pointer: fine) {
+  .card[draggable="true"] {
+    cursor: grab;
+  }
+}
+@media (max-width: 767px) {
+  .grid {
+    grid-template-columns: 16px repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .grid > span {
+    font-size: 0.75rem;
+  }
+  .choice {
+    padding: 8px;
+    font-size: 0.8125rem;
+  }
+}
+@media (max-width: 410px) {
+  .choice {
+    grid-column: 1/-1;
+  }
+}

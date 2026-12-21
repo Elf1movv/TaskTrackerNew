@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { ChevronLeft, CircleAlert, Ellipsis, Pencil, Plus, Target, Trash2, WifiOff } from "lucide-react"
 import { toast } from "sonner"
 import { GoalForm } from "@/features/goal-form"
+import { AddToMatrixButton } from "@/entities/matrix"
 import { GoalProgressBar, ProgressRing, useGoals } from "@/entities/goal"
 import { formatDateKey } from "@/shared/lib/date"
 import { useLanguage } from "@/shared/lib/i18n"
@@ -381,6 +382,13 @@ export function MobileGoals({
                   <Pencil size={16} />
                   {t("goals.editAction")}
                 </Button>
+                <AddToMatrixButton
+                  kind="goal"
+                  id={sheet.goal.id}
+                  completed={sheet.goal.progress >= 100}
+                  mobile
+                  disabled={locked}
+                />
                 <Button
                   type="button"
                   disabled={locked}

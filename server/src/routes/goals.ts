@@ -1,5 +1,6 @@
 import { Router } from "express"
 import type { Prisma } from "@prisma/client"
+import { ownerTransaction } from "../lib/productLogic.js"
 import { db } from "../db.js"
 import { computeGoalProgress } from "../lib/goalProgress.js"
 import { requireAuth } from "../middleware/requireAuth.js"
@@ -141,18 +142,42 @@ goalsRouter.patch("/:id", async (req, res) => {
     }
   }
 
-  const result = await db.goal.updateMany({
-    where: { id: req.params.id, userId: req.userId, updatedAt: new Date(expectedUpdatedAt) },
-    data: {
-      ...patch,
-      progress,
-      milestones:
-        patch.milestones !== undefined ? (patch.milestones as unknown as Prisma.InputJsonValue) : undefined,
-      subgoals:
-        patch.subgoals !== undefined ? (patch.subgoals as unknown as Prisma.InputJsonValue) : undefined,
-    },
-  })
+  const result = await ownerTransaction(req.userId, async tx => {
+    const saved = await tx.goal.updateMany({
+      where: { id: req.params.id, userId: req.userId, updatedAt: new Date(expectedUpdatedAt) },
+      data: {
+        ...patch,
+        progress,
+        milestones:
+          patch.milestones !== undefined ? (patch.milestones as unknown as Prisma.InputJsonValue) : undefined,
+        subgoals:
+          patch.subgoals !== undefined ? (patch.subgoals as unknown as Prisma.InputJsonValue) : undefined,
+      },
+    })
 
+    if (saved.count && (patch.milestones || patch.subgoals)) {
+      const goal = await tx.goal.findUniqueOrThrow({
+        where: { id: req.params.id },
+        select: { milestones: true, subgoals: true },
+      })
+      const subs = goal.subgoals as unknown as ClientSubgoal[]
+      const steps = [
+        ...(goal.milestones as unknown as ClientMilestone[]),
+        ...subs.flatMap(sub => sub.milestones),
+      ]
+      await tx.matrixEntry.deleteMany({
+        where: {
+          goalId: req.params.id,
+          userId: req.userId,
+          OR: [
+            { kind: "subgoal", id: { notIn: subs.map(sub => sub.id) } },
+            { kind: "milestone", id: { notIn: steps.map(step => step.id) } },
+          ],
+        },
+      })
+    }
+    return saved
+  })
   if (result.count === 0) {
     const current = await db.goal.findFirst({ where: { id: req.params.id, userId: req.userId } })
     if (!current) {

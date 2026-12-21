@@ -141,6 +141,7 @@ export const en = {
   "nav.habits": "Habits",
   "nav.calendar": "Calendar",
   "nav.sleep": "Sleep",
+  "nav.matrix": "Matrix",
   "nav.mood": "Mood",
   "nav.more": "More",
   "nav.sections": "All sections",

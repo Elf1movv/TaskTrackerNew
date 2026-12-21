@@ -27,6 +27,7 @@ it("keeps four quick links and opens goals and sleep via More", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Ещё" }))
   expect(screen.getByRole("link", { name: "Цели" }).getAttribute("href")).toBe("/goals")
   expect(screen.getByRole("link", { name: "Настроение" }).getAttribute("href")).toBe("/mood")
+  expect(screen.getByRole("link", { name: "Матрица" }).getAttribute("href")).toBe("/matrix")
   const sleep = screen.getByRole("link", { name: "Сон" })
   expect(sleep.getAttribute("href")).toBe("/sleep")
   fireEvent.click(sleep)

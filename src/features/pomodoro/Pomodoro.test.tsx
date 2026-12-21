@@ -1,3 +1,4 @@
+import { openPomodoro } from "./model/openPomodoro"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { LanguageProvider } from "@/shared/lib/i18n"
@@ -23,7 +24,7 @@ vi.mock("@/entities/task", () => ({
 }))
 vi.mock("@/entities/category", () => ({ useCategories: () => ({ categories: [{ name: "Work", id: "w" }] }) }))
 vi.mock("@/entities/goal", async () => ({
-  ...(await import("@/entities/goal/lib/goalItems")),
+  ...(await vi.importActual<typeof import("@/entities/goal")>("@/entities/goal")),
   useGoals: () => ({
     goals: [
       {
@@ -338,4 +339,12 @@ it("offers only available recent entries", async () => {
   await click(/Walk/)
   await click("Start focus")
   expect(commands[0]).toMatchObject({ section: "habits", itemId: "h" })
+})
+it("starts a linked step from the matrix", async () => {
+  const { commands } = setup()
+  render(view("/matrix"))
+  const target = { section: "goals" as const, itemId: "g", subgoalId: "s", stepId: "p" }
+  await act(async () => openPomodoro(target))
+  await click("Start focus")
+  expect(commands[0]).toMatchObject(target)
 })

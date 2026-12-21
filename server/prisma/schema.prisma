@@ -8,6 +8,7 @@ datasource db {
 }
 
 model Task {
+  matrixEntries MatrixEntry[]
   id          String    @id @default(uuid())
   title       String
   completed   Boolean   @default(false)
@@ -38,6 +39,7 @@ model Task {
 }
 
 model Goal {
+  matrixEntries MatrixEntry[]
   id          String   @id @default(uuid())
   title       String
   description String
@@ -213,6 +215,7 @@ model User {
   pomodoroState PomodoroState?
   sleepEntries SleepEntry[]
   moodEntries MoodEntry[]
+  matrixEntries MatrixEntry[]
   sleepGoal SleepGoal?
   pomodoroSessions PomodoroSession[]
   id                String       @id
@@ -400,6 +403,23 @@ model PushSent {
 
   @@unique([userId, key])
   @@index([sentAt])
+}
+
+model MatrixEntry {
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind String
+  id String
+  taskId String?
+  task Task? @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  goalId String?
+  goal Goal? @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  zone Int
+  version String @default(uuid())
+
+  @@id([userId, kind, id])
+  @@index([taskId])
+  @@index([goalId])
 }
 
 model MoodEntry {

@@ -1,6 +1,7 @@
 import { Pencil } from "lucide-react"
 import { resolveCategoryColor, useCategories } from "@/entities/category"
 import { DeleteTaskButton } from "@/features/delete-task"
+import { AddToMatrixButton } from "@/entities/matrix"
 import { TaskToggleCheckbox } from "@/features/toggle-task"
 import { PriorityDot, type Task } from "@/entities/task"
 import { formatDay, useLanguage } from "@/shared/lib/i18n"
@@ -77,6 +78,7 @@ export function TaskRow({
       </span>
       {!readOnly && (
         <div className="flex shrink-0 items-center gap-0.5">
+          <AddToMatrixButton kind="task" id={task.id} completed={task.completed} />
           {draggable ? (
             <PointerSortHandle label={t("tasks.move") + " · " + task.title} disabled={false} />
           ) : (
