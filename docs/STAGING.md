@@ -33,7 +33,7 @@
 > 2026-11-08). Разделы «Состояние на …» ниже — история до этого правила,
 > их больше не дописываем; история дальше — в git.
 
-- 2026-12-21. На test.mytracker.space опубликован d3a1fb1 с 5а и 5б. [Deploy staging №50864155773](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/50864155773) прошёл проверки, сборку и выкладку с резервным копированием и миграциями. HTTP 200 для /, /tasks, /today, /api/health, /sw.js, /manifest.webmanifest и index-BSB358s_.js с mytracker-completions. Без сессии /api/sync и /api/sync/events вернули 401. Счётчики записей и ошибки логов отдельно не сверены. Приёмка на устройствах открыта. main осталась на 7ee4425.
+- 2026-12-21. На test.mytracker.space опубликован 46de446 с 5в. [Deploy staging №50871088572](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/50871088572) успешно выполнил проверку, сборку и выкладку. HTTP 200 для /, /tasks, /today, /api/health, /sw.js, /manifest.webmanifest и index-C30-CIPr.js. В клиенте найдены editQueued, resolveEdit, offline.choose и offline.copy. Без сессии /api/sync и /api/sync/events вернули 401. Счётчики записей и ошибки логов отдельно не сверены. Приёмка на устройствах открыта. Git подтвердил main на 7ee4425.
 
 ## Состояние на 2026-11-08 — выпускная уборка
 
