@@ -86,64 +86,53 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
     return request
   }, [])
 
-  // The server's list once no edit is racing it; null = still being edited
-  // after three tries (then the screen stays as it is).
-  const fetchSettled = useCallback(async (): Promise<T[] | null> => {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const editsBefore = edits.current
-      const list = await repository.list()
-      if (edits.current === editsBefore) return list
-      await Promise.allSettled([...inFlight.current])
-    }
-    return null
-  }, [repository])
+  // Initial loads and explicit refreshes compete for the same snapshot.
+  // Only the most recent read may publish a result or report a failure.
+  const readId = useRef(0)
+  const refresh = useCallback(async () => {
+    const id = ++readId.current
+    try {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        // A write already in progress won't bump edits again when it commits.
+        // Wait for it before asking the server for a snapshot.
+        if (inFlight.current.size) await Promise.allSettled([...inFlight.current])
+        if (id !== readId.current) return
+        if (inFlight.current.size) continue
 
-  const applyServer = useCallback(
-    (list: T[] | null) => {
-      if (list) {
+        const before = edits.current
+        const list = await repository.list()
+        if (id !== readId.current) return
+        if (before !== edits.current) continue
+
         setItems(list)
         saveConfirmed(list)
+        setIsLoaded(true)
+        setIsSynced(true)
+        setLoadFailed(false)
+        return
       }
+      // Continuous edits prevented a stable read. Keep the current view.
       setIsLoaded(true)
-      setIsSynced(true)
-      setLoadFailed(false)
-    },
-    [saveConfirmed],
-  )
-
-  useEffect(() => {
-    let cancelled = false
-    fetchSettled().then(
-      list => !cancelled && applyServer(list),
-      err => {
-        // Offline or server error: keep showing the phone's copy (if any).
-        console.error(err)
-        if (isNetworkError(err)) reportNetworkFailure()
-        if (!cancelled) {
-          setIsLoaded(true)
-          setLoadFailed(true)
-        }
-      },
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [fetchSettled, applyServer])
-
-  // Re-fetches the whole collection from the server — for the rare case
-  // where something else (e.g. deleting a category cascades to deleting its
-  // tasks server-side) changed records this collection doesn't directly
-  // know about, and a full resync is simpler than threading that knowledge
-  // through every caller.
-  const refresh = useCallback(async () => {
-    try {
-      applyServer(await fetchSettled())
     } catch (error) {
+      if (id !== readId.current) return
+      setIsLoaded(true)
       setLoadFailed(true)
       if (isNetworkError(error)) reportNetworkFailure()
       throw error
     }
-  }, [fetchSettled, applyServer])
+  }, [repository, saveConfirmed])
+
+  const cancelReads = useCallback(() => {
+    readId.current++
+  }, [])
+
+  useEffect(() => {
+    async function load() {
+      await refresh()
+    }
+    void load().catch(console.error)
+    return cancelReads
+  }, [refresh, cancelReads])
 
   useEffect(() => {
     const handler = (event: Event) => {

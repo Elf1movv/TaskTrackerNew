@@ -126,6 +126,81 @@ describe("usePersistedCollection with the phone's copy", () => {
     expect(readCache<Item>("task")?.map(i => i.id)).toEqual(["b"]) // confirmed now
   })
 
+  it.each(["read first", "write first"])("keeps a creation across refresh (%s)", async order => {
+    const post = deferred<Item>()
+    const stale = deferred<Item[]>()
+    const item = { id: "a", updatedAt: "t1", value: "draft" }
+    let stored: Item[] = []
+    const repo: Repository<Item> = {
+      list: vi.fn(async () => stored),
+      create: async () => {
+        stored = [await post.promise]
+        return item
+      },
+      update: vi.fn(),
+      remove: vi.fn(),
+      reorder: vi.fn(),
+    }
+    const { result } = renderHook(() => usePersistedCollection(repo, "task"), { wrapper })
+    await waitFor(() => expect(result.current.isSynced).toBe(true))
+    repo.list = vi.fn(() => (stored.length ? Promise.resolve(stored) : stale.promise))
+    let refresh!: Promise<void>
+    act(() => {
+      void result.current.create(item)
+      refresh = result.current.refresh()
+    })
+    if (order === "read first") await act(async () => stale.resolve([]))
+    await act(async () => post.resolve(item))
+    await act(async () => {
+      stale.resolve([])
+      await refresh
+    })
+    expect(result.current.items).toEqual([item])
+    expect(readCache("task")).toEqual([item])
+    expect(repo.list).toHaveBeenCalledTimes(1)
+  })
+
+  it("ignores a late failure of a superseded read", async () => {
+    const delayed = deferred<Item[]>()
+    const repo: Repository<Item> = {
+      list: vi.fn().mockResolvedValue([]),
+      create: vi.fn(),
+      update: vi.fn(),
+      remove: vi.fn(),
+      reorder: vi.fn(),
+    }
+    const { result } = renderHook(() => usePersistedCollection(repo, "task"), { wrapper })
+    await waitFor(() => expect(result.current.isSynced).toBe(true))
+    vi.mocked(repo.list).mockImplementationOnce(async () => {
+      await delayed.promise
+      throw new Error("stale request")
+    })
+    await act(async () => {
+      const older = result.current.refresh()
+      await result.current.refresh()
+      delayed.resolve([])
+      await older
+    })
+    expect(result.current.loadFailed).toBe(false)
+  })
+
+  it("ignores an older initial response after a newer refresh", async () => {
+    const initial = deferred<Item[]>()
+    const latest = [{ id: "a", updatedAt: "t2", value: "latest" }]
+    const repo: Repository<Item> = {
+      list: vi.fn().mockReturnValueOnce(initial.promise).mockResolvedValue(latest),
+      create: vi.fn(),
+      update: vi.fn(),
+      remove: vi.fn(),
+      reorder: vi.fn(),
+    }
+    const { result } = renderHook(() => usePersistedCollection(repo, "task"), { wrapper })
+    await act(async () => result.current.refresh())
+    await act(async () => initial.resolve([]))
+    expect(result.current.items).toEqual(latest)
+    expect(readCache("task")).toEqual(latest)
+  })
+
   it("doesn't let an answer asked for before an edit undo that edit", async () => {
     writeCache("task", [{ id: "a", updatedAt: "t0", value: "old" }])
     const answers = [deferred<Item[]>(), deferred<Item[]>()]
