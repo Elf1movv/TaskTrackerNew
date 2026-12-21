@@ -44,9 +44,24 @@ tasksRouter.post("/", async (req, res) => {
   // to this user's own tasks, not the whole table.
   const created = await ownerTransaction(req.userId, async tx => {
     const { _max } = await tx.task.aggregate({ where: { userId: req.userId }, _max: { order: true } })
-    return tx.task.create({ data: { ...parsed.data, userId: req.userId, order: (_max.order ?? -1) + 1 } })
+    const input = parsed.data
+    const inserted = await tx.task.createMany({
+      data: [{ ...input, userId: req.userId, order: (_max.order ?? -1) + 1 }],
+      skipDuplicates: true,
+    })
+    // An ambiguous POST can be retried, but must never overwrite a later edit
+    // or return another account's data when the supplied UUID is occupied.
+    const task = await tx.task.findFirst({ where: { id: input.id, userId: req.userId } })
+    if (!task) fail(409, "conflict")
+    if (!inserted.count && (
+      task.title !== input.title || task.description !== input.description ||
+      task.priority !== input.priority || task.category !== input.category ||
+      task.completed !== input.completed || task.completedAt?.getTime() !== input.completedAt?.getTime() ||
+      task.dueDate?.getTime() !== input.dueDate?.getTime()
+    )) fail(409, "conflict")
+    return { task, status: inserted.count ? 201 : 200 }
   })
-  res.status(201).json(toClientTask(created))
+  res.status(created.status).json(toClientTask(created.task))
 })
 
 // Registered before PATCH "/:id" — otherwise Express would match

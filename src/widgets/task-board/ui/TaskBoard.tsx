@@ -247,6 +247,7 @@ export function TaskBoard({
                   <section className={card + " space-y-3 p-4"}>
                     <h2 className="text-title font-bold">{t("tasks.newTitle")}</h2>
                     <TaskForm
+                      key={category?.name ?? "new"}
                       lockedCategory={category?.name}
                       embedded
                       confirmedSave

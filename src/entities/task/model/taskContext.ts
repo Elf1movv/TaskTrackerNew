@@ -12,7 +12,8 @@ export interface TaskContextValue {
   deleteTask: (id: string) => Promise<void>
   // Returns the new task's id.
   addTask: (task: TaskDraft) => string
-  saveTask: (draft: Omit<TaskDraft, "completed">, id?: string) => Promise<boolean>
+  newTaskDrafts: Map<string, Omit<TaskDraft, "completed"> & { id: string }>
+  saveTask: (draft: Omit<TaskDraft, "completed">, id?: string, creationId?: string) => Promise<boolean>
   updateTask: (id: string, patch: Partial<Omit<Task, "id" | "updatedAt">>) => void
   reorderTasks: (draggedId: string, targetId: string) => void
   refreshTasks: () => Promise<void>

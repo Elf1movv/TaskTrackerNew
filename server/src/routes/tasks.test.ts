@@ -29,6 +29,22 @@ describe("tasks router", () => {
     expect(res.status).toBe(401)
   })
 
+  it("replays a lost create response once, scoped to the owner and identical fields", async () => {
+    const body = { ...baseTask, id: crypto.randomUUID(), description: "draft", dueDate: "2026-12-21" }
+    const send = () => agent.post("/api/tasks").send(body)
+    const replies = await Promise.all([send(), send()])
+    expect(replies.map(r => r.status).sort()).toEqual([200, 201])
+    expect(replies[0].body).toEqual(replies[1].body)
+    expect((await send()).body).toEqual(replies[0].body)
+    expect((await agent.post("/api/tasks").send({ ...body, description: "changed" })).status).toBe(409)
+    const other = await createAuthenticatedAgent(app)
+    const denied = await other.post("/api/tasks").send(body)
+    expect(denied.status).toBe(409)
+    expect(denied.body).not.toHaveProperty("description")
+    expect((await other.get("/api/tasks")).body).toEqual([])
+    expect((await agent.get("/api/tasks")).body).toEqual([replies[0].body])
+  })
+
   it("creates and lists a task", async () => {
     const created = await agent.post("/api/tasks").send({ ...baseTask, id: crypto.randomUUID() })
     expect(created.status).toBe(201)

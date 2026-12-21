@@ -1,4 +1,5 @@
-import { useId, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
+import { generateId } from "@/shared/lib/id"
 import { useCategories } from "@/entities/category"
 import { PRIORITY_COLORS, useTasks, type Priority, type Task } from "@/entities/task"
 import { getTodayKey } from "@/shared/lib/date"
@@ -54,20 +55,44 @@ export function TaskForm({
   readOnly?: boolean
   onDone: () => void
 }) {
-  const { addTask, updateTask, saveTask } = useTasks()
+  const { addTask, updateTask, saveTask, newTaskDrafts } = useTasks()
+  const drafts = confirmedSave && !task && !onCreate ? newTaskDrafts : undefined
+  const draftKey = lockedCategory ?? ""
+  const [restored] = useState(() => drafts?.get(draftKey))
+  const [creationId] = useState(() => restored?.id ?? generateId())
   const { categories } = useCategories()
   const { t } = useLanguage()
-  const [title, setTitle] = useState(task?.title ?? draft?.title ?? "")
-  const [description, setDescription] = useState(task?.description ?? draft?.description ?? "")
+  const [title, setTitle] = useState(restored?.title ?? task?.title ?? draft?.title ?? "")
+  const [description, setDescription] = useState(restored?.description ?? task?.description ?? draft?.description ?? "")
   const [saving, setSaving] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
   const submitting = useRef(false)
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   const categoryFieldId = useId()
-  const [priority, setPriority] = useState<Priority>(task?.priority ?? "medium")
-  const [category, setCategory] = useState(task?.category ?? lockedCategory ?? categories[0]?.name ?? "")
-  const [hasDueDate, setHasDueDate] = useState(!!task?.dueDate)
-  const [dueDate, setDueDate] = useState(task?.dueDate ?? getTodayKey())
+  const [priority, setPriority] = useState<Priority>(restored?.priority ?? task?.priority ?? "medium")
+  const [category, setCategory] = useState(restored?.category ?? task?.category ?? lockedCategory ?? categories[0]?.name ?? "")
+  const [hasDueDate, setHasDueDate] = useState(!!(restored?.dueDate ?? task?.dueDate))
+  const [dueDate, setDueDate] = useState(restored?.dueDate ?? task?.dueDate ?? getTodayKey())
   const showCategoryPicker = !!task || !lockedCategory
+
+  useEffect(() => {
+    if (!drafts) return
+    if (!title && !description && !drafts.has(draftKey)) return
+    drafts.set(draftKey, {
+      id: creationId, title, description, priority, category, dueDate: hasDueDate ? dueDate : null,
+    })
+  }, [drafts, draftKey, creationId, title, description, priority, category, hasDueDate, dueDate])
+
+  function discard() {
+    if (drafts?.get(draftKey)?.id === creationId) drafts.delete(draftKey)
+    if (mounted.current) onDone()
+  }
 
   async function handleSubmit() {
     if (!title.trim() || saving || submitting.current || readOnly) return
@@ -82,11 +107,16 @@ export function TaskForm({
       submitting.current = true
       setSaving(true)
       setSaveFailed(false)
-      const saved = await saveTask(patch, task?.id)
-      submitting.current = false
-      setSaving(false)
-      setSaveFailed(!saved)
-      if (!saved) return
+      // A reopened form may already have a newer draft when this request resolves.
+      const submitted = drafts?.get(draftKey)
+      try {
+        const saved = await saveTask(patch, task?.id, task ? undefined : creationId)
+        setSaveFailed(!saved)
+        if (!saved || submitted !== drafts?.get(draftKey)) return
+      } finally {
+        submitting.current = false
+        setSaving(false)
+      }
     } else if (task) {
       updateTask(task.id, { ...patch, completed: task.completed })
     } else if (onCreate) {
@@ -97,11 +127,11 @@ export function TaskForm({
     } else {
       addTask({ ...patch, completed: false })
     }
-    onDone()
+    discard()
   }
 
   return (
-    <div className={embedded ? "space-y-4" : "bg-card border border-primary/25 rounded-2xl p-5 space-y-4"}>
+    <fieldset disabled={saving} className={embedded ? "space-y-4" : "bg-card border border-primary/25 rounded-2xl p-5 space-y-4"}>
       <Input
         autoFocus
         value={title}
@@ -188,7 +218,7 @@ export function TaskForm({
       )}
       <div className="flex gap-2 justify-between pt-1">
         <div className="flex gap-2 justify-end ml-auto">
-          <Button variant="ghost" size="sm" onClick={onDone} className="text-xs">
+          <Button variant="ghost" size="sm" onClick={discard} className="text-xs">
             {t("common.cancel")}
           </Button>
           <Button
@@ -201,6 +231,6 @@ export function TaskForm({
           </Button>
         </div>
       </div>
-    </div>
+    </fieldset>
   )
 }

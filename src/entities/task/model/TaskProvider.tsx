@@ -1,9 +1,9 @@
-import { useCallback, useMemo, type ReactNode } from "react"
+import { useCallback, useMemo, useState, type ReactNode } from "react"
 import { generateId } from "@/shared/lib/id"
 import { reorderById } from "@/shared/lib/reorder"
 import { usePersistedCollection } from "@/shared/lib/storage"
 import { taskRepository } from "../api/taskRepository"
-import { TaskContext, type TaskDraft } from "./taskContext"
+import { TaskContext, type TaskContextValue, type TaskDraft } from "./taskContext"
 import type { Task } from "./task"
 
 export function TaskProvider({ children }: { children: ReactNode }) {
@@ -31,6 +31,9 @@ export function TaskProvider({ children }: { children: ReactNode }) {
 
   const deleteTask = useCallback((id: string) => remove(id), [remove])
 
+  // RootLayout keys this provider by account. No draft text goes to disk.
+  const [newTaskDrafts] = useState<TaskContextValue["newTaskDrafts"]>(() => new Map())
+
   const createTask = useCallback(
     (task: TaskDraft) => {
       // updatedAt/createdAt are placeholders here — usePersistedCollection.
@@ -45,15 +48,21 @@ export function TaskProvider({ children }: { children: ReactNode }) {
   const addTask = useCallback((task: TaskDraft) => createTask(task).id, [createTask])
 
   const saveTask = useCallback(
-    async (draft: Omit<TaskDraft, "completed">, id?: string) => {
-      if (!id) return createTask({ ...draft, completed: false }).saved
+    async (draft: Omit<TaskDraft, "completed">, id?: string, creationId?: string) => {
+      if (!id) {
+        const now = new Date().toISOString()
+        return create(
+          { ...draft, id: creationId ?? generateId(), completed: false, completedAt: null, createdAt: now, updatedAt: now },
+          { optimistic: false },
+        )
+      }
       let saved = false
       await update(id, draft, result => {
         saved = result
       })
       return saved
     },
-    [createTask, update],
+    [create, update],
   )
 
   const updateTask = useCallback(
@@ -78,6 +87,7 @@ export function TaskProvider({ children }: { children: ReactNode }) {
       saveTask,
       updateTask,
       reorderTasks,
+      newTaskDrafts,
       refreshTasks: refresh,
     }),
     [
@@ -91,6 +101,7 @@ export function TaskProvider({ children }: { children: ReactNode }) {
       saveTask,
       updateTask,
       reorderTasks,
+      newTaskDrafts,
       refresh,
     ],
   )

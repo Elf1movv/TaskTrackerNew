@@ -383,10 +383,12 @@ function MobileTasksContent({
               <CategoryChips value="all" onChange={() => undefined} manageOnly />
             ) : current.kind === "new" || current.kind === "edit" ? (
               <TaskForm
-                key={currentTask?.id ?? "new"}
+                key={currentTask?.id ?? "new:" + (category?.name ?? "")}
                 task={currentTask}
                 lockedCategory={category?.name}
                 embedded
+                confirmedSave
+                readOnly={offline}
                 onDone={close}
               />
             ) : (

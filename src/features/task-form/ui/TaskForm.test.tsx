@@ -1,13 +1,15 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { LanguageProvider } from "@/shared/lib/i18n"
 import type { Task } from "@/entities/task"
 import { TaskForm } from "./TaskForm"
 
-const { addTask, updateTask } = vi.hoisted(() => ({ addTask: vi.fn(), updateTask: vi.fn() }))
+const { addTask, updateTask, saveTask, newTaskDrafts } = vi.hoisted(() => ({
+  addTask: vi.fn(), updateTask: vi.fn(), saveTask: vi.fn(), newTaskDrafts: new Map(),
+}))
 vi.mock("@/entities/task", async importOriginal => ({
   ...(await importOriginal<typeof import("@/entities/task")>()),
-  useTasks: () => ({ addTask, updateTask }),
+  useTasks: () => ({ addTask, updateTask, saveTask, newTaskDrafts }),
 }))
 vi.mock("@/entities/category", () => ({
   useCategories: () => ({ categories: [{ id: "work", name: "Work", color: "#123456" }] }),
@@ -18,6 +20,7 @@ vi.mock("@/entities/goal", () => ({ useGoals: () => ({ goals: [] }) }))
 describe("Task deadline", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    newTaskDrafts.clear()
     localStorage.setItem("mytracker-language", "en")
   })
   afterEach(cleanup)
@@ -34,6 +37,55 @@ describe("Task deadline", () => {
     createdAt: "2026-10-02T08:00:00.000Z",
     updatedAt: "2026-10-02T08:00:00.000Z",
   }
+
+  it("keeps a failed draft across a remount and retries the same creation only once", async () => {
+    const done = vi.fn()
+    let respond!: (ok: boolean) => void
+    saveTask.mockReturnValueOnce(new Promise<boolean>(resolve => { respond = resolve }))
+    const open = () => render(<TaskForm confirmedSave onDone={done} />, { wrapper: LanguageProvider })
+    const form = open()
+    const title = screen.getByPlaceholderText("What needs to be done?")
+    fireEvent.change(title, { target: { value: "Inbox" } })
+    fireEvent.change(screen.getByPlaceholderText("Description (optional)"), { target: { value: "Long text" } })
+    fireEvent.keyDown(title, { key: "Enter" })
+    fireEvent.keyDown(title, { key: "Enter" })
+    expect(saveTask).toHaveBeenCalledTimes(1)
+    expect(done).not.toHaveBeenCalled()
+    await act(async () => respond(false))
+    expect(screen.getByRole("alert")).toBeTruthy()
+    expect(screen.getByDisplayValue("Long text")).toBeTruthy()
+    const id = saveTask.mock.calls[0][2]
+    expect(id).toBeTruthy()
+    form.unmount()
+    open()
+    expect(screen.getByDisplayValue("Long text")).toBeTruthy()
+    saveTask.mockResolvedValueOnce(true)
+    fireEvent.click(screen.getByRole("button", { name: "Add task" }))
+    await waitFor(() => expect(done).toHaveBeenCalledOnce())
+    expect(saveTask).toHaveBeenLastCalledWith(expect.objectContaining({ description: "Long text" }), undefined, id)
+    expect(newTaskDrafts.size).toBe(0)
+  })
+
+  it("retains an edit on failure and does not turn it into a new task", async () => {
+    const done = vi.fn()
+    saveTask.mockResolvedValueOnce(false)
+    render(<TaskForm confirmedSave task={existing} onDone={done} />, { wrapper: LanguageProvider })
+    fireEvent.change(screen.getByDisplayValue("Inbox"), { target: { value: "Edited" } })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await screen.findByRole("alert")
+    expect(done).not.toHaveBeenCalled()
+    expect(screen.getByDisplayValue("Edited")).toBeTruthy()
+    expect(newTaskDrafts.size).toBe(0)
+    expect(saveTask).toHaveBeenCalledWith(expect.objectContaining({ title: "Edited" }), existing.id, undefined)
+  })
+
+  it("discards a new draft on explicit cancellation", () => {
+    render(<TaskForm confirmedSave onDone={() => {}} />, { wrapper: LanguageProvider })
+    fireEvent.change(screen.getByPlaceholderText("What needs to be done?"), { target: { value: "Private" } })
+    expect(newTaskDrafts.size).toBe(1)
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    expect(newTaskDrafts.size).toBe(0)
+  })
 
   it("creates an ordinary list task without a date", () => {
     render(<TaskForm onDone={() => {}} />, { wrapper: LanguageProvider })
