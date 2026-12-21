@@ -13,6 +13,11 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     res.status(401).json({ error: "Unauthorized" })
     return
   }
+  const owner = req.get("X-Collection-Owner")
+  if (owner && owner !== session.user.id) {
+    res.status(403).json({ error: "Account changed" })
+    return
+  }
   req.userId = session.user.id
   next()
 }

@@ -21,6 +21,7 @@ import { remindersRouter } from "./routes/reminders.js"
 import { notesRouter } from "./routes/notes.js"
 import { pomodoroRouter } from "./routes/pomodoro.js"
 import { plansRouter } from "./routes/plans.js"
+import { syncRouter, trackChanges } from "./routes/sync.js"
 import { tasksRouter } from "./routes/tasks.js"
 import { sleepRouter } from "./routes/sleep.js"
 import { moodRouter } from "./routes/mood.js"
@@ -87,6 +88,9 @@ export function createApp() {
   // raw request body itself, and a body-parser mounted first would already
   // have consumed the stream by the time this handler runs.
   app.all("/api/auth/*splat", toNodeHandler(auth))
+
+  app.use("/api/sync", syncRouter)
+  app.use("/api", trackChanges)
 
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true })

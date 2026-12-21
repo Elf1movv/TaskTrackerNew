@@ -21,6 +21,10 @@ const MAX_CHARS = 1_500_000 // ~1.5 MB per collection: skip rather than fill the
 
 let userId: string | null = null
 
+export function collectionOwner() {
+  return userId
+}
+
 function key(entity: string): string | null {
   return userId ? `${PREFIX}${FORMAT}:${userId}:${entity}` : null
 }

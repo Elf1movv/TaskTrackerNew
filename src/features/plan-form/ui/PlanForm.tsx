@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { usePlans, type CalendarPlan } from "@/entities/calendar-plan"
 import { formatDateKey } from "@/shared/lib/date"
+import { useHoldSync } from "@/shared/lib/collectionSync"
 import { useLanguage } from "@/shared/lib/i18n"
 import { useIsOffline } from "@/shared/lib/pwa"
 import { minutesFromMidnight } from "@/shared/lib/timeOffset"
@@ -26,6 +27,7 @@ export function PlanForm({
   confirmedSave?: boolean
   onDone: () => void
 }) {
+  useHoldSync("plan")
   const { t } = useLanguage()
   const offline = useIsOffline()
   const readOnly = confirmedSave && offline

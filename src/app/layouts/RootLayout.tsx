@@ -1,4 +1,5 @@
 import { useEffect } from "react"
+import { startCollectionSync } from "@/shared/lib/collectionSync"
 import { Navigate, useLocation, useOutlet } from "react-router"
 import { CategoryProvider } from "@/entities/category"
 import { GoalProvider } from "@/entities/goal"
@@ -32,6 +33,10 @@ export function RootLayout() {
   const onboarding = useOnboarding(session?.user.id)
   // Push notifications: refresh this browser's subscription on the server.
   usePushSync(session?.user.id)
+  const owner = session?.user.id
+  useEffect(() => {
+    if (owner) return startCollectionSync(owner)
+  }, [owner])
 
   // Offline view (2026-11-18): the login check couldn't reach the server, but
   // this device still has the last person's saved data (they never logged

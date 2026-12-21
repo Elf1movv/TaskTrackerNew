@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { useNotes, type Note } from "@/entities/note"
+import { useHoldSync } from "@/shared/lib/collectionSync"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Input } from "@/shared/ui/input"
 import { Textarea } from "@/shared/ui/textarea"
@@ -19,6 +20,7 @@ export function NoteForm({
   onSavingChange?: (saving: boolean) => void
   focusDescription?: boolean
 }) {
+  useHoldSync("note")
   const { t } = useLanguage()
   const { addNote, updateNote } = useNotes()
   const [title, setTitle] = useState(note?.title ?? "")

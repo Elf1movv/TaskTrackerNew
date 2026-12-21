@@ -74,7 +74,10 @@ function backOnline() {
   const wasOffline = isOfflineMode()
   connectionLost = false
   if (startedOffline) window.location.reload()
-  else if (wasOffline) notify()
+  else if (wasOffline) {
+    notify()
+    window.dispatchEvent(new Event("connection-restored"))
+  }
 }
 
 // Asks the server once. Used by the timer, the strip's "Retry" button and the

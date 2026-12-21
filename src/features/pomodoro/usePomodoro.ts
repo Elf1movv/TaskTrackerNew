@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { Action, Snapshot } from "./timer"
+import { useSyncRefresh } from "@/shared/lib/collectionSync"
 import { legacyBatch } from "./legacy"
 
 const url = import.meta.env.VITE_API_URL + "/pomodoro"
@@ -59,17 +60,19 @@ export function usePomodoro(user: string) {
     [user],
   )
   const refresh = useCallback(async () => {
-    if (sending.current || reading.current) return
+    if (sending.current || reading.current) return false
     reading.current = true
     try {
       await request()
       setError(e => (e === "network" ? null : e))
     } catch {
       setError("network")
+      return false
     } finally {
       reading.current = false
     }
   }, [request])
+  useSyncRefresh("pomodoro", refresh)
 
   useEffect(() => {
     const abort = new AbortController()

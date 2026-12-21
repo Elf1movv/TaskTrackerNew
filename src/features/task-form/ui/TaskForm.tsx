@@ -3,6 +3,7 @@ import { generateId } from "@/shared/lib/id"
 import { useCategories } from "@/entities/category"
 import { PRIORITY_COLORS, useTasks, type Priority, type Task } from "@/entities/task"
 import { getTodayKey } from "@/shared/lib/date"
+import { useHoldSync } from "@/shared/lib/collectionSync"
 import { useLanguage, type TranslationKey } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
 import { DateTimeField } from "@/shared/ui/date-time-field"
@@ -61,6 +62,7 @@ export function TaskForm({
   const [restored] = useState(() => drafts?.get(draftKey))
   const [creationId] = useState(() => restored?.id ?? generateId())
   const { categories } = useCategories()
+  useHoldSync("task")
   const { t } = useLanguage()
   const [title, setTitle] = useState(restored?.title ?? task?.title ?? draft?.title ?? "")
   const [description, setDescription] = useState(restored?.description ?? task?.description ?? draft?.description ?? "")

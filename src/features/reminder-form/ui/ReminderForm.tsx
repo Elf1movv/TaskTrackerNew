@@ -6,6 +6,7 @@ import {
   type ReminderPriority,
 } from "@/entities/reminder"
 import { getTodayKey } from "@/shared/lib/date"
+import { useHoldSync } from "@/shared/lib/collectionSync"
 import { useLanguage, type TranslationKey } from "@/shared/lib/i18n"
 import { useIsOffline } from "@/shared/lib/pwa"
 import { Button } from "@/shared/ui/button"
@@ -49,6 +50,7 @@ export function ReminderForm({
   onDone: () => void
 }) {
   const { addReminder, updateReminder } = useReminders()
+  useHoldSync("reminder")
   const { t } = useLanguage()
   const offline = useIsOffline()
   const readOnly = confirmedSave && offline

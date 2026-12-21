@@ -3,6 +3,7 @@ import { HABIT_ICONS, HabitIcon, useHabits, type Habit } from "@/entities/habit"
 import { getHabitGroupIcon, getHabitGroupTitle, useHabitGroups } from "@/entities/habit-group"
 import { PALETTE_COLORS } from "@/shared/lib/colors"
 import { MONDAY_FIRST_WEEKDAYS } from "@/shared/lib/date"
+import { useHoldSync } from "@/shared/lib/collectionSync"
 import { getWeekdayLabels, useLanguage } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
 import { EmojiPicker } from "@/shared/ui/emoji-picker"
@@ -29,6 +30,7 @@ export function HabitForm({
 }) {
   const { addHabit, updateHabit } = useHabits()
   const { habitGroups } = useHabitGroups()
+  useHoldSync("habit")
   const { t, language } = useLanguage()
   const [title, setTitle] = useState(habit?.title ?? "")
   const [icon, setIcon] = useState(habit?.icon ?? "✨")

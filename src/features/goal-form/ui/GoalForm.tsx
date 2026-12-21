@@ -4,6 +4,7 @@ import { format, parseISO } from "date-fns"
 import { toast } from "sonner"
 import { useGoals, type Goal } from "@/entities/goal"
 import { formatDateKey } from "@/shared/lib/date"
+import { useHoldSync } from "@/shared/lib/collectionSync"
 import { getDateLocale, useLanguage } from "@/shared/lib/i18n"
 import { PALETTE_COLORS } from "@/shared/lib/colors"
 import { Button } from "@/shared/ui/button"
@@ -34,6 +35,7 @@ export function GoalForm({
   onSavingChange?: (saving: boolean) => void
 }) {
   const { addGoal, updateGoal, saveGoal } = useGoals()
+  useHoldSync("goal")
   const { t, language } = useLanguage()
   const fieldId = useId()
   const [title, setTitle] = useState(goal?.title ?? "")

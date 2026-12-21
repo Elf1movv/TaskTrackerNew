@@ -77,6 +77,20 @@ function createConflictAwareRepository(item: Item): Repository<Item> {
 }
 
 describe("usePersistedCollection: same-item update() race", () => {
+  it("uses the remote version for the next edit after a local update and refresh", async () => {
+    const repo = createFakeRepository({ id: "1", updatedAt: "t0", value: "start" }, 0)
+    const { result } = renderHook(() => usePersistedCollection(repo, "task"), {
+      wrapper: ({ children }) => <LanguageProvider>{children}</LanguageProvider>,
+    })
+    await waitFor(() => expect(result.current.isSynced).toBe(true))
+    await act(async () => { await result.current.update("1", { value: "local" }) })
+    await repo.update("1", { value: "remote" }, "t1")
+    await act(async () => result.current.refresh())
+    expect(result.current.items[0].updatedAt).toBe("t2")
+    await act(async () => { await result.current.update("1", { value: "next" }) })
+    expect(result.current.items[0]).toMatchObject({ updatedAt: "t3", value: "next" })
+  })
+
   it("chains two rapid update() calls on the same item instead of racing on a stale expectedUpdatedAt", async () => {
     const repo = createFakeRepository({ id: "1", updatedAt: "t0", value: "a" }, 20)
     const { result } = renderHook(() => usePersistedCollection<Item>(repo, "task"), {

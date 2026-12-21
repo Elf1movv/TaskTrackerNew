@@ -1,3 +1,4 @@
+import { collectionOwner } from "./collectionCache"
 import { invalidateRelated } from "./invalidate"
 import { ConflictError, type Repository } from "./repository"
 
@@ -17,10 +18,12 @@ export function createRestRepository<T extends { id: string; updatedAt: string }
   // Read per request, not once: the language can be switched at any time.
   // The server uses it to name a new user's default categories.
   const languageHeader = () => {
+    const owner = collectionOwner()
+    const headers: Record<string, string> = owner ? { "X-Collection-Owner": owner } : {}
     try {
-      return { "X-Language": localStorage.getItem("mytracker-language") === "ru" ? "ru" : "en" }
+      return { ...headers, "X-Language": localStorage.getItem("mytracker-language") === "ru" ? "ru" : "en" }
     } catch {
-      return { "X-Language": "en" }
+      return { ...headers, "X-Language": "en" }
     }
   }
   // Every request gives up after 10 s: on a hanging phone network a change

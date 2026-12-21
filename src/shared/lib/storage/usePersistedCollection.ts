@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { useLanguage, type TranslationKey } from "@/shared/lib/i18n"
 import { isNetworkError, isOfflineMode, reportNetworkFailure } from "@/shared/lib/pwa"
-import { readCache, writeCache } from "./collectionCache"
+import { isEditing, useSyncRefresh } from "../collectionSync"
+import { collectionOwner, readCache, writeCache } from "./collectionCache"
 import { ConflictError, type Repository } from "./repository"
 
 const ENTITY_TRANSLATION_KEYS: Record<string, TranslationKey> = {
@@ -41,12 +42,13 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
   // The server-confirmed state - what goes into the phone's copy. Changes
   // still on their way (or rolled back) live only in `items`, never here.
   const confirmed = useRef<T[]>(cached ?? [])
+  const owner = collectionOwner()
   const saveConfirmed = useCallback(
     (next: T[]) => {
       confirmed.current = next
-      writeCache(entityLabel, next)
+      if (collectionOwner() === owner) writeCache(entityLabel, next)
     },
-    [entityLabel],
+    [entityLabel, owner],
   )
 
   // Every create/update/remove/reorder bumps `edits` and sits in `inFlight`
@@ -88,39 +90,49 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
 
   // Initial loads and explicit refreshes compete for the same snapshot.
   // Only the most recent read may publish a result or report a failure.
+  const pendingUpdates = useRef(new Map<string, Promise<T>>())
   const readId = useRef(0)
-  const refresh = useCallback(async () => {
+  const read = useCallback(async (background: boolean) => {
     const id = ++readId.current
     try {
       for (let attempt = 0; attempt < 3; attempt++) {
         // A write already in progress won't bump edits again when it commits.
         // Wait for it before asking the server for a snapshot.
         if (inFlight.current.size) await Promise.allSettled([...inFlight.current])
-        if (id !== readId.current) return
+        if (id !== readId.current || collectionOwner() !== owner) return false
         if (inFlight.current.size) continue
 
         const before = edits.current
         const list = await repository.list()
-        if (id !== readId.current) return
+        if (id !== readId.current || collectionOwner() !== owner || (background && isEditing(entityLabel))) return false
         if (before !== edits.current) continue
 
+        // A later edit must start from the freshly read server version.
+        pendingUpdates.current.clear()
         setItems(list)
         saveConfirmed(list)
         setIsLoaded(true)
         setIsSynced(true)
         setLoadFailed(false)
-        return
+        return true
       }
       // Continuous edits prevented a stable read. Keep the current view.
       setIsLoaded(true)
+      return false
     } catch (error) {
-      if (id !== readId.current) return
+      if (id !== readId.current) return false
       setIsLoaded(true)
       setLoadFailed(true)
       if (isNetworkError(error)) reportNetworkFailure()
       throw error
     }
-  }, [repository, saveConfirmed])
+  }, [repository, saveConfirmed, owner, entityLabel])
+
+  const refresh = useCallback(async () => {
+    await read(false)
+  }, [read])
+  const sync = useCallback(() => read(true), [read])
+  useSyncRefresh(entityLabel, sync)
 
   const cancelReads = useCallback(() => {
     readId.current++
@@ -191,7 +203,7 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
   // of update(), not just milestone reordering. create/remove/reorder don't
   // need this — they either have no server-side conflict check at all, or
   // (create) always target a brand-new id that can't collide with itself.
-  const pendingUpdates = useRef(new Map<string, Promise<T>>())
+
 
   const update = useCallback(
     async (id: string, patch: Partial<T>, onResult?: (saved: boolean) => void) => {

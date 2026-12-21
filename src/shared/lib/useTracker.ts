@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useLanguage } from "@/shared/lib/i18n"
+import { useSyncRefresh } from "./collectionSync"
 import { useSession } from "@/shared/lib/auth"
 import { isNetworkError, isOfflineMode, reportNetworkFailure, useIsOffline } from "@/shared/lib/pwa"
 
@@ -42,7 +43,7 @@ export function useTracker<Snapshot>(tracker: "sleep" | "mood" | "matrix", today
   }
 
   const refresh = useCallback(async () => {
-    if (!enabled || !owner || offline || writing.current) return
+    if (!enabled || !owner || offline || writing.current) return false
     const id = ++sequence.current
     try {
       const response = await fetch(url + (today ? "?today=" + today : ""), {
@@ -60,8 +61,11 @@ export function useTracker<Snapshot>(tracker: "sleep" | "mood" | "matrix", today
       if (sequence.current !== id) return
       if (isNetworkError(e)) reportNetworkFailure()
       setFailure("load")
+      return false
     }
   }, [enabled, owner, today, offline, header, url])
+
+  useSyncRefresh(tracker, refresh)
 
   useEffect(() => {
     const wake = () => {
