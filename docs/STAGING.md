@@ -33,7 +33,7 @@
 > 2026-11-08). Разделы «Состояние на …» ниже — история до этого правила,
 > их больше не дописываем; история дальше — в git.
 
-- 2026-12-18. На test.mytracker.space опубликован коммит 9e0a6a9. [Deploy staging №50292743252](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/50292743252) успешно выполнил проверки клиента и сервера, сборку и выкладку с проверкой резервной копии и миграциями Помодоро. Независимо проверены клиент index-BL4F_LOu.js, главная, /today, /habits и /api/health (HTTP 200). API таймера и истории без сессии возвращают 401. По поручению владельца main обновлена до того же коммита 9e0a6a9. [Deploy to VPS №50294458507](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/50294458507) успешно завершён. На mytracker.space подтверждены клиент index-CdyyTFov.js и /api/health. Проверки с авторизацией на двух устройствах не подтверждены.
+- 2026-12-21. На test.mytracker.space опубликован 7ee4425. [Deploy staging №50735933958](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/50735933958) прошёл проверки клиента и сервера, сборку, резервирование и миграции сна, настроения и матрицы. Подтверждены index-xFCMmra4.js, HTTP 200 для /, /sleep, /mood, /matrix и /api/health, HTTP 401 для API трёх разделов без сессии. Приёмка с авторизацией на двух устройствах впереди. Последний выпуск production от 18.12 — [9e0a6a9](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/50294458507).
 
 ## Состояние на 2026-11-08 — выпускная уборка
 
