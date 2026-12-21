@@ -1,6 +1,6 @@
-import { renderHook } from "@testing-library/react"
+import { act, renderHook } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { chromeIntentUrl, usePwaInstall } from "./pwa"
+import { chromeIntentUrl, initPwa, usePwaInstall } from "./pwa"
 
 const ANDROID_YANDEX =
   "Mozilla/5.0 (Linux; Android 13; CPH2381) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 YaBrowser/24.4.1.99.00 SA/3 Mobile Safari/537.36"
@@ -21,14 +21,44 @@ describe("usePwaInstall — Android browsers that can't install (2026-11-15)", (
     expect(renderHook(() => usePwaInstall()).result.current.mode).toBe("chrome")
   })
 
-  it("shows nothing in Chrome on Android until Chrome offers the install itself", () => {
+  it("keeps Android instructions available without a browser offer", () => {
     withUserAgent(ANDROID_CHROME)
-    expect(renderHook(() => usePwaInstall()).result.current.mode).toBeNull()
+    expect(renderHook(() => usePwaInstall()).result.current.mode).toBe("android")
   })
 
   it("does not suggest Chrome to Yandex Browser on a computer", () => {
     withUserAgent(DESKTOP_YANDEX)
-    expect(renderHook(() => usePwaInstall()).result.current.mode).toBeNull()
+    expect(renderHook(() => usePwaInstall()).result.current.mode).toBe("desktop")
+  })
+
+  it("keeps iOS instructions and hides the action in standalone mode", () => {
+    withUserAgent("iPhone")
+    expect(renderHook(() => usePwaInstall()).result.current.mode).toBe("ios")
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(display-mode: standalone)" }))
+    try {
+      expect(renderHook(() => usePwaInstall()).result.current.mode).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it("consumes native offers once, falls back on failure, and hides after installation", async () => {
+    withUserAgent(ANDROID_CHROME)
+    initPwa()
+    const { result } = renderHook(() => usePwaInstall())
+    const prompt = vi.fn().mockRejectedValueOnce(Error("blocked")).mockResolvedValueOnce(undefined)
+    const offer = () => act(() => {
+      window.dispatchEvent(Object.assign(new Event("beforeinstallprompt"), { prompt }))
+    })
+    offer()
+    expect(result.current.mode).toBe("prompt")
+    await act(async () => { expect(await result.current.promptInstall()).toBe(false) })
+    expect(result.current.mode).toBe("android")
+    offer()
+    await act(async () => { expect(await result.current.promptInstall()).toBe(true) })
+    expect(prompt).toHaveBeenCalledTimes(2)
+    act(() => { window.dispatchEvent(new Event("appinstalled")) })
+    expect(result.current.mode).toBeNull()
   })
 
   it("links to this site's Today page in Chrome, with Google Play as the fallback", () => {

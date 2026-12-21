@@ -663,8 +663,12 @@ export const en = {
   "pwa.ios.step1": "Tap Share at the bottom of Safari",
   "pwa.ios.step2": "Choose “Add to Home Screen”, turn on “Open as Web App”, then tap Add",
   "pwa.ios.done": "Got it",
+  "pwa.desktop.help":
+    "Look for the install icon in the address bar or “Install MyTracker” in the browser menu. If neither appears, check whether MyTracker is already installed or try Chrome or Edge.",
+  "pwa.android.help":
+    "Open the browser menu and select “Install app” or “Add to Home screen”. If only a shortcut is available, try opening the site in Chrome.",
   "pwa.chrome.hint":
-    "This browser can't install apps. Open MyTracker in Chrome — the “Install the app” button will be there.",
+    "This browser may only create a shortcut. Open MyTracker in Chrome and choose the install option in the browser menu if available.",
   "pwa.chrome.open": "Open in Chrome",
   "onboarding.back.1": "Welcome back!",
   "onboarding.back.2": "Great to see you again!",

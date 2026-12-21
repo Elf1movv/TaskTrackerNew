@@ -12,62 +12,49 @@ import {
   DialogTitle,
 } from "@/shared/ui/dialog"
 
-// "Install the app" in the settings panel (PWA, 2026-11-12). Android and
-// desktop Chrome/Edge get the browser's own install dialog; an iPhone has no
-// such dialog, so it gets the two steps of the Share menu. Android browsers
-// that can't install sites (Yandex Browser and the like) get a hint and an
-// "Open in Chrome" link (owner decision 2026-11-12). Hidden when the app is
-// already installed or nothing can be offered.
 export function InstallAppButton({ onDone }: { onDone: () => void }) {
   const { t } = useLanguage()
   const { mode, promptInstall } = usePwaInstall()
-  const [showIosSteps, setShowIosSteps] = useState(false)
-
+  const [help, setHelp] = useState(false)
   if (!mode) return null
 
-  if (mode === "chrome") {
-    return (
-      <div className="rounded-lg border border-border bg-sunken p-3 flex flex-col gap-2">
-        <p className="text-meta text-muted-foreground">{t("pwa.chrome.hint")}</p>
-        <Button asChild variant="outline" className="w-full justify-center">
-          <a href={chromeIntentUrl()}>
-            <ExternalLink size={14} />
-            {t("pwa.chrome.open")}
-          </a>
-        </Button>
-      </div>
-    )
+  async function install() {
+    if (mode === "prompt" && await promptInstall()) onDone()
+    else setHelp(true)
   }
 
   return (
     <>
-      <Button
-        variant="outline"
-        className="w-full justify-center"
-        onClick={() => {
-          if (mode === "prompt") {
-            onDone()
-            void promptInstall()
-          } else {
-            setShowIosSteps(true)
-          }
-        }}
-      >
+      <Button variant="outline" className="w-full justify-center" onClick={() => void install()}>
         <Download size={14} />
         {t("settings.installApp")}
       </Button>
-      <Dialog open={showIosSteps} onOpenChange={setShowIosSteps}>
+      <Dialog open={help} onOpenChange={setHelp}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>{t("pwa.ios.title")}</DialogTitle>
-            <DialogDescription>{t("pwa.ios.description")}</DialogDescription>
+            <DialogTitle>{t(mode === "ios" ? "pwa.ios.title" : "settings.installApp")}</DialogTitle>
+            <DialogDescription>
+              {mode === "ios" ? t("pwa.ios.description")
+                : mode === "chrome" ? t("pwa.chrome.hint")
+                : mode === "android" ? t("pwa.android.help") : t("pwa.desktop.help")}
+            </DialogDescription>
           </DialogHeader>
-          <ol className="flex flex-col gap-3">
-            <Step number={1} icon={<Share size={16} />} text={t("pwa.ios.step1")} />
-            <Step number={2} icon={<SquarePlus size={16} />} text={t("pwa.ios.step2")} />
-          </ol>
+          {mode === "ios" && (
+            <ol className="flex flex-col gap-3">
+              <Step number={1} icon={<Share size={16} />} text={t("pwa.ios.step1")} />
+              <Step number={2} icon={<SquarePlus size={16} />} text={t("pwa.ios.step2")} />
+            </ol>
+          )}
+          {mode === "chrome" && (
+            <Button asChild variant="outline" className="w-full justify-center">
+              <a href={chromeIntentUrl()}>
+                <ExternalLink size={14} />
+                {t("pwa.chrome.open")}
+              </a>
+            </Button>
+          )}
           <DialogFooter>
-            <Button onClick={() => setShowIosSteps(false)}>{t("pwa.ios.done")}</Button>
+            <Button onClick={() => setHelp(false)}>{t("pwa.ios.done")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -11,6 +11,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 let deferredPrompt: BeforeInstallPromptEvent | null = null
+let installedHere = false
 const listeners = new Set<() => void>()
 const notify = () => listeners.forEach(listener => listener())
 
@@ -94,10 +95,12 @@ export function initPwa() {
     // Keep the browser's own mini-bar from popping up at a random moment —
     // the install offer lives in settings.
     event.preventDefault()
+    installedHere = false
     deferredPrompt = event as BeforeInstallPromptEvent
     notify()
   })
   window.addEventListener("appinstalled", () => {
+    installedHere = true
     deferredPrompt = null
     notify()
   })
@@ -145,7 +148,7 @@ export function chromeIntentUrl(): string {
   return `intent://${location.host}/today#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${fallback};end`
 }
 
-export type InstallMode = "prompt" | "ios" | "chrome" | null
+export type InstallMode = "prompt" | "ios" | "chrome" | "android" | "desktop" | null
 
 function subscribe(listener: () => void) {
   listeners.add(listener)
@@ -153,26 +156,29 @@ function subscribe(listener: () => void) {
 }
 
 function getMode(): InstallMode {
-  if (isStandalone()) return null
+  if (installedHere || isStandalone()) return null
   if (deferredPrompt) return "prompt"
   if (isIos()) return "ios"
-  return isAndroidWithoutInstall() ? "chrome" : null
+  if (isAndroidWithoutInstall()) return "chrome"
+  return /Android/.test(navigator.userAgent) ? "android" : "desktop"
 }
 
-// What the settings button should do: show Chrome's install dialog, show the
-// iPhone instructions, suggest Chrome (Android browsers that can't install),
-// or not be shown at all (already installed, or a
-// browser that can't install sites).
+// A missing native prompt is not evidence that the site is installed.
 export function usePwaInstall() {
   const mode = useSyncExternalStore(subscribe, getMode, () => null)
   async function promptInstall() {
     const event = deferredPrompt
-    if (!event) return
-    await event.prompt()
-    // A prompt can be used only once; Chrome fires a new event if the person
-    // said no and may be asked again later.
+    if (!event) return false
+    // Consume this one-shot event before awaiting the browser. A new
+    // offer may arrive while the first dialog is still open.
     deferredPrompt = null
     notify()
+    try {
+      await event.prompt()
+      return true
+    } catch {
+      return false
+    }
   }
   return { mode, promptInstall }
 }
