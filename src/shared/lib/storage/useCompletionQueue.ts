@@ -3,7 +3,7 @@ import { toast } from "sonner"
 import { useLanguage } from "@/shared/lib/i18n"
 import { isOfflineMode, useIsOffline } from "@/shared/lib/pwa"
 import { collectionOwner } from "./collectionCache"
-import { acknowledge, deliver, nextOperations, queueTransaction, sameRecord, type Completion, type Change, type Creation } from "./completionQueue"
+import { acknowledge, deliver, nextOperations, queueTransaction, sameRecord, type Completion, type Change, type Creation, type EditFields, resolveEditRow } from "./completionQueue"
 
 type Input = Pick<Completion, "id" | "kind" | "day" | "completed" | "expectedUpdatedAt">
 const channelName = "mytracker-queue"
@@ -11,7 +11,7 @@ export const CompletionContext = createContext<ReturnType<typeof useCompletionQu
 export const useCompletions = () => useContext(CompletionContext)
 
 export function usePendingCreation(id?: string | null) {
-  return !!useCompletions()?.rows.some(row => row.creation && row.id === id)
+  return !!useCompletions()?.rows.some(row => (row.creation || row.edit) && row.id === id)
 }
 
 export function useCompletionQueue(owner: string) {
@@ -95,8 +95,9 @@ export function useCompletionQueue(owner: string) {
             retryDelay.current = Math.min(retryDelay.current * 2, 60000)
             return
           }
-          const ok = typeof result === "object"
-          if (result === "conflict") window.dispatchEvent(new CustomEvent("collection-invalidated", { detail: [op.kind] }))
+          const ok = typeof result === "object" && "version" in result
+          if (result === "conflict" || result === "missing" || (typeof result === "object" && "review" in result))
+            window.dispatchEvent(new CustomEvent("collection-invalidated", { detail: [op.kind] }))
           if (ok) {
             const reads: Promise<unknown>[] = []
             window.dispatchEvent(new CustomEvent("completion-saved", { detail: { kind: op.kind, reads } }))
@@ -108,7 +109,8 @@ export function useCompletionQueue(owner: string) {
             }
           }
           const saved = await transact(list => ok ? acknowledge(list, op, result.version) :
-            list.map(row => row.operationId === op.operationId ? { ...row, issue: result } : row))
+            list.map(row => row.operationId !== op.operationId || row.issue ? row :
+              typeof result === "object" ? { ...row, issue: "conflict", review: result.review } : { ...row, issue: result }))
           if (!saved) return
           if (ok) channel.current?.postMessage({ owner, saved: op.kind })
           more = nextOperations(saved).length > 0
@@ -130,7 +132,7 @@ export function useCompletionQueue(owner: string) {
     const operation: Completion = { ...input, owner, operationId: crypto.randomUUID(), occurredAt: new Date().toISOString() }
     const saved = await transact(list => {
       const previous = [...list].reverse().find(row => sameRecord(row, operation))
-      return previous?.completed === operation.completed ? list : [...list, operation]
+      return !previous?.edit && previous?.completed === operation.completed ? list : [...list, operation]
     })
     if (!saved) toast.error(t("offline.writeFailed"))
     else wake()
@@ -154,6 +156,32 @@ export function useCompletionQueue(owner: string) {
     return true
   }, [owner, t, transact, wake])
 
+  async function editQueued(kind: "task" | "note", id: string, base: EditFields, local: EditFields) {
+    if (stopping.current || owner !== collectionOwner()) return false
+    if ((Object.keys(local) as (keyof EditFields)[]).every(key => local[key] === base[key])) return true
+    const now = new Date().toISOString()
+    const op: Completion = {
+      kind, id, owner, edit: { base, local }, operationId: crypto.randomUUID(),
+      occurredAt: now, expectedUpdatedAt: now, completed: false,
+    }
+    const saved = await transact(list => list.some(row => sameRecord(row, op) && (row.creation || row.edit))
+      ? list : [...list, op])
+    if (!saved?.some(row => row.operationId === op.operationId)) {
+      toast.error(t("offline.writeFailed"))
+      return false
+    }
+    wake()
+    return true
+  }
+
+  async function resolveEdit(op: Completion, choice: "local" | "server" | "copy") {
+    if (stopping.current || owner !== collectionOwner() || !op.edit) return
+    const saved = await transact(list => list.map(row =>
+      row.operationId === op.operationId ? resolveEditRow(row, choice) : row))
+    if (!saved) toast.error(t("offline.writeFailed"))
+    wake()
+  }
+
   async function prepareLogout(expected: string[]) {
     if (owner !== collectionOwner()) return false
     stopping.current = true
@@ -166,8 +194,10 @@ export function useCompletionQueue(owner: string) {
   }
 
   async function discard(op: Completion) {
-    const known = rows.filter(row => sameRecord(row, op)).map(row => row.operationId)
-    await transact(list => list.filter(row => !known.includes(row.operationId)))
+    const known = rows.filter(row => sameRecord(row, op) && (op.creation || !!row.edit === !!op.edit))
+      .map(row => row.operationId)
+    await transact(list => list.some(row => row.operationId === op.operationId && row.issue)
+      ? list.filter(row => !known.includes(row.operationId)) : list)
     window.dispatchEvent(new CustomEvent("collection-invalidated", { detail: [op.kind] }))
     wake()
   }
@@ -181,5 +211,5 @@ export function useCompletionQueue(owner: string) {
     wake()
   }
 
-  return { rows, unavailable, sessionLost, enqueue, createQueued, prepareLogout, discard, reapply, wake }
+  return { rows, unavailable, sessionLost, enqueue, createQueued, editQueued, resolveEdit, prepareLogout, discard, reapply, wake }
 }

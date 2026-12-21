@@ -17,7 +17,7 @@ import { CategoryChips } from "@/features/category/manage-categories"
 import { DeleteTaskButton } from "@/features/delete-task"
 import { TaskForm } from "@/features/task-form"
 import { useLocalDay } from "@/shared/lib/date"
-import { formatDay, useLanguage } from "@/shared/lib/i18n"
+import { useLanguage } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
 import { Pager } from "@/shared/ui/pager"
 import { PointerSortList } from "@/shared/ui/pointer-sort-list"
@@ -68,7 +68,7 @@ export function TaskBoard({
   retrying: boolean
   retry: () => void
 }) {
-  const { t, language } = useLanguage()
+  const { t } = useLanguage()
   const { categories } = useCategories()
   const { tasks, reorderTasks, omittedCount } = useTasks()
   const day = useLocalDay()
@@ -259,7 +259,7 @@ export function TaskBoard({
                   <section className={card + " space-y-3 p-4"} data-task-editor>
                     <div className="flex items-start justify-between gap-2">
                       <h2 className="text-title font-bold [overflow-wrap:anywhere]">
-                        {offline ? editing.title : t("tasks.editTitle")}
+                        {t("tasks.editTitle")}
                       </h2>
                       {offline ? (
                         <Button type="button" size="sm" variant="ghost" onClick={close}>
@@ -273,25 +273,12 @@ export function TaskBoard({
                         />
                       )}
                     </div>
-                    {offline && editing.dueDate && (
-                      <p className="text-sm text-muted-foreground">
-                        {t("tasks.date.label")}
-                        {": "}
-                        {formatDay(editing.dueDate, language)}
-                      </p>
-                    )}
-                    {offline && editing.description && (
-                      <p className="whitespace-pre-wrap text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                        {editing.description}
-                      </p>
-                    )}
-                    <div hidden={offline}>
+                    <div>
                       <TaskForm
                         key={editing.id}
                         task={editing}
                         embedded
                         confirmedSave
-                        readOnly={offline}
                         onDone={close}
                       />
                     </div>

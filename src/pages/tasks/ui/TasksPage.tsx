@@ -5,7 +5,7 @@ import { useTasks } from "@/entities/task"
 import { TaskForm } from "@/features/task-form"
 import { useLanguage } from "@/shared/lib/i18n"
 import { checkConnection, useIsOffline } from "@/shared/lib/pwa"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog"
 import { DueFilterNotice } from "@/shared/ui/due-filter-notice"
 import { useIsMobile } from "@/shared/ui/use-mobile"
 import { TaskBoard } from "@/widgets/task-board"
@@ -93,7 +93,6 @@ function DesktopTasksPage() {
   const { tasks } = useTasks()
   const { categories } = useCategories()
   const { t } = useLanguage()
-  const offline = useIsOffline()
   const [params, setParams] = useSearchParams()
   const [deletedCategory, setDeletedCategory] = useState<string>()
   const categoryId = params.get("category") ?? "all"
@@ -131,21 +130,15 @@ function DesktopTasksPage() {
           <DialogContent>
             <DialogHeader>
               <DialogTitle className="[overflow-wrap:anywhere]">
-                {focused ? (offline ? focused.title : t("tasks.editTitle")) : t("tasks.addTask")}
+                {focused ? t("tasks.editTitle") : t("tasks.addTask")}
               </DialogTitle>
-              {offline && focused && (
-                <DialogDescription className="whitespace-pre-wrap [overflow-wrap:anywhere]">
-                  {focused.description || t("offline.readOnly")}
-                </DialogDescription>
-              )}
             </DialogHeader>
-            <div hidden={offline && !!focused}>
+            <div>
               <TaskForm
                 key={focused?.id ?? "new"}
                 task={focused}
                 embedded
                 confirmedSave
-                readOnly={offline && !!focused}
                 onDone={closeFocused}
               />
             </div>

@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from "react"
 import { generateId } from "@/shared/lib/id"
 import { reorderById } from "@/shared/lib/reorder"
-import { createRestRepository, useCompletions, usePersistedCollection } from "@/shared/lib/storage"
+import { createRestRepository, overlayEdits, useCompletions, usePersistedCollection } from "@/shared/lib/storage"
 import { NoteContext } from "./noteContext"
 import type { Note } from "./note"
 const repository = createRestRepository<Note>(`${import.meta.env.VITE_API_URL}/notes`)
@@ -27,7 +27,7 @@ export function NoteProvider({ children }: { children: ReactNode }) {
       if (creation && "archivedAt" in creation && !confirmedNotes.some(note => note.id === creation.id))
         local.push({ ...creation, createdAt: occurredAt, updatedAt: occurredAt })
     }
-    return [...confirmedNotes, ...local]
+    return overlayEdits([...confirmedNotes, ...local], pending, "note")
   }, [pending, confirmedNotes])
   const value = useMemo(
     () => ({

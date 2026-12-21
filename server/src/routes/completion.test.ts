@@ -93,3 +93,37 @@ it.each(["tasks", "notes"])("never recreates deleted %s after losing a creation 
   await send(command).expect(200)
   expect(await read()).toBeNull()
 })
+
+it.each(["tasks", "notes"])("merges independent %s edits and requires review of overlapping fields", async kind => {
+  const { agent, userId } = await setup()
+  const id = crypto.randomUUID()
+  const path = "/api/" + kind + "/queued"
+  const base = { title: "Original", description: null,
+    ...(kind === "tasks" ? { priority: "medium", category: "Work", dueDate: "2026-12-24" } : {}) }
+  const item = { ...base, id, completed: false, ...(kind === "tasks" ? { completedAt: null } : { archivedAt: null }) }
+  const occurredAt = new Date().toISOString()
+  await agent.post(path).set("X-Collection-Owner", userId).send({ operationId: id, occurredAt, item }).expect(201)
+  const send = (body: object) => agent.put(path).set("X-Collection-Owner", userId).send(body)
+  const edit = { id, occurredAt, operationId: crypto.randomUUID(), base, local: { ...base, title: "Desktop" } }
+  const other = await createAuthenticatedAgent(app)
+  await other.put(path).set("X-Collection-Owner", userId).send(edit).expect(403)
+  await send({ ...edit, local: { ...base, completed: true } }).expect(400)
+  const pair = await Promise.all([send(edit).expect(200), send(edit).expect(200)])
+  expect(pair.map(r => r.body.replay).sort()).toEqual([false, true])
+  await send({ ...edit, local: base }).expect(409)
+  const local = { ...base, description: "Phone", ...(kind === "tasks" ? { dueDate: null } : {}) }
+  await send({ ...edit, operationId: crypto.randomUUID(), local }).expect(200)
+  const read = () => kind === "tasks" ? db.task.findUnique({ where: { id } }) : db.note.findUnique({ where: { id } })
+  expect(await read()).toMatchObject({ ...local, title: "Desktop" })
+  const collision = { ...edit, operationId: crypto.randomUUID(), local: { ...base, title: "Phone" } }
+  const conflict = await send(collision).expect(409)
+  expect(conflict.body.conflicts).toEqual(["title"])
+  expect(conflict.body.current).toEqual({ ...local, title: "Desktop" })
+  await send({ ...collision, operationId: crypto.randomUUID(), base: conflict.body.current,
+    local: { ...conflict.body.current, title: "Phone" } }).expect(200)
+  expect(await read()).toMatchObject({ ...local, title: "Phone" })
+  await agent.delete("/api/" + kind + "/" + id).expect(204)
+  await send(edit).expect(200)
+  await send({ ...edit, operationId: crypto.randomUUID() }).expect(404)
+  expect(await read()).toBeNull()
+})

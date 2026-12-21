@@ -1,3 +1,4 @@
+import { queuedEdit } from "./queuedEdit.js"
 import { queuedCreate } from "./queuedCreate.js"
 import { Router } from "express"
 import type { Note } from "@prisma/client"
@@ -12,6 +13,7 @@ const client = ({ userId: _user, ...note }: Note) => note
 export const notesRouter = Router()
 notesRouter.use(requireAuth)
 notesRouter.post("/queued", queuedCreate("note"))
+notesRouter.put("/queued", queuedEdit("note"))
 notesRouter.get("/", async (req, res) =>
   res.json(
     (await db.note.findMany({ where: { userId: req.userId }, orderBy: { order: "asc" } })).map(client),

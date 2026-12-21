@@ -2,7 +2,7 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { LanguageProvider } from "@/shared/lib/i18n"
 import { setCacheUser } from "./collectionCache"
-import { acknowledge, deliver, nextOperations, overlayHabits, overlayTasks, queueTransaction, type Completion } from "./completionQueue"
+import { acknowledge, deliver, loadOperation, storeOperation, nextOperations, overlayEdits, overlayHabits, overlayTasks, queueTransaction, type Completion } from "./completionQueue"
 import { useCompletionQueue } from "./useCompletionQueue"
 
 vi.mock("./completionQueue", async original => ({
@@ -180,4 +180,64 @@ it("retains creation if reloading the server list fails after acknowledgment", a
   } finally {
     window.removeEventListener("completion-saved", listener)
   }
+})
+
+it("reviews each conflicting field independently and retries against the reviewed base", async () => {
+  const base = { title: "Original", description: null }
+  const local = { title: "Phone", description: "My text" }
+  const current = { title: "Desktop", description: "Their text" }
+  const conflict = { current, conflicts: ["title", "description"] }
+  fetchMock.mockResolvedValueOnce(Response.json(conflict, { status: 409 }))
+    .mockResolvedValueOnce(Response.json({ version }))
+  const { result } = renderQueue()
+  await act(async () => expect(await result.current.editQueued("note", "n", base, local)).toBe(true))
+  await waitFor(() => expect(rows[0]?.review).toEqual(conflict))
+  expect(rows[0].issue).toBe("conflict")
+  const original = rows[0]
+  await act(async () => result.current.resolveEdit(original, "server"))
+  expect(rows[0].review?.conflicts).toEqual(["description"])
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  await act(async () => result.current.resolveEdit(original, "local"))
+  expect(rows[0].review?.conflicts).toEqual(["description"])
+  await act(async () => result.current.resolveEdit(rows[0], "local"))
+  await waitFor(() => expect(rows).toEqual([]))
+  const [url, options] = fetchMock.mock.calls[1]
+  expect(url).toContain("/notes/queued")
+  expect(options.method).toBe("PUT")
+  expect(JSON.parse(options.body)).toMatchObject({
+    id: "n", base: current, local: { title: "Desktop", description: "My text" },
+  })
+  expect(JSON.parse(options.body).operationId).not.toBe(original.operationId)
+})
+
+it("overlays only edited fields without changing a task completion or the server snapshot", async () => {
+  fetchMock.mockRejectedValue(new TypeError("network"))
+  const base = { title: "A", description: null, priority: "low" as const, category: "Home", dueDate: null }
+  const server = { ...base, id: "t", completed: true, completedAt: version, category: "Work" }
+  const { result } = renderQueue()
+  await act(async () => expect(await result.current.editQueued("task", "t", base, { ...base, title: "B" })).toBe(true))
+  expect(overlayTasks([server], rows)).toEqual([{ ...server, title: "B" }])
+  expect(overlayEdits([server], rows, "note")).toEqual([server])
+  expect(server.title).toBe("A")
+  const stored = storeOperation(rows[0])
+  expect(stored.kind).toBe("edit")
+  expect(stored.issue).toBeTruthy()
+  expect(loadOperation(structuredClone(stored))).toEqual(rows[0])
+  expect(storeOperation(mark)).toEqual(mark)
+})
+
+it.each(["task", "note"] as const)("only creates a new %s after explicit copy of a missing edit", async kind => {
+  const base = { title: "A", description: null, ...(kind === "task"
+    ? { priority: "medium" as const, category: "Home", dueDate: "2026-12-24" } : {}) }
+  const local = { ...base, title: "B" }
+  fetchMock.mockResolvedValueOnce(new Response(null, { status: 404 })).mockRejectedValue(new TypeError("offline"))
+  const { result } = renderQueue()
+  await act(async () => expect(await result.current.editQueued(kind, "old", base, local)).toBe(true))
+  await waitFor(() => expect(rows[0]?.issue).toBe("missing"))
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  await act(async () => result.current.resolveEdit(rows[0], "copy"))
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+  expect(rows[0].id).not.toBe("old")
+  expect(rows[0].creation).toMatchObject({ ...local, id: rows[0].operationId, completed: false })
+  expect(fetchMock.mock.calls[1][1].method).toBe("POST")
 })

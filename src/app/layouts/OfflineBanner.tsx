@@ -1,6 +1,8 @@
 import { WifiOff } from "lucide-react"
 import { useLanguage } from "@/shared/lib/i18n"
 import { checkConnection, useIsOffline } from "@/shared/lib/pwa"
+import { Button } from "@/shared/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog"
 import { useCompletions } from "@/shared/lib/storage"
 import { ConfirmAction } from "@/shared/ui/confirm-action"
 import { useHabits } from "@/entities/habit"
@@ -15,6 +17,11 @@ export function OfflineBanner({ partialTasks = false }: { partialTasks?: boolean
   const rows = queue?.rows ?? []
   const issue = rows.find(row => row.issue)
   if (!offline && !rows.length && !queue?.unavailable) return null
+  const field = issue?.review?.conflicts[0]
+  const labels = {
+    title: "offline.title", description: "offline.description", priority: "taskForm.priority",
+    category: "taskForm.category", dueDate: "tasks.date.label",
+  } as const
   const item = issue && (issue.kind === "task" ? tasks : habits).find(item => item.id === issue.id)
   return (
     <div
@@ -37,10 +44,46 @@ export function OfflineBanner({ partialTasks = false }: { partialTasks?: boolean
       </button>
       {issue && (
         <div className="w-full break-words">
-          {t("offline.review")} · {t(`offline.${issue.issue!}`)} · {issue.creation?.title ?? item?.title ?? issue.id} {issue.day}
-          {!issue.creation && t(issue.completed ? "offline.done" : "offline.undone")}
+          {t("offline.review")} · {t(`offline.${issue.issue!}`)} · {issue.edit?.local.title ?? issue.creation?.title ?? item?.title ?? issue.id} {issue.day}
+          {!issue.edit && !issue.creation && t(issue.completed ? "offline.done" : "offline.undone")}
           {issue.creation?.description && <p className="max-h-24 overflow-auto whitespace-pre-wrap">{issue.creation.description}</p>}
-          {!issue.creation && issue.issue === "conflict" && item && !offline && (
+          {issue.edit && field && issue.review && (
+            <Dialog key={issue.operationId}>
+              <DialogTrigger asChild>
+                <Button size="sm" className="mx-2">{t("offline.choose")}</Button>
+              </DialogTrigger>
+              <DialogContent className="max-h-[85dvh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>{t(labels[field])}</DialogTitle>
+                  <DialogDescription>{t("offline.conflict")}</DialogDescription>
+                </DialogHeader>
+                {(["local", "server"] as const).map(choice => {
+                  const fields = choice === "local" ? issue.edit!.local : issue.review!.current
+                  const value = field === "priority" && fields.priority
+                    ? t(`taskForm.${fields.priority}`) : fields[field]
+                  return (
+                    <div key={choice} className="min-w-0 space-y-2 rounded-xl border border-border p-3">
+                      <p className="max-h-40 overflow-auto whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">
+                        {value || t("offline.empty")}
+                      </p>
+                      <Button variant="outline" onClick={() => void queue?.resolveEdit(issue, choice)}>
+                        {t(choice === "local" ? "offline.mine" : "offline.remote")}
+                      </Button>
+                    </div>
+                  )
+                })}
+              </DialogContent>
+            </Dialog>
+          )}
+          {issue.edit && issue.issue === "missing" && (
+            <Button className="mx-2" size="sm" onClick={() => void queue?.resolveEdit(issue, "copy")}>
+              {t("offline.copy")}
+            </Button>
+          )}
+          {issue.edit && !issue.review && issue.edit.local.description && (
+            <p className="max-h-24 overflow-auto whitespace-pre-wrap">{issue.edit.local.description}</p>
+          )}
+          {!issue.edit && !issue.creation && issue.issue === "conflict" && item && !offline && (
             <button type="button" className="mx-2 underline" onClick={() => void queue?.reapply(issue, item.updatedAt)}>
               {t("offline.apply")}
             </button>

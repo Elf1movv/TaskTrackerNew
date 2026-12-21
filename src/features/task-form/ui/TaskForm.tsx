@@ -1,4 +1,4 @@
-import { usePendingCreation } from "@/shared/lib/storage"
+import { useCompletions, usePendingCreation } from "@/shared/lib/storage"
 import { useEffect, useId, useRef, useState } from "react"
 import { generateId } from "@/shared/lib/id"
 import { useCategories } from "@/entities/category"
@@ -58,6 +58,10 @@ export function TaskForm({
   onDone: () => void
 }) {
   const { addTask, updateTask, saveTask, newTaskDrafts } = useTasks()
+  const queue = useCompletions()
+  const [base] = useState(() => task && ({
+    title: task.title, description: task.description, priority: task.priority, category: task.category, dueDate: task.dueDate,
+  }))
   const pending = usePendingCreation(task?.id)
   const drafts = confirmedSave && !task && !onCreate ? newTaskDrafts : undefined
   const draftKey = lockedCategory ?? ""
@@ -107,14 +111,16 @@ export function TaskForm({
       category,
       dueDate: hasDueDate ? dueDate : null,
     }
-    if (confirmedSave) {
+    if (confirmedSave || (task && queue)) {
       submitting.current = true
       setSaving(true)
       setSaveFailed(false)
       // A reopened form may already have a newer draft when this request resolves.
       const submitted = drafts?.get(draftKey)
       try {
-        const saved = await saveTask(patch, task?.id, task ? undefined : creationId)
+        const saved = task && base && queue
+          ? await queue.editQueued("task", task.id, base, patch)
+          : await saveTask(patch, task?.id, task ? undefined : creationId)
         setSaveFailed(!saved)
         if (!saved || submitted !== drafts?.get(draftKey)) return
       } finally {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { useCompletions } from "@/shared/lib/storage"
 import { useNotes, type Note } from "@/entities/note"
 import { useHoldSync } from "@/shared/lib/collectionSync"
 import { useLanguage } from "@/shared/lib/i18n"
@@ -23,6 +24,8 @@ export function NoteForm({
   useHoldSync("note")
   const { t } = useLanguage()
   const { addNote, updateNote } = useNotes()
+  const queue = useCompletions()
+  const [base] = useState(() => note && ({ title: note.title, description: note.description }))
   const [title, setTitle] = useState(note?.title ?? "")
   const [description, setDescription] = useState(note?.description ?? "")
   const [saving, setSaving] = useState(false)
@@ -37,7 +40,13 @@ export function NoteForm({
     if (!title.trim() || saving) return
     setSaving(true)
     const fields = { title: title.trim(), description: description.trim() || null }
-    if (note) updateNote(note.id, fields)
+    if (note && base && queue) {
+      if (!(await queue.editQueued("note", note.id, base, fields))) {
+        setSaving(false)
+        setShowSaving(false)
+        return
+      }
+    } else if (note) updateNote(note.id, fields)
     else {
       onSavingChange?.(true)
       const id = await addNote({ ...fields, archivedAt: null, completed: false })
@@ -64,6 +73,7 @@ export function NoteForm({
       />
       <Textarea
         autoFocus={focusDescription}
+        maxLength={50000}
         aria-label={t("notes.description")}
         placeholder={t("notes.description")}
         value={description}

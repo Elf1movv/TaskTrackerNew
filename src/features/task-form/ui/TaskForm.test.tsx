@@ -15,10 +15,17 @@ vi.mock("@/entities/category", () => ({
   useCategories: () => ({ categories: [{ id: "work", name: "Work", color: "#123456" }] }),
 }))
 
+const queue = vi.hoisted(() => ({ active: false, editQueued: vi.fn() }))
+vi.mock("@/shared/lib/storage", async original => ({
+  ...await original<typeof import("@/shared/lib/storage")>(),
+  useCompletions: () => queue.active ? queue : null,
+}))
+
 vi.mock("@/entities/goal", () => ({ useGoals: () => ({ goals: [] }) }))
 
 describe("Task deadline", () => {
   beforeEach(() => {
+    queue.active = false
     vi.clearAllMocks()
     newTaskDrafts.clear()
     localStorage.setItem("mytracker-language", "en")
@@ -115,6 +122,23 @@ describe("Task deadline", () => {
     expect(saveTask.mock.calls[0][2]).toBeTruthy()
     expect(saveTask.mock.calls[1][2]).toBe(saveTask.mock.calls[0][2])
     expect(done).not.toHaveBeenCalled()
+  })
+
+  it("keeps the original base while the form is open and retains edits on storage failure", async () => {
+    queue.active = true
+    queue.editQueued.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    const done = vi.fn()
+    const form = render(<TaskForm task={existing} confirmedSave onDone={done} />, { wrapper: LanguageProvider })
+    fireEvent.change(screen.getByDisplayValue("Inbox"), { target: { value: "Phone" } })
+    form.rerender(<TaskForm task={{ ...existing, title: "Desktop" }} confirmedSave onDone={done} />)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await screen.findByRole("alert")
+    expect(done).not.toHaveBeenCalled()
+    fireEvent.keyDown(screen.getByDisplayValue("Phone"), { key: "Enter" })
+    await waitFor(() => expect(done).toHaveBeenCalledTimes(1))
+    expect(queue.editQueued).toHaveBeenLastCalledWith("task", existing.id,
+      expect.objectContaining({ title: "Inbox" }), expect.objectContaining({ title: "Phone" }))
+    expect(saveTask).not.toHaveBeenCalled()
   })
 
   it("creates an ordinary list task without a date", () => {

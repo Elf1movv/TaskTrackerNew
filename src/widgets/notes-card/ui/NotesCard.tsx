@@ -372,7 +372,6 @@ function NoteRow({
 }
 
 function NoteDetails({ note }: { note: Note }) {
-  const offline = useIsOffline()
   const pending = usePendingCreation(note.id)
   const { t } = useLanguage()
   const [form, setForm] = useState<"edit" | "description" | "move" | null>(null)
@@ -392,7 +391,7 @@ function NoteDetails({ note }: { note: Note }) {
           ) : (
             <div className="space-y-2">
               <p className="text-sm text-muted-foreground">{t("notes.noDescription")}</p>
-              <Button size="sm" variant="outline" disabled={pending || offline} onClick={() => setForm("description")}>
+              <Button size="sm" variant="outline" disabled={pending} onClick={() => setForm("description")}>
                 {t("notes.addDescription")}
               </Button>
             </div>
@@ -426,11 +425,15 @@ function NoteActions({
   const { updateNote, deleteNote } = useNotes()
   const offline = useIsOffline()
   if (usePendingCreation(note.id)) return <span className="text-meta">{t("offline.pending")}</span>
-  if (offline) return null
   const archiveLabel = t(note.archivedAt ? "notes.restore" : "notes.archiveAction")
   const variant = showLabels ? "outline" : "ghost"
   const size = showLabels ? "sm" : "icon"
   const className = showLabels ? "h-auto min-h-8 whitespace-normal" : "size-8 shrink-0"
+  if (offline) return (
+    <Button variant={variant} size={size} className={className} aria-label={t("notes.edit")} onClick={onEdit}>
+      {showLabels ? t("notes.edit") : <Pencil size={14} />}
+    </Button>
+  )
   return (
     <>
       <Button

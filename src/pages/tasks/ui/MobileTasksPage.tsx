@@ -390,7 +390,6 @@ function MobileTasksContent({
                 lockedCategory={category?.name}
                 embedded
                 confirmedSave
-                readOnly={offline && current.kind === "edit"}
                 onDone={close}
               />
             ) : (
@@ -409,7 +408,7 @@ function MobileTasksContent({
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={offline || pending}
+                    disabled={pending}
                     onClick={() => setSurface({ kind: "edit", id: currentTask.id })}
                   >
                     <Pencil size={15} />

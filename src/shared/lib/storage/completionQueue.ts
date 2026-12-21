@@ -11,10 +11,18 @@ export type Creation = (Draft & { archivedAt: null }) | (Draft & {
   dueDate: string | null
 })
 
+export type EditFields = Pick<Draft, "title" | "description"> & {
+  priority?: "low" | "medium" | "high"
+  category?: string
+  dueDate?: string | null
+}
+export type Review = { current: EditFields; conflicts: (keyof EditFields)[] }
 export interface Completion {
   owner: string
   kind: "task" | "habit" | "note"
   creation?: Creation
+  edit?: { base: EditFields; local: EditFields }
+  review?: Review
   id: string
   day?: string
   operationId: string
@@ -26,6 +34,27 @@ export interface Completion {
 export type Change = (rows: Completion[]) => Completion[]
 export const sameRecord = (a: Completion, b: Completion) =>
   a.owner === b.owner && a.kind === b.kind && a.id === b.id && a.day === b.day
+
+// A 5b tab treats any task operation without creation as a completion.
+// Store edits as blocked, distinct records so an old tab never sends or overlays them.
+type StoredOperation = Completion | {
+  owner: string
+  id: string
+  operationId: string
+  kind: "edit"
+  issue: "invalid"
+  operation: Completion
+}
+
+export function storeOperation(row: Completion): StoredOperation {
+  if (!row.edit) return row
+  const { owner, id, operationId } = row
+  return { owner, id, operationId, kind: "edit", issue: "invalid", operation: row }
+}
+
+export function loadOperation(row: StoredOperation): Completion {
+  return row.kind === "edit" ? row.operation : row
+}
 
 // One short read-modify-write transaction per account. Never hold it across fetch.
 export async function queueTransaction(owner: string, change?: Change): Promise<Completion[]> {
@@ -45,11 +74,11 @@ export async function queueTransaction(owner: string, change?: Change): Promise<
       tx.oncomplete = () => resolve(result)
       read.onsuccess = () => {
         try {
-          const rows: Completion[] = read.result ?? []
+          const rows: Completion[] = (read.result ?? []).map(loadOperation)
           result = change ? change(rows) : rows
           if (result.some(row => row.owner !== owner) || result.length > 1000) throw Error()
           if (change && result !== rows) {
-            if (result.length) store.put(result, owner)
+            if (result.length) store.put(result.map(storeOperation), owner)
             else store.delete(owner)
           }
         } catch {
@@ -76,18 +105,27 @@ export function nextOperations(rows: Completion[]) {
   return rows.filter((op, index) => !op.issue && rows.findIndex(row => sameRecord(row, op)) === index)
 }
 
-export async function deliver(op: Completion, signal: AbortSignal) {
+type Delivery = { version: string } | { review: Review } | NonNullable<Completion["issue"]> | "retry" | "session"
+export async function deliver(op: Completion, signal: AbortSignal): Promise<Delivery> {
   const { owner, kind, id, day, operationId, occurredAt, expectedUpdatedAt, completed } = op
   if (Date.now() - Date.parse(occurredAt) > 30 * 86400000) return "expired"
-  const action = op.creation ? "queued" : encodeURIComponent(id) + "/completion"
+  const action = op.creation || op.edit ? "queued" : encodeURIComponent(id) + "/completion"
   const response = await fetch(import.meta.env.VITE_API_URL + "/" + kind + "s/" + action, {
     method: op.creation ? "POST" : "PUT", credentials: "include", signal,
     headers: { "Content-Type": "application/json", "X-Collection-Owner": owner },
     body: JSON.stringify(op.creation ? { operationId, occurredAt, item: op.creation }
+      : op.edit ? { id, operationId, occurredAt, ...op.edit }
       : { day, operationId, occurredAt, expectedUpdatedAt, completed }),
   })
   if (response.status === 401 || response.status === 403) return "session"
   if (response.status === 404) return "missing"
+  if (response.status === 409 && op.edit) {
+    const review: Review = await response.json()
+    if (!review.current || !Array.isArray(review.conflicts) || !review.conflicts.length ||
+        !review.conflicts.every(key => Object.keys(op.edit!.base).includes(key) && Object.keys(review.current).includes(key)))
+      return "invalid"
+    return { review }
+  }
   if (response.status === 409) return "conflict"
   if (response.status === 422) return "expired"
   if (response.status === 408 || response.status === 429 || response.status >= 500) return "retry"
@@ -111,11 +149,47 @@ export function overlayHabits<T extends { id: string; completedDates: string[] }
   })
 }
 
+export function overlayEdits<T extends { id: string }>(items: T[], rows: Completion[], kind: "task" | "note") {
+  const edits = new Map(rows.filter(row => row.kind === kind && row.edit).map(row => [row.id, row.edit]))
+  if (!edits.size) return items
+  return items.map(item => {
+    const edit = edits.get(item.id)
+    if (!edit) return item
+    const result = { ...item }
+    for (const key of Object.keys(edit.local) as (keyof EditFields)[]) {
+      if (edit.local[key] !== edit.base[key]) Object.assign(result, { [key]: edit.local[key] })
+    }
+    return result
+  })
+}
+
 export function overlayTasks<T extends { id: string; completed: boolean; completedAt: string | null }>(items: T[], rows: Completion[]) {
-  const pending = new Map(rows.filter(row => row.kind === "task" && !row.creation).map(row => [row.id, row]))
+  items = overlayEdits(items, rows, "task")
+  const pending = new Map(rows.filter(row => row.kind === "task" && !row.creation && !row.edit).map(row => [row.id, row]))
   if (!pending.size) return items
   return items.map(item => {
     const row = pending.get(item.id)
     return row ? { ...item, completed: row.completed, completedAt: row.completed ? row.occurredAt : null } : item
   })
+}
+
+export function resolveEditRow(row: Completion, choice: "local" | "server" | "copy"): Completion {
+  if (!row.edit) return row
+  const operationId = crypto.randomUUID()
+  const occurredAt = new Date().toISOString()
+  const { base, local } = row.edit
+  if (choice === "copy" && row.issue === "missing") {
+    const draft = { id: operationId, title: local.title, description: local.description, completed: false }
+    const creation: Creation = row.kind === "task"
+      ? { ...draft, priority: local.priority!, category: local.category!, dueDate: local.dueDate!, completedAt: null }
+      : { ...draft, archivedAt: null }
+    return { ...row, id: operationId, operationId, occurredAt, creation, edit: undefined, issue: undefined }
+  }
+  if (!row.review || choice === "copy") return row
+  const { current, conflicts } = row.review
+  const [key, ...remaining] = conflicts
+  const selected = { [key]: current[key] }
+  const edit = { base: { ...base, ...selected }, local: choice === "local" ? local : { ...local, ...selected } }
+  return { ...row, edit, operationId, occurredAt, issue: remaining.length ? row.issue : undefined,
+    review: remaining.length ? { current, conflicts: remaining } : undefined }
 }
