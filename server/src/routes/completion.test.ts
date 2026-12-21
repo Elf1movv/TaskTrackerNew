@@ -78,6 +78,9 @@ it.each(["tasks", "notes"])("never recreates deleted %s after losing a creation 
   const command = { operationId: id, occurredAt: new Date().toISOString(), item }
   const send = (body: object) => agent.post(path).set("X-Collection-Owner", userId).send(body)
   await agent.post(path).send(command).expect(403)
+  const other = await createAuthenticatedAgent(app)
+  await other.post(path).set("X-Collection-Owner", userId).send(command).expect(403)
+  expect(await (kind === "tasks" ? db.task.findUnique({ where: { id } }) : db.note.findUnique({ where: { id } }))).toBeNull()
   await send({ ...command, operationId: crypto.randomUUID() }).expect(400)
   await send({ ...command, occurredAt: new Date(0).toISOString() }).expect(422)
   const responses = await Promise.all([send(command), send(command)])

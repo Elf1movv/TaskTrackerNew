@@ -73,6 +73,47 @@ it("keeps the same ID across a lost response, unmount and resume", async () => {
   }
 })
 
+it("uses one operation ID in two queue instances even when the first reply arrives last", async () => {
+  rows = [mark]
+  let reply!: (response: Response) => void
+  fetchMock.mockReturnValueOnce(new Promise<Response>(resolve => { reply = resolve }))
+    .mockResolvedValueOnce(Response.json({ version, replay: true }))
+  const first = renderQueue()
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+  renderQueue()
+  await waitFor(() => expect(rows).toHaveLength(0))
+  await act(async () => reply(Response.json({ version, replay: false })))
+  await waitFor(() => expect(first.result.current.rows).toHaveLength(0))
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+  for (const [, options] of fetchMock.mock.calls) {
+    expect(options.headers["X-Collection-Owner"]).toBe(mark.owner)
+    expect(JSON.parse(options.body).operationId).toBe(mark.operationId)
+  }
+})
+
+it("keeps a pending operation isolated until its owner returns", async () => {
+  rows = [mark]
+  const second = { ...mark, owner: "b", operationId: "second", id: "another" }
+  let otherRows = [second]
+  vi.mocked(queueTransaction).mockImplementation(async (owner, change) => {
+    if (owner === "b") return otherRows = change ? change(otherRows) : otherRows
+    return rows = change ? change(rows) : rows
+  })
+  setCacheUser("b")
+  fetchMock.mockImplementation(async () => Response.json({ version }))
+  const other = renderHook(() => useCompletionQueue("b"), { wrapper: LanguageProvider })
+  await waitFor(() => expect(otherRows).toHaveLength(0))
+  expect(rows).toEqual([mark])
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  other.unmount()
+  setCacheUser("a")
+  renderQueue()
+  await waitFor(() => expect(rows).toHaveLength(0))
+  expect(fetchMock.mock.calls.map(([, options]) =>
+    [options.headers["X-Collection-Owner"], JSON.parse(options.body).operationId],
+  )).toEqual([["b", second.operationId], ["a", mark.operationId]])
+})
+
 it("stops on session loss, retains changes on logout race and only clears reviewed IDs", async () => {
   rows = [mark]
   fetchMock.mockResolvedValueOnce(new Response(null, { status: 401 }))
