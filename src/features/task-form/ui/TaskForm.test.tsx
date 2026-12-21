@@ -87,6 +87,36 @@ describe("Task deadline", () => {
     expect(newTaskDrafts.size).toBe(0)
   })
 
+  it("keeps both fields across two failed mobile submissions and closes without cancelling", async () => {
+    const done = vi.fn()
+    const view = (offline: boolean) => (
+      <TaskForm embedded confirmedSave lockedCategory="Work" readOnly={offline} onDone={done} />
+    )
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let fail!: (saved: boolean) => void
+      saveTask.mockReturnValueOnce(new Promise<boolean>(resolve => { fail = resolve }))
+      const form = render(view(false), { wrapper: LanguageProvider })
+      if (!attempt) {
+        fireEvent.change(screen.getByPlaceholderText("What needs to be done?"), { target: { value: "Trip" } })
+        fireEvent.change(screen.getByPlaceholderText("Description (optional)"), { target: { value: "Tickets" } })
+      }
+      fireEvent.click(screen.getByRole("button", { name: "Add task" }))
+      form.rerender(view(true))
+      await act(async () => fail(false))
+      expect(screen.getByRole("alert")).toBeTruthy()
+      fireEvent.keyDown(screen.getByDisplayValue("Trip"), { key: "Enter" })
+      expect(saveTask).toHaveBeenCalledTimes(attempt + 1)
+      expect(screen.getByDisplayValue("Tickets")).toBeTruthy()
+      form.unmount()
+    }
+    render(view(false), { wrapper: LanguageProvider })
+    expect(screen.getByDisplayValue("Trip")).toBeTruthy()
+    expect(screen.getByDisplayValue("Tickets")).toBeTruthy()
+    expect(saveTask.mock.calls[0][2]).toBeTruthy()
+    expect(saveTask.mock.calls[1][2]).toBe(saveTask.mock.calls[0][2])
+    expect(done).not.toHaveBeenCalled()
+  })
+
   it("creates an ordinary list task without a date", () => {
     render(<TaskForm onDone={() => {}} />, { wrapper: LanguageProvider })
     fireEvent.change(screen.getByPlaceholderText("What needs to be done?"), { target: { value: "Inbox" } })
