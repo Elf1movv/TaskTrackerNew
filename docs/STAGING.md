@@ -33,7 +33,7 @@
 > 2026-11-08). Разделы «Состояние на …» ниже — история до этого правила,
 > их больше не дописываем; история дальше — в git.
 
-- 2026-12-21. На test.mytracker.space опубликован 7ee4425. [Deploy staging №50735933958](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/50735933958) прошёл проверки клиента и сервера, сборку, резервирование и миграции сна, настроения и матрицы. Подтверждены index-xFCMmra4.js, HTTP 200 для /, /sleep, /mood, /matrix и /api/health, HTTP 401 для API трёх разделов без сессии. Приёмка с авторизацией на двух устройствах впереди. По поручению владельца main обновлена до того же 7ee4425. [Production №50739716809](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/50739716809) успешно применил миграции и запустил приложение. На mytracker.space подтверждены index-BMjatXmj.js и те же HTTP-коды. Свежесть копии production не подтверждена.
+- 2026-12-21. На test.mytracker.space опубликован bcb234e. [Deploy staging №50837878910](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/50837878910) успешен. Подтверждены index-UidZPorp.js, HTTP 200 для /sleep, /mood, /matrix, /api/health, /manifest.webmanifest и /sw.js, HTTP 401 для /api/sync и /api/sync/events без сессии. Приёмка с авторизацией на двух устройствах впереди. Production остаётся на 7ee4425, свежесть резервных копий не подтверждена.
 
 ## Состояние на 2026-11-08 — выпускная уборка
 
