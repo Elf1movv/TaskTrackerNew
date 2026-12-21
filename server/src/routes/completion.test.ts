@@ -119,8 +119,15 @@ it.each(["tasks", "notes"])("merges independent %s edits and requires review of 
   const conflict = await send(collision).expect(409)
   expect(conflict.body.conflicts).toEqual(["title"])
   expect(conflict.body.current).toEqual({ ...local, title: "Desktop" })
-  await send({ ...collision, operationId: crypto.randomUUID(), base: conflict.body.current,
-    local: { ...conflict.body.current, title: "Phone" } }).expect(200)
+  const newer = { ...local, title: "Desktop again" }
+  await send({ ...edit, operationId: crypto.randomUUID(), base: conflict.body.current, local: newer }).expect(200)
+  const reviewed = { ...collision, operationId: crypto.randomUUID(), base: conflict.body.current,
+    local: { ...conflict.body.current, title: "Phone" } }
+  const again = await send(reviewed).expect(409)
+  expect(again.body.current).toEqual(newer)
+  expect(again.body.conflicts).toEqual(["title"])
+  expect(await read()).toMatchObject(newer)
+  await send({ ...reviewed, operationId: crypto.randomUUID(), base: again.body.current }).expect(200)
   expect(await read()).toMatchObject({ ...local, title: "Phone" })
   await agent.delete("/api/" + kind + "/" + id).expect(204)
   await send(edit).expect(200)
