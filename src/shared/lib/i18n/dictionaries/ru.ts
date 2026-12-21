@@ -213,6 +213,7 @@ export const ru: Record<keyof typeof en, string> = {
   "tasks.reopen": "Вернуть в активные",
   "tasks.doneOn": "Готово {date}",
   "tasks.noCategory": "Без категории",
+  "tasks.partial": "Без сети доступна только сохранённая часть задач. Для загрузки архива подключитесь к интернету.",
   "tasks.loading": "Загружаем задачи…",
   "tasks.unavailable": "Не удалось загрузить задачи",
   "tasks.offlineHint": "Нет сохранённой копии. Подключитесь к интернету и повторите загрузку.",

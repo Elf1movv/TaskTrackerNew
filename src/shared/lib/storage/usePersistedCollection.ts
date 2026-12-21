@@ -26,6 +26,7 @@ const ENTITY_TRANSLATION_KEYS: Record<string, TranslationKey> = {
 export function usePersistedCollection<T extends { id: string; updatedAt: string }>(
   repository: Repository<T>,
   entityLabel: string,
+  enabled = true,
 ) {
   const { t } = useLanguage()
   const entity = t(ENTITY_TRANSLATION_KEYS[entityLabel] ?? "toast.entityTask")
@@ -93,6 +94,7 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
   const pendingUpdates = useRef(new Map<string, Promise<T>>())
   const readId = useRef(0)
   const read = useCallback(async (background: boolean) => {
+    if (!enabled) return false
     const id = ++readId.current
     try {
       for (let attempt = 0; attempt < 3; attempt++) {
@@ -103,12 +105,14 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
         if (inFlight.current.size) continue
 
         const before = edits.current
-        const list = await repository.list()
+        const snapshot = repository.snapshot ? await repository.snapshot(confirmed.current) : undefined
+        const list = snapshot ? snapshot.items : await repository.list()
         if (id !== readId.current || collectionOwner() !== owner || (background && isEditing(entityLabel))) return false
         if (before !== edits.current) continue
 
         // A later edit must start from the freshly read server version.
         pendingUpdates.current.clear()
+        snapshot?.commit()
         setItems(list)
         saveConfirmed(list)
         setIsLoaded(true)
@@ -126,7 +130,7 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
       if (isNetworkError(error)) reportNetworkFailure()
       throw error
     }
-  }, [repository, saveConfirmed, owner, entityLabel])
+  }, [repository, saveConfirmed, owner, entityLabel, enabled])
 
   const refresh = useCallback(async () => {
     await read(false)

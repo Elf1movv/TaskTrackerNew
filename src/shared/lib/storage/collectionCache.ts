@@ -76,9 +76,18 @@ export function writeCache<T>(entity: string, items: T[]): void {
   const k = key(entity)
   if (!k) return
   try {
-    const raw = JSON.stringify(items)
+    // The calendar and matrix can include years of completed tasks. Keep
+    // active records first, with at most one page of completed records.
+    let completed = 0
+    const copy = entity === "task"
+      ? items.filter(item => !(item as { completed?: boolean }).completed || ++completed <= 10)
+      : items
+    let raw = JSON.stringify(copy)
+    if (raw.length > MAX_CHARS && completed) {
+      raw = JSON.stringify(copy.filter(item => !(item as { completed?: boolean }).completed))
+    }
     if (raw.length > MAX_CHARS) localStorage.removeItem(k)
-    else localStorage.setItem(k, raw)
+    else if (localStorage.getItem(k) !== raw) localStorage.setItem(k, raw)
   } catch {
     // full or blocked storage — keep working without the copy
   }

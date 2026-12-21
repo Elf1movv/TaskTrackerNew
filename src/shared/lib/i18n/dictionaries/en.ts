@@ -211,6 +211,7 @@ export const en = {
   "tasks.reopen": "Return to active tasks",
   "tasks.doneOn": "Done {date}",
   "tasks.noCategory": "No category",
+  "tasks.partial": "Only saved tasks are available offline. Connect to load the archive.",
   "tasks.loading": "Loading tasks…",
   "tasks.unavailable": "Could not load tasks",
   "tasks.offlineHint": "There’s no saved copy. Reconnect and try loading again.",

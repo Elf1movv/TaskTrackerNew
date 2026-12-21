@@ -95,8 +95,13 @@ export function RootLayout() {
     // LanguageProvider (in AppProviders, an ancestor of this component) is
     // still above these — usePersistedCollection's error toasts call
     // useLanguage() to translate, and need it as an ancestor.
-    <TaskProvider key={user.id}>
-      <PlanProvider>
+    <TaskProvider
+      key={user.id}
+      view={location.pathname === "/tasks" ? "tasks" : location.pathname === "/calendar" ? "calendar"
+        : location.pathname === "/matrix" ? "matrix" : "current"}
+      focus={location.pathname === "/tasks" ? new URLSearchParams(location.search).get("task") : null}
+    >
+      <PlanProvider enabled={location.pathname === "/calendar"}>
         <NoteProvider>
           <GoalProvider>
             <HabitProvider>
@@ -116,7 +121,7 @@ export function RootLayout() {
                           {location.pathname !== "/today" && <ReminderBell />}
                           <SettingsPanel email={user.email} onRestartOnboarding={onboarding.restart} />
                         </TopBar>
-                        <OfflineBanner />
+                        <OfflineBanner partialTasks={["/tasks", "/calendar", "/matrix"].includes(location.pathname)} />
                         {import.meta.env.VITE_APP_ENV === "staging" && (
                           <div className="m-4 rounded-lg bg-primary-soft text-primary px-4 py-2 text-sm">
                             {t("app.staging")}

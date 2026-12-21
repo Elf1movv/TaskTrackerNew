@@ -31,7 +31,7 @@ export function CategoryChips({
   onDeleted?: (id: string) => void
 }) {
   const { categories, addCategory, deleteCategory, reorderCategories } = useCategories()
-  const { tasks } = useTasks()
+  const { tasks, omittedCount } = useTasks()
   const { t } = useLanguage()
   const [isAdding, setIsAdding] = useState(false)
   const [newName, setNewName] = useState("")
@@ -47,7 +47,7 @@ export function CategoryChips({
     setIsAdding(false)
   }
 
-  const taskCount = pendingDelete ? tasks.filter(task => task.category === pendingDelete.name).length : 0
+  const taskCount = pendingDelete ? tasks.filter(task => task.category === pendingDelete.name).length + (omittedCount?.(pendingDelete.name) ?? 0) : 0
 
   async function confirmDelete() {
     if (!pendingDelete) return

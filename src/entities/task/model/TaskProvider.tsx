@@ -2,11 +2,24 @@ import { useCallback, useMemo, useState, type ReactNode } from "react"
 import { generateId } from "@/shared/lib/id"
 import { reorderById } from "@/shared/lib/reorder"
 import { usePersistedCollection } from "@/shared/lib/storage"
-import { taskRepository } from "../api/taskRepository"
+import { createTaskReader, type TaskPage, type TaskSummary, type TaskView } from "../api/taskWindow"
 import { TaskContext, type TaskContextValue, type TaskDraft } from "./taskContext"
 import type { Task } from "./task"
 
-export function TaskProvider({ children }: { children: ReactNode }) {
+export function TaskProvider({ children, view = "current", focus = null }: {
+  children: ReactNode
+  view?: TaskView
+  focus?: string | null
+}) {
+  const [history, requestHistory] = useState<TaskPage | null>(null)
+  const [summary, setSummary] = useState<TaskSummary | null>(null)
+  const request = view === "tasks" ? history : null
+  const [reader] = useState(() => createTaskReader(setSummary))
+  const repository = useMemo(() => reader(view, request, focus), [view, request, focus, reader])
+  const omittedCount = useCallback((category?: string | null, day?: string) =>
+    summary?.omitted.reduce((sum, row) =>
+      (category == null || row.category === category) && (!day || day === row.day) ? sum + row.count : sum,
+    0) ?? 0, [summary])
   const {
     items: tasks,
     isLoaded,
@@ -17,7 +30,7 @@ export function TaskProvider({ children }: { children: ReactNode }) {
     remove,
     reorder,
     refresh,
-  } = usePersistedCollection<Task>(taskRepository, "task")
+  } = usePersistedCollection<Task>(repository, "task")
 
   const toggleTask = useCallback(
     (id: string) => {
@@ -71,7 +84,7 @@ export function TaskProvider({ children }: { children: ReactNode }) {
   )
 
   const reorderTasks = useCallback(
-    (draggedId: string, targetId: string) => reorder(reorderById(tasks, draggedId, targetId)),
+    (draggedId: string, targetId: string) => reorder(reorderById(tasks.filter(task => !task.completed), draggedId, targetId)),
     [tasks, reorder],
   )
 
@@ -88,6 +101,9 @@ export function TaskProvider({ children }: { children: ReactNode }) {
       updateTask,
       reorderTasks,
       newTaskDrafts,
+      requestHistory,
+      summary,
+      omittedCount,
       refreshTasks: refresh,
     }),
     [
@@ -102,6 +118,8 @@ export function TaskProvider({ children }: { children: ReactNode }) {
       updateTask,
       reorderTasks,
       newTaskDrafts,
+      summary,
+      omittedCount,
       refresh,
     ],
   )

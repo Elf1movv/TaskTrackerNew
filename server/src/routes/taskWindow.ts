@@ -1,0 +1,60 @@
+import { Prisma, type Task } from "@prisma/client"
+import { z } from "zod"
+import { db } from "../db.js"
+
+export const taskWindowQuery = z.object({
+  view: z.enum(["current", "history", "calendar", "matrix"]),
+  page: z.coerce.number().int().min(1).max(1000000).default(1),
+  category: z.string().optional(),
+  focus: z.string().uuid().optional(),
+  activeRevision: z.string().max(64).optional(),
+  zone: z.string().max(80).refine(value => {
+    try {
+      return !/^[+-]/.test(value) && !!new Intl.DateTimeFormat("en", { timeZone: value })
+    } catch {
+      return false
+    }
+  }).default("UTC"),
+})
+
+type Bucket = { category: string; day: string | null; count: number }
+
+// Keep the page, the active list and the remaining counters on a single snapshot.
+// A task present in the UI is counted locally, even during an optimistic toggle.
+export function readTaskWindow(userId: string, query: z.infer<typeof taskWindowQuery>, reuseActive: boolean) {
+  return db.$transaction(async tx => {
+    const { view, page, category, zone, focus } = query
+    const history = view === "history" ? await tx.$queryRaw<Pick<Task, "id">[]>`
+      SELECT id FROM "Task" WHERE "userId" = ${userId} AND completed
+      ${category === undefined ? Prisma.empty : Prisma.sql`AND category = ${category}`}
+      ORDER BY COALESCE("completedAt", "updatedAt") DESC, id ASC
+      LIMIT 10 OFFSET ${(page - 1) * 10}
+    ` : []
+    const pageIds = history.map(task => task.id)
+    const include = focus ? [...pageIds, focus] : pageIds
+    const items = await tx.task.findMany({
+      where: {
+        userId,
+        OR: [
+          ...(reuseActive ? [] : [{ completed: false }]),
+          { id: { in: include } },
+          ...(view === "calendar" ? [{ dueDate: { not: null } }] : []),
+          ...(view === "matrix" ? [{ completed: true }] : []),
+        ],
+      },
+      orderBy: [{ order: "asc" }, { id: "asc" }],
+    })
+    // Only the last week needs daily resolution. Older rows count toward
+    // category totals without sending their descriptions, titles or IDs.
+    const omitted = view === "matrix" ? [] : await tx.$queryRaw<Bucket[]>`
+      SELECT category, CASE WHEN "completedAt" >= (now() AT TIME ZONE 'UTC') - interval '9 days'
+        THEN to_char(("completedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${zone}, 'YYYY-MM-DD')
+        ELSE NULL END AS day, count(*)::int AS count
+      FROM "Task" WHERE "userId" = ${userId} AND completed
+        ${view === "calendar" ? Prisma.sql`AND "dueDate" IS NULL` : Prisma.empty}
+        ${include.length ? Prisma.sql`AND id NOT IN (${Prisma.join(include)})` : Prisma.empty}
+      GROUP BY 1, 2
+    `
+    return { items, omitted, pageIds }
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead })
+}

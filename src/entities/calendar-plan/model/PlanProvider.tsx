@@ -4,9 +4,9 @@ import { createRestRepository, usePersistedCollection } from "@/shared/lib/stora
 import { PlanContext } from "./planContext"
 import type { CalendarPlan } from "./plan"
 const repository = createRestRepository<CalendarPlan>(`${import.meta.env.VITE_API_URL}/plans`)
-export function PlanProvider({ children }: { children: ReactNode }) {
+export function PlanProvider({ children, enabled = true }: { children: ReactNode; enabled?: boolean }) {
   const { items, isLoaded, hasSnapshot, loadFailed, create, update, remove, refresh } =
-    usePersistedCollection(repository, "plan")
+    usePersistedCollection(repository, "plan", enabled)
   const value = useMemo(() => {
     const plans = items.map(plan => ({ ...plan, dueDate: plan.date, completedAt: null }))
     return {

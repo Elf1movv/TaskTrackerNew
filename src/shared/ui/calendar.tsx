@@ -2,17 +2,27 @@
 
 import * as React from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
-import { DayPicker } from "react-day-picker"
+import type { DayPicker as Picker } from "react-day-picker"
 
 import { cn } from "./utils"
 import { buttonVariants } from "./button"
 
-function Calendar({
+const DayPicker = React.lazy(() => import("react-day-picker").then(m => ({ default: m.DayPicker })))
+
+function Calendar(props: React.ComponentProps<typeof Picker>) {
+  return (
+    <React.Suspense fallback={<div className="h-72 w-64 animate-pulse rounded-lg bg-muted" aria-busy />}>
+      <CalendarContent {...props} />
+    </React.Suspense>
+  )
+}
+
+function CalendarContent({
   className,
   classNames,
   showOutsideDays = true,
   ...props
-}: React.ComponentProps<typeof DayPicker>) {
+}: React.ComponentProps<typeof Picker>) {
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}

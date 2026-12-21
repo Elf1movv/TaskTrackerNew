@@ -1,5 +1,6 @@
 export type { Task, Priority } from "./model/task"
 export { PRIORITY_COLORS } from "./model/task"
+export { TaskHistory } from "./ui/TaskHistory"
 export { TaskProvider } from "./model/TaskProvider"
 export { useTasks } from "./model/taskContext"
 export { isCompletedToday } from "./lib/isCompletedToday"

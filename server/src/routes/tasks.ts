@@ -1,3 +1,5 @@
+import { taskRevision } from "./sync.js"
+import { readTaskWindow, taskWindowQuery } from "./taskWindow.js"
 import { Router } from "express"
 import { db } from "../db.js"
 import { requireAuth } from "../middleware/requireAuth.js"
@@ -25,6 +27,21 @@ export function toClientTask(task: Task) {
 }
 
 tasksRouter.get("/", async (req, res) => {
+  if (req.query.view === "targets") {
+    const titles = await db.task.findMany({
+      where: { userId: req.userId, completed: true },
+      select: { id: true, title: true },
+    })
+    return res.json(titles)
+  }
+  if (req.query.view !== undefined) {
+    const query = taskWindowQuery.safeParse(req.query)
+    if (!query.success) return res.status(400).json({ error: "Invalid task view" })
+    const revision = taskRevision(req.userId)
+    const reuseActive = query.data.view === "history" && query.data.activeRevision === revision
+    const window = await readTaskWindow(req.userId, query.data, reuseActive)
+    return res.json({ ...window, items: window.items.map(toClientTask), revision, reuseActive })
+  }
   const tasks = await db.task.findMany({
     where: { userId: req.userId },
     orderBy: { order: "asc" },

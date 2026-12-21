@@ -21,6 +21,11 @@ function snapshot(owner: string) {
   return state
 }
 
+export function taskRevision(owner: string) {
+  const { generation, versions } = snapshot(owner)
+  return generation + "." + (versions.task ?? 0)
+}
+
 export const trackChanges: RequestHandler = (req, res, next) => {
   const path = req.path
   const label = collections.get(path.split("/")[1])

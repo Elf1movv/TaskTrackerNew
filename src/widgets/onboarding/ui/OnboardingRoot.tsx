@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react"
+import { lazy, Suspense, useCallback, useEffect, useState } from "react"
 import { useCategories } from "@/entities/category"
 import { useGoals } from "@/entities/goal"
 import { useHabits } from "@/entities/habit"
@@ -6,8 +6,9 @@ import { useTasks } from "@/entities/task"
 import { getTodayKey } from "@/shared/lib/date"
 import { useLanguage } from "@/shared/lib/i18n"
 import type { OnboardingController } from "../model/useOnboarding"
-import { OnboardingFlow } from "./OnboardingFlow"
-import { Spotlight } from "./Spotlight"
+
+const OnboardingFlow = lazy(() => import("./OnboardingFlow").then(m => ({ default: m.OnboardingFlow })))
+const Spotlight = lazy(() => import("./Spotlight").then(m => ({ default: m.Spotlight })))
 
 // Everything the onboarding draws on screen, by phase (model/onboardingMachine.ts).
 // Mounted once in app/layouts/RootLayout, inside the entity providers.
@@ -18,6 +19,9 @@ export function OnboardingRoot({ ob }: { ob: OnboardingController }) {
   const { deleteGoal } = useGoals()
   const { deleteCategory } = useCategories()
   const { phase, created, rollback } = ob.state
+  // Keep the dialog mounted after its first opening so exit animations can run.
+  const [started, setStarted] = useState(false)
+  if (phase === "flow" && !started) setStarted(true)
   const habit = habits.find(h => h.id === created.habitId)
   const checkedToday = !!habit?.completedDates.includes(getTodayKey())
 
@@ -51,8 +55,8 @@ export function OnboardingRoot({ ob }: { ob: OnboardingController }) {
   const closeHint = useCallback(() => ob.close(), [ob])
 
   return (
-    <>
-      <OnboardingFlow ob={ob} />
+    <Suspense fallback={null}>
+      {started && <OnboardingFlow ob={ob} />}
       {phase === "spotlight" && created.habitId && (
         <Spotlight
           selector={`[data-onboarding-habit="${created.habitId}"]`}
@@ -73,6 +77,6 @@ export function OnboardingRoot({ ob }: { ob: OnboardingController }) {
           onTargetClick={closeHint}
         />
       )}
-    </>
+    </Suspense>
   )
 }

@@ -16,6 +16,7 @@ import { useCategories, type Category } from "@/entities/category"
 import {
   deadlineGroups,
   groupTaskDeadlines,
+  TaskHistory,
   isCompletedToday,
   PRIORITY_COLORS,
   useTasks,
@@ -61,7 +62,7 @@ function MobileTasksContent({
 }) {
   const { t, language } = useLanguage()
   const { categories } = useCategories()
-  const { isLoaded, reorderTasks, toggleTask, deleteTask } = useTasks()
+  const { isLoaded, reorderTasks, toggleTask, deleteTask, omittedCount } = useTasks()
   const { allTasks, selectedTasks, activeTasks, completedPage, completedCount, page, pageCount, setPage } =
     useTasksContext()
   const day = useLocalDay()
@@ -254,7 +255,7 @@ function MobileTasksContent({
           <p className="text-meta text-muted-foreground">
             {t("tasks.remainingDone", {
               remaining: selectedTasks.filter(task => !task.completed).length,
-              done: selectedTasks.filter(task => task.completed && isCompletedToday(task)).length,
+              done: !completedCount ? 0 : selectedTasks.filter(task => task.completed && isCompletedToday(task)).length + (omittedCount?.(category?.name, day) ?? 0),
             })}
           </p>
         </div>
@@ -337,7 +338,7 @@ function MobileTasksContent({
                 <ChevronDown size={16} className={showHistory ? "rotate-180" : undefined} />
               </Button>
               {showHistory && (
-                <>
+                <TaskHistory page={page} category={category?.name ?? null}>
                   <div className="rounded-xl border border-border bg-card">
                     {completedPage.map(task => renderTask(task, false))}
                   </div>
@@ -347,7 +348,7 @@ function MobileTasksContent({
                     onPageChange={setPage}
                     label={t("tasks.status.done")}
                   />
-                </>
+                </TaskHistory>
               )}
             </div>
           )}

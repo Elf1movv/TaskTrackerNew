@@ -13,7 +13,7 @@ export function TasksProvider({
   categoryName: string | null
   dueOnly?: boolean
 }) {
-  const { tasks } = useTasks()
+  const { tasks, summary, omittedCount } = useTasks()
   const day = useLocalDay()
   const [page, setPage] = useState(1)
   const [previous, setPrevious] = useState(categoryName)
@@ -33,19 +33,23 @@ export function TasksProvider({
           (b.completedAt ?? b.updatedAt).localeCompare(a.completedAt ?? a.updatedAt) ||
           a.id.localeCompare(b.id),
       )
-    const pageCount = Math.max(1, Math.ceil(completed.length / PAGE_SIZE))
+    const completedCount = completed.length + (dueOnly ? 0 : (omittedCount?.(categoryName) ?? 0))
+    const pageCount = Math.max(1, Math.ceil(completedCount / PAGE_SIZE))
     const currentPage = Math.min(page, pageCount)
+    const ids = new Set(summary?.pageIds)
     return {
       allTasks: tasks,
       selectedTasks: filtered,
       activeTasks: sortActiveTasks(filtered.filter(task => !task.completed)),
-      completedPage: completed.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
-      completedCount: completed.length,
+      completedPage: summary
+        ? completed.filter(task => ids.has(task.id))
+        : completed.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+      completedCount,
       page: currentPage,
       pageCount,
       setPage,
     }
-  }, [tasks, categoryName, dueOnly, day, page])
+  }, [tasks, categoryName, dueOnly, day, page, summary, omittedCount])
   if (page !== value.page) setPage(value.page)
   return <TasksContext.Provider value={value}>{children}</TasksContext.Provider>
 }

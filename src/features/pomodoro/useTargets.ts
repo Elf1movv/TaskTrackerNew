@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useCategories } from "@/entities/category"
 import { getGoalItems, useGoals, type Milestone } from "@/entities/goal"
 import { useHabits } from "@/entities/habit"
@@ -27,12 +27,30 @@ export function ancestors(entry?: Entry) {
   for (let node = entry?.parent; node; node = node.parent) path.unshift(node)
   return path
 }
-export function useTargets(open: boolean) {
+export function useTargets(open: boolean, includeArchive: boolean, owner: string) {
   const { t } = useLanguage()
   const { categories } = useCategories()
   const { notes } = useNotes()
   const { goals } = useGoals()
   const { tasks } = useTasks()
+  const [titles, setTitles] = useState<{ id: string; title: string }[]>([])
+  useEffect(() => {
+    if (!open || !includeArchive) return
+    const controller = new AbortController()
+    async function readTitles() {
+      const response = await fetch(import.meta.env.VITE_API_URL + "/tasks?view=targets", {
+        headers: { "X-Collection-Owner": owner },
+        signal: controller.signal,
+      })
+      if (!response.ok) return
+      const rows = await response.json()
+      if (!controller.signal.aborted && Array.isArray(rows)) {
+        setTitles(rows.map(({ id, title }) => ({ id, title })))
+      }
+    }
+    void readTitles().catch(() => undefined)
+    return () => controller.abort()
+  }, [open, includeArchive, owner, tasks])
   const { habits } = useHabits()
   const { habitGroups } = useHabitGroups()
   const catalog = useMemo(() => {
@@ -80,6 +98,8 @@ export function useTargets(open: boolean) {
       return node
     }
     for (const note of notes) add(noteRoot, note.title, note.id, !note.archivedAt && !note.completed)
+    // Completed tasks remain resolvable in history but never become pickable.
+    if (includeArchive) for (const task of titles) add(taskRoot, task.title, task.id, false)
     const groups = new Map(categories.map(c => [c.name, folder(taskRoot, c.id, c.name, c.color)]))
     for (const task of tasks) {
       const name = task.category || ""
@@ -118,7 +138,7 @@ export function useTargets(open: boolean) {
     }
     for (const e of all.values()) if (e.available) available.push(e)
     return { roots, available, find }
-  }, [open, t, categories, notes, goals, tasks, habits, habitGroups])
+  }, [open, includeArchive, titles, t, categories, notes, goals, tasks, habits, habitGroups])
   return { catalog, habits }
 }
 export type Catalog = ReturnType<typeof useTargets>["catalog"]

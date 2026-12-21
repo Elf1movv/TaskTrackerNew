@@ -12,7 +12,7 @@ import {
   WifiOff,
 } from "lucide-react"
 import { useCategories, type Category } from "@/entities/category"
-import { deadlineGroups, groupTaskDeadlines, isCompletedToday, useTasks, type Task } from "@/entities/task"
+import { TaskHistory, deadlineGroups, groupTaskDeadlines, isCompletedToday, useTasks, type Task } from "@/entities/task"
 import { CategoryChips } from "@/features/category/manage-categories"
 import { DeleteTaskButton } from "@/features/delete-task"
 import { TaskForm } from "@/features/task-form"
@@ -70,7 +70,7 @@ export function TaskBoard({
 }) {
   const { t, language } = useLanguage()
   const { categories } = useCategories()
-  const { tasks, reorderTasks } = useTasks()
+  const { tasks, reorderTasks, omittedCount } = useTasks()
   const day = useLocalDay()
   const [surface, setSurface] = useState<Surface | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -149,7 +149,7 @@ export function TaskBoard({
             <p data-task-counts aria-live="polite" className="text-sm text-muted-foreground">
               {t("tasks.desktopCounts", {
                 remaining: activeTasks.length,
-                done: selectedTasks.filter(task => task.completed && isCompletedToday(task)).length,
+                done: !completedCount ? 0 : selectedTasks.filter(task => task.completed && isCompletedToday(task)).length + (omittedCount?.(category?.name, day) ?? 0),
               })}
             </p>
           )}
@@ -356,7 +356,7 @@ export function TaskBoard({
                       {t("tasks.completedSection", { count: completedCount })}
                     </Button>
                     {historyOpen && (
-                      <>
+                      <TaskHistory page={page} category={category?.name ?? null}>
                         <div className={card} data-task-history-list>
                           {completedPage.map(task => renderRow(task))}
                         </div>
@@ -366,7 +366,7 @@ export function TaskBoard({
                           onPageChange={onPageChange}
                           label={t("tasks.status.done")}
                         />
-                      </>
+                      </TaskHistory>
                     )}
                   </section>
                 )}

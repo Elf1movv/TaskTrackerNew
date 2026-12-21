@@ -4,7 +4,7 @@ import { NavLink } from "react-router"
 import { getTaskCompletionsByDay, isCompletedToday, useTasks } from "@/entities/task"
 import { useGoals } from "@/entities/goal"
 import { getHabitCompletionsByDay, selectTodayHabits, useHabits } from "@/entities/habit"
-import { getLastNDays, getTodayKey } from "@/shared/lib/date"
+import { formatDateKey, getLastNDays, getTodayKey } from "@/shared/lib/date"
 import {
   capitalizeFirst,
   getDateLocale,
@@ -26,7 +26,7 @@ const WeeklyActivityChart = lazy(() =>
 
 export function SidebarNav() {
   const isMobile = useIsMobile()
-  const { tasks } = useTasks()
+  const { tasks, omittedCount } = useTasks()
   const { habits } = useHabits()
   const { goals } = useGoals()
   const { language, t } = useLanguage()
@@ -36,7 +36,7 @@ export function SidebarNav() {
   // tasks done today = "выполнено" in the Tasks header; habits = only the
   // ones scheduled for today, like Today's "1 из 3 сегодня"; goals = active.
   const openTasksCount = tasks.filter(task => !task.completed).length
-  const tasksDoneToday = tasks.filter(task => task.completed && isCompletedToday(task)).length
+  const tasksDoneToday = tasks.filter(task => task.completed && isCompletedToday(task)).length + (omittedCount?.(null, today) ?? 0)
   const habitsToday = selectTodayHabits(habits)
   const activeGoalsCount = goals.filter(goal => goal.progress < 100).length
 
@@ -55,7 +55,7 @@ export function SidebarNav() {
   const weekdayLabels = getWeekdayLabels(language)
   const chartData: WeeklyActivityPoint[] = last7Days.map((day, i) => ({
     label: weekdayLabels[(day.getDay() + 6) % 7],
-    value: taskCounts[i] + habitCounts[i],
+    value: taskCounts[i] + (omittedCount?.(null, formatDateKey(day)) ?? 0) + habitCounts[i],
   }))
 
   const badgeCounts: Partial<Record<string, number>> = {

@@ -45,6 +45,51 @@ describe("tasks router", () => {
     expect((await agent.get("/api/tasks")).body).toEqual([replies[0].body])
   })
 
+  it("pages only the owner's archive with stable ties, category totals, focus and calendar deadlines", async () => {
+    const ids = Array.from({ length: 13 }, () => crypto.randomUUID()).sort()
+    const time = "2026-12-20T22:15:00.000Z"
+    for (const [index, id] of ids.entries()) {
+      await agent.post("/api/tasks").send({
+        ...baseTask, id, completed: true, completedAt: time,
+        category: index === 12 ? "Home" : "Work",
+        dueDate: index === 0 ? "2026-12-22" : null,
+      }).expect(201)
+    }
+    const active = crypto.randomUUID()
+    await agent.post("/api/tasks").send({ ...baseTask, id: active }).expect(201)
+    const current = (await agent.get("/api/tasks?view=current").expect(200)).body
+    expect(current.items.map((row: { id: string }) => row.id)).toEqual([active])
+    const total = (rows: { count: number }[]) => rows.reduce((sum, item) => sum + item.count, 0)
+    expect(total(current.omitted)).toBe(13)
+    const page = (await agent.get("/api/tasks?view=history&page=2&category=Work&zone=Europe%2FMoscow").expect(200)).body
+    expect(page.pageIds).toEqual(ids.slice(10, 12))
+    expect(total(page.omitted)).toBe(11)
+    const focus = (await agent.get("/api/tasks?view=current&focus=" + ids[4]).expect(200)).body
+    expect(focus.items).toHaveLength(2)
+    expect(total(focus.omitted)).toBe(12)
+    const calendar = (await agent.get("/api/tasks?view=calendar").expect(200)).body
+    expect(calendar.items.map((row: { id: string }) => row.id)).toEqual([ids[0], active])
+    expect(total(calendar.omitted)).toBe(12)
+    expect((await agent.get("/api/tasks?view=matrix")).body.items).toHaveLength(14)
+    const titles = (await agent.get("/api/tasks?view=targets").expect(200)).body
+    expect(titles).toHaveLength(13)
+    expect(titles[0]).toEqual({ id: expect.any(String), title: baseTask.title })
+    expect((await agent.get("/api/tasks")).body).toHaveLength(14)
+    const other = await createAuthenticatedAgent(app)
+    const empty = await other.get("/api/tasks?view=history&focus=" + ids[0]).expect(200)
+    expect(empty.body).toMatchObject({ items: [], omitted: [], pageIds: [], reuseActive: false })
+    const nextPage = "/api/tasks?view=history&activeRevision=" + current.revision
+    const reused = (await agent.get(nextPage).expect(200)).body
+    expect(reused.reuseActive).toBe(true)
+    expect(reused.items).toHaveLength(10)
+    await agent.post("/api/tasks").send({ ...baseTask, id: crypto.randomUUID() }).expect(201)
+    const changed = (await agent.get(nextPage).expect(200)).body
+    expect(changed.reuseActive).toBe(false)
+    expect(changed.items).toHaveLength(12)
+    await agent.get("/api/tasks?view=history&page=-1").expect(400)
+    await agent.get("/api/tasks?view=current&zone=unknown").expect(400)
+  })
+
   it("creates and lists a task", async () => {
     const created = await agent.post("/api/tasks").send({ ...baseTask, id: crypto.randomUUID() })
     expect(created.status).toBe(201)

@@ -62,7 +62,7 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
   const [stats, setStats] = useState(false)
   const [editor, setEditor] = useState<{ source: Scenario; editing: boolean } | null>(null)
   const [choice, setChoice] = useState("")
-  const { catalog, habits } = useTargets(open)
+  const { catalog, habits } = useTargets(open, stats || timer?.section === "tasks", userId)
   const [linked, setLinked] = useState(false)
   const [target, setTarget] = useState<Target>()
   const picked = target ? catalog.find(target) : undefined

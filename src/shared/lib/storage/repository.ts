@@ -1,5 +1,7 @@
 export interface Repository<T extends { id: string; updatedAt: string }> {
   list(): Promise<T[]>
+  // Apply page metadata only when the corresponding list wins the read race.
+  snapshot?(previous: T[]): Promise<{ items: T[]; commit: () => void }>
   create(item: T): Promise<T>
   update(id: string, patch: Partial<T>, expectedUpdatedAt: string): Promise<T>
   remove(id: string): Promise<void>

@@ -35,6 +35,38 @@ beforeEach(() => {
 afterEach(() => localStorage.clear())
 
 describe("collectionCache", () => {
+  it("defers the plans request until the calendar is opened", async () => {
+    const repo: Repository<Item> = {
+      list: vi.fn().mockResolvedValue([]),
+      create: vi.fn(), update: vi.fn(), remove: vi.fn(), reorder: vi.fn(),
+    }
+    const { result, rerender } = renderHook(
+      (enabled: boolean) => usePersistedCollection(repo, "plan", enabled),
+      { initialProps: false, wrapper },
+    )
+    await act(async () => result.current.refresh())
+    expect(repo.list).not.toHaveBeenCalled()
+    rerender(true)
+    await waitFor(() => expect(result.current.isSynced).toBe(true))
+    expect(repo.list).toHaveBeenCalledOnce()
+  })
+
+  it("keeps active tasks when history is large and skips identical writes", () => {
+    const active = { id: "active", completed: false }
+    const archive = Array.from({ length: 15 }, (_, id) => ({ id, completed: true }))
+    const writes = vi.spyOn(Storage.prototype, "setItem")
+    try {
+      writeCache("task", [...archive, active])
+      writeCache("task", [...archive, active])
+      expect(writes).toHaveBeenCalledTimes(1)
+      expect(readCache("task")).toEqual([...archive.slice(0, 10), active])
+      writeCache("task", [{ ...archive[0], description: "x".repeat(1500001) }, active])
+      expect(readCache("task")).toEqual([active])
+    } finally {
+      writes.mockRestore()
+    }
+  })
+
   it("keeps one person's copy and wipes another's", () => {
     writeCache("task", [{ id: "a" }])
     expect(readCache("task")).toEqual([{ id: "a" }])

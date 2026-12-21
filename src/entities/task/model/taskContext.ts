@@ -1,10 +1,14 @@
 import { createContext, useContext } from "react"
+import type { TaskPage, TaskSummary } from "../api/taskWindow"
 import type { Task } from "./task"
 
 export type TaskDraft = Omit<Task, "id" | "updatedAt" | "completedAt" | "createdAt">
 
 export interface TaskContextValue {
   tasks: Task[]
+  summary?: TaskSummary | null
+  requestHistory?: (page: TaskPage | null) => void
+  omittedCount?: (category?: string | null, day?: string) => number
   isLoaded: boolean
   hasSnapshot: boolean
   loadFailed: boolean
