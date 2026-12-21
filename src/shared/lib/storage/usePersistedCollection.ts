@@ -139,7 +139,7 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
   useSyncRefresh(entityLabel, sync)
 
   useEffect(() => {
-    if (entityLabel !== "habit" && entityLabel !== "task") return
+    if (entityLabel !== "habit" && entityLabel !== "task" && entityLabel !== "note") return
     const handler = (event: Event) => {
       const { kind, reads } = (event as CustomEvent).detail
       if (kind === entityLabel) reads.push(read(false))

@@ -67,3 +67,26 @@ it("preserves task completion time on duplicate and convergent requests", async 
   await send({ ...command, completed: false, operationId: crypto.randomUUID() }).expect(409)
   expect((await db.task.findUniqueOrThrow({ where: { id: task.id } })).completedAt?.toISOString()).toBe(command.occurredAt)
 })
+
+it.each(["tasks", "notes"])("never recreates deleted %s after losing a creation response", async kind => {
+  const { userId, agent } = await setup()
+  const id = crypto.randomUUID()
+  const item = { id, title: "Trip", description: "Train tickets", completed: false,
+    ...(kind === "tasks" ? { category: "Work", priority: "medium", completedAt: null, dueDate: "2026-12-25" } : { archivedAt: null }),
+  }
+  const path = "/api/" + kind + "/queued"
+  const command = { operationId: id, occurredAt: new Date().toISOString(), item }
+  const send = (body: object) => agent.post(path).set("X-Collection-Owner", userId).send(body)
+  await agent.post(path).send(command).expect(403)
+  await send({ ...command, operationId: crypto.randomUUID() }).expect(400)
+  await send({ ...command, occurredAt: new Date(0).toISOString() }).expect(422)
+  const responses = await Promise.all([send(command), send(command)])
+  expect(responses.map(r => r.status).sort()).toEqual([200, 201])
+  const where = { id, userId }
+  const read = () => kind === "tasks" ? db.task.findFirst({ where }) : db.note.findFirst({ where })
+  expect(await read()).toMatchObject({ title: "Trip", description: "Train tickets" })
+  await send({ ...command, item: { ...item, title: "Changed" } }).expect(409)
+  await agent.delete("/api/" + kind + "/" + id).expect(204)
+  await send(command).expect(200)
+  expect(await read()).toBeNull()
+})

@@ -28,6 +28,7 @@ import { TaskForm } from "@/features/task-form"
 import { TaskToggleCheckbox } from "@/features/toggle-task"
 import { useLocalDay } from "@/shared/lib/date"
 import { formatDay, useLanguage } from "@/shared/lib/i18n"
+import { usePendingCreation } from "@/shared/lib/storage"
 import { useIsOffline } from "@/shared/lib/pwa"
 import { Button } from "@/shared/ui/button"
 import { ConfirmAction } from "@/shared/ui/confirm-action"
@@ -75,10 +76,11 @@ function MobileTasksContent({
     surface ??
     (focused
       ? ({ kind: "edit", id: focused.id } as const)
-      : startNew && !offline
+      : startNew
         ? ({ kind: "new" } as const)
         : null)
   const currentTask = current && "id" in current ? allTasks.find(task => task.id === current.id) : undefined
+  const pending = usePendingCreation(currentTask?.id)
   const dialogTitle = useRef<HTMLHeadingElement>(null)
   const dialogOpen = Boolean(
     current &&
@@ -216,7 +218,6 @@ function MobileTasksContent({
       data-task-add
       aria-label={t("tasks.addTask")}
       className="min-h-11 shrink-0"
-      disabled={offline}
       onClick={() => setSurface({ kind: "new" })}
     >
       <Plus size={17} />
@@ -389,7 +390,7 @@ function MobileTasksContent({
                 lockedCategory={category?.name}
                 embedded
                 confirmedSave
-                readOnly={offline}
+                readOnly={offline && current.kind === "edit"}
                 onDone={close}
               />
             ) : (
@@ -408,7 +409,7 @@ function MobileTasksContent({
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={offline}
+                    disabled={offline || pending}
                     onClick={() => setSurface({ kind: "edit", id: currentTask.id })}
                   >
                     <Pencil size={15} />
@@ -435,7 +436,7 @@ function MobileTasksContent({
                     type="button"
                     variant="ghost"
                     className="text-destructive"
-                    disabled={offline}
+                    disabled={offline || pending}
                     onClick={() => setSurface({ kind: "delete", id: currentTask.id })}
                   >
                     <Trash2 size={15} />

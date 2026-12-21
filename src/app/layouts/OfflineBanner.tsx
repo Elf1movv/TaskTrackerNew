@@ -37,8 +37,10 @@ export function OfflineBanner({ partialTasks = false }: { partialTasks?: boolean
       </button>
       {issue && (
         <div className="w-full break-words">
-          {t("offline.review")} · {t(`offline.${issue.issue!}`)} · {item?.title ?? issue.id} {issue.day} · {t(issue.completed ? "offline.done" : "offline.undone")}
-          {issue.issue === "conflict" && item && !offline && (
+          {t("offline.review")} · {t(`offline.${issue.issue!}`)} · {issue.creation?.title ?? item?.title ?? issue.id} {issue.day}
+          {!issue.creation && t(issue.completed ? "offline.done" : "offline.undone")}
+          {issue.creation?.description && <p className="max-h-24 overflow-auto whitespace-pre-wrap">{issue.creation.description}</p>}
+          {!issue.creation && issue.issue === "conflict" && item && !offline && (
             <button type="button" className="mx-2 underline" onClick={() => void queue?.reapply(issue, item.updatedAt)}>
               {t("offline.apply")}
             </button>

@@ -1,6 +1,20 @@
+interface Draft {
+  id: string
+  title: string
+  completed: boolean
+  description: string | null
+}
+export type Creation = (Draft & { archivedAt: null }) | (Draft & {
+  completedAt: null
+  priority: "low" | "medium" | "high"
+  category: string
+  dueDate: string | null
+})
+
 export interface Completion {
   owner: string
-  kind: "task" | "habit"
+  kind: "task" | "habit" | "note"
+  creation?: Creation
   id: string
   day?: string
   operationId: string
@@ -65,10 +79,12 @@ export function nextOperations(rows: Completion[]) {
 export async function deliver(op: Completion, signal: AbortSignal) {
   const { owner, kind, id, day, operationId, occurredAt, expectedUpdatedAt, completed } = op
   if (Date.now() - Date.parse(occurredAt) > 30 * 86400000) return "expired"
-  const response = await fetch(import.meta.env.VITE_API_URL + "/" + kind + "s/" + encodeURIComponent(id) + "/completion", {
-    method: "PUT", credentials: "include", signal,
+  const action = op.creation ? "queued" : encodeURIComponent(id) + "/completion"
+  const response = await fetch(import.meta.env.VITE_API_URL + "/" + kind + "s/" + action, {
+    method: op.creation ? "POST" : "PUT", credentials: "include", signal,
     headers: { "Content-Type": "application/json", "X-Collection-Owner": owner },
-    body: JSON.stringify({ day, operationId, occurredAt, expectedUpdatedAt, completed }),
+    body: JSON.stringify(op.creation ? { operationId, occurredAt, item: op.creation }
+      : { day, operationId, occurredAt, expectedUpdatedAt, completed }),
   })
   if (response.status === 401 || response.status === 403) return "session"
   if (response.status === 404) return "missing"
@@ -96,7 +112,7 @@ export function overlayHabits<T extends { id: string; completedDates: string[] }
 }
 
 export function overlayTasks<T extends { id: string; completed: boolean; completedAt: string | null }>(items: T[], rows: Completion[]) {
-  const pending = new Map(rows.filter(row => row.kind === "task").map(row => [row.id, row]))
+  const pending = new Map(rows.filter(row => row.kind === "task" && !row.creation).map(row => [row.id, row]))
   if (!pending.size) return items
   return items.map(item => {
     const row = pending.get(item.id)

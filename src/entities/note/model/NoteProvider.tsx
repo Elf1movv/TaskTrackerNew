@@ -1,13 +1,13 @@
 import { useMemo, type ReactNode } from "react"
 import { generateId } from "@/shared/lib/id"
 import { reorderById } from "@/shared/lib/reorder"
-import { createRestRepository, usePersistedCollection } from "@/shared/lib/storage"
+import { createRestRepository, useCompletions, usePersistedCollection } from "@/shared/lib/storage"
 import { NoteContext } from "./noteContext"
 import type { Note } from "./note"
 const repository = createRestRepository<Note>(`${import.meta.env.VITE_API_URL}/notes`)
 export function NoteProvider({ children }: { children: ReactNode }) {
   const {
-    items: notes,
+    items: confirmedNotes,
     isLoaded,
     hasSnapshot,
     loadFailed,
@@ -17,6 +17,18 @@ export function NoteProvider({ children }: { children: ReactNode }) {
     reorder,
     refresh,
   } = usePersistedCollection(repository, "note")
+  const queue = useCompletions()
+  const pending = queue?.rows
+  const createQueued = queue?.createQueued
+  const notes = useMemo(() => {
+    if (!pending?.length) return confirmedNotes
+    const local: Note[] = []
+    for (const { creation, occurredAt } of pending) {
+      if (creation && "archivedAt" in creation && !confirmedNotes.some(note => note.id === creation.id))
+        local.push({ ...creation, createdAt: occurredAt, updatedAt: occurredAt })
+    }
+    return [...confirmedNotes, ...local]
+  }, [pending, confirmedNotes])
   const value = useMemo(
     () => ({
       notes,
@@ -25,16 +37,20 @@ export function NoteProvider({ children }: { children: ReactNode }) {
       loadFailed,
       updateNote: update,
       deleteNote: remove,
-      reorderNotes: (draggedId: string, targetId: string) => reorder(reorderById(notes, draggedId, targetId)),
+      reorderNotes: (draggedId: string, targetId: string) => {
+        if (pending?.some(row => row.kind === "note")) return
+        return reorder(reorderById(notes, draggedId, targetId))
+      },
       refreshNotes: refresh,
       addNote: async (note: Omit<Note, "id" | "createdAt" | "updatedAt">) => {
         const now = new Date().toISOString()
         const id = generateId()
+        if (createQueued) return await createQueued({ ...note, id, archivedAt: null }) ? id : null
         const saved = await create({ ...note, id, createdAt: now, updatedAt: now }, { optimistic: false })
         return saved ? id : null
       },
     }),
-    [notes, isLoaded, hasSnapshot, loadFailed, update, remove, reorder, refresh, create],
+    [notes, isLoaded, hasSnapshot, loadFailed, update, remove, reorder, refresh, create, createQueued, pending],
   )
   return <NoteContext.Provider value={value}>{children}</NoteContext.Provider>
 }

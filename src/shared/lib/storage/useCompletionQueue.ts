@@ -3,12 +3,16 @@ import { toast } from "sonner"
 import { useLanguage } from "@/shared/lib/i18n"
 import { isOfflineMode, useIsOffline } from "@/shared/lib/pwa"
 import { collectionOwner } from "./collectionCache"
-import { acknowledge, deliver, nextOperations, queueTransaction, sameRecord, type Completion, type Change } from "./completionQueue"
+import { acknowledge, deliver, nextOperations, queueTransaction, sameRecord, type Completion, type Change, type Creation } from "./completionQueue"
 
 type Input = Pick<Completion, "id" | "kind" | "day" | "completed" | "expectedUpdatedAt">
 const channelName = "mytracker-queue"
 export const CompletionContext = createContext<ReturnType<typeof useCompletionQueue> | null>(null)
 export const useCompletions = () => useContext(CompletionContext)
+
+export function usePendingCreation(id?: string | null) {
+  return !!useCompletions()?.rows.some(row => row.creation && row.id === id)
+}
 
 export function useCompletionQueue(owner: string) {
   const { t } = useLanguage()
@@ -41,7 +45,11 @@ export function useCompletionQueue(owner: string) {
   useEffect(() => {
     if (typeof BroadcastChannel !== "undefined") {
       channel.current = new BroadcastChannel(channelName)
-      channel.current.onmessage = () => { void transact() }
+      channel.current.onmessage = ({ data }) => {
+        if (data?.owner === owner && ["habit", "task", "note"].includes(data.saved))
+          window.dispatchEvent(new CustomEvent("collection-invalidated", { detail: [data.saved] }))
+        void transact()
+      }
     }
     const resume = () => {
       if (!document.hidden) wake()
@@ -56,7 +64,7 @@ export function useCompletionQueue(owner: string) {
       window.removeEventListener("focus", resume)
       document.removeEventListener("visibilitychange", resume)
     }
-  }, [transact, wake])
+  }, [owner, transact, wake])
 
   const running = useRef(false)
   const retryDelay = useRef(2000)
@@ -92,11 +100,17 @@ export function useCompletionQueue(owner: string) {
           if (ok) {
             const reads: Promise<unknown>[] = []
             window.dispatchEvent(new CustomEvent("completion-saved", { detail: { kind: op.kind, reads } }))
-            await Promise.allSettled(reads)
+            const refreshed = await Promise.allSettled(reads)
+            if (refreshed.some(read => read.status === "rejected" || read.value !== true)) {
+              if (active()) timer = setTimeout(wake, retryDelay.current)
+              retryDelay.current = Math.min(60000, retryDelay.current * 2)
+              return
+            }
           }
           const saved = await transact(list => ok ? acknowledge(list, op, result.version) :
             list.map(row => row.operationId === op.operationId ? { ...row, issue: result } : row))
           if (!saved) return
+          if (ok) channel.current?.postMessage({ owner, saved: op.kind })
           more = nextOperations(saved).length > 0
           retryDelay.current = 2000
         }
@@ -120,6 +134,24 @@ export function useCompletionQueue(owner: string) {
     })
     if (!saved) toast.error(t("offline.writeFailed"))
     else wake()
+  }, [owner, t, transact, wake])
+
+  const createQueued = useCallback(async (creation: Creation) => {
+    if (stopping.current || owner !== collectionOwner()) return false
+    const now = new Date().toISOString()
+    const operation: Completion = {
+      owner, kind: "priority" in creation ? "task" : "note", id: creation.id, creation,
+      operationId: creation.id, occurredAt: now, expectedUpdatedAt: now, completed: false,
+    }
+    const saved = await transact(list => list.some(row => row.operationId === operation.operationId)
+      ? list : [...list, operation])
+    const existing = saved?.find(row => row.operationId === operation.operationId)
+    if (!existing || JSON.stringify(existing.creation) !== JSON.stringify(creation)) {
+      toast.error(t("offline.writeFailed"))
+      return false
+    }
+    wake()
+    return true
   }, [owner, t, transact, wake])
 
   async function prepareLogout(expected: string[]) {
@@ -149,5 +181,5 @@ export function useCompletionQueue(owner: string) {
     wake()
   }
 
-  return { rows, unavailable, sessionLost, enqueue, prepareLogout, discard, reapply, wake }
+  return { rows, unavailable, sessionLost, enqueue, createQueued, prepareLogout, discard, reapply, wake }
 }

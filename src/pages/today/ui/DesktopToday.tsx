@@ -90,7 +90,6 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
   }
 
   function addNote() {
-    if (offline) return
     if (!layout.descriptionOpen) save({ ...layout, descriptionOpen: true })
     setAddingNote(true)
   }
@@ -155,7 +154,7 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
           <h1 className="text-page-sm sm:text-page">{formatHeroDate(new Date(), language)}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button disabled={offline || addingNote} onClick={addNote}>
+          <Button disabled={addingNote} onClick={addNote}>
             <Plus size={16} />
             {t("notes.add")}
           </Button>

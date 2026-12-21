@@ -1,4 +1,4 @@
-export { CompletionContext, useCompletionQueue, useCompletions } from "./useCompletionQueue"
+export { CompletionContext, useCompletionQueue, useCompletions, usePendingCreation } from "./useCompletionQueue"
 export { overlayHabits, overlayTasks } from "./completionQueue"
 export type { Repository } from "./repository"
 export { ConflictError } from "./repository"

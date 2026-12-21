@@ -1,5 +1,6 @@
 import { Trash2 } from "lucide-react"
 import { useTasks } from "@/entities/task"
+import { usePendingCreation } from "@/shared/lib/storage"
 import { useLanguage } from "@/shared/lib/i18n"
 import { ConfirmAction } from "@/shared/ui/confirm-action"
 
@@ -15,6 +16,7 @@ export function DeleteTaskButton({
 }) {
   const { deleteTask } = useTasks()
   const { t } = useLanguage()
+  if (usePendingCreation(taskId)) return null
 
   return (
     <ConfirmAction

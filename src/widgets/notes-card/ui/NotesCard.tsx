@@ -1,4 +1,4 @@
-﻿import { useId, useState } from "react"
+import { useId, useState } from "react"
 import { useEffect, useRef } from "react"
 import { toast } from "sonner"
 import { useNavigate } from "react-router"
@@ -15,6 +15,8 @@ import {
 } from "lucide-react"
 import { moveNoteToTask, useNotes, type Note } from "@/entities/note"
 import { useTasks } from "@/entities/task"
+import { useIsOffline } from "@/shared/lib/pwa"
+import { usePendingCreation } from "@/shared/lib/storage"
 import { NoteForm } from "@/features/note-form"
 import { TaskForm, type TaskDraftFields } from "@/features/task-form"
 import { useLanguage } from "@/shared/lib/i18n"
@@ -29,10 +31,11 @@ import { useNoteConfirmation } from "../model/useNoteConfirmation"
 const MOBILE_NOTES_PAGE_SIZE = 5
 
 export function NoteSavedStatus({ noteId }: { noteId: string | null }) {
+  const pending = usePendingCreation(noteId)
   const { t } = useLanguage()
   return (
     <span role="status" className="self-center text-meta font-medium text-muted-foreground">
-      {noteId && <span key={noteId} className="note-saved">{t("notes.saved")}</span>}
+      {noteId && <span key={noteId} className="note-saved">{t(pending ? "offline.pending" : "notes.saved")}</span>}
     </span>
   )
 }
@@ -256,6 +259,8 @@ function NoteRow({
 }) {
   const { t } = useLanguage()
   const { updateNote, reorderNotes } = useNotes()
+  const offline = useIsOffline()
+  const pending = usePendingCreation(note.id)
   const { dropRef, handleRef, isDragging } = useDragReorder<HTMLElement>({
     type: "note",
     id: note.id,
@@ -291,6 +296,7 @@ function NoteRow({
       <div className={cn("flex items-start gap-x-2 gap-y-1", !onSelect && "flex-wrap md:flex-nowrap")}>
         <Button
           ref={handleRef}
+          disabled={pending || offline}
           variant="ghost"
           size="icon"
           className="size-7 shrink-0 cursor-grab touch-none"
@@ -311,6 +317,7 @@ function NoteRow({
           type="button"
           role="checkbox"
           aria-checked={note.completed}
+          disabled={pending || offline}
           aria-label={t(note.completed ? "notes.undo" : "notes.complete")}
           onClick={() => updateNote(note.id, { completed: !note.completed })}
           className={cn(
@@ -365,6 +372,8 @@ function NoteRow({
 }
 
 function NoteDetails({ note }: { note: Note }) {
+  const offline = useIsOffline()
+  const pending = usePendingCreation(note.id)
   const { t } = useLanguage()
   const [form, setForm] = useState<"edit" | "description" | "move" | null>(null)
   return (
@@ -383,7 +392,7 @@ function NoteDetails({ note }: { note: Note }) {
           ) : (
             <div className="space-y-2">
               <p className="text-sm text-muted-foreground">{t("notes.noDescription")}</p>
-              <Button size="sm" variant="outline" onClick={() => setForm("description")}>
+              <Button size="sm" variant="outline" disabled={pending || offline} onClick={() => setForm("description")}>
                 {t("notes.addDescription")}
               </Button>
             </div>
@@ -415,6 +424,9 @@ function NoteActions({
 }) {
   const { t } = useLanguage()
   const { updateNote, deleteNote } = useNotes()
+  const offline = useIsOffline()
+  if (usePendingCreation(note.id)) return <span className="text-meta">{t("offline.pending")}</span>
+  if (offline) return null
   const archiveLabel = t(note.archivedAt ? "notes.restore" : "notes.archiveAction")
   const variant = showLabels ? "outline" : "ghost"
   const size = showLabels ? "sm" : "icon"

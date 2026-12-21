@@ -98,7 +98,7 @@ export function TaskBoard({
       data-task-add
       variant={empty ? "outline" : "default"}
       className={empty ? undefined : "h-11 shrink-0 gap-2 px-4 shadow-raised"}
-      disabled={offline || status !== "ready" || !catalogReady}
+      disabled={status !== "ready" || !catalogReady}
       onClick={add}
     >
       <Plus size={17} aria-hidden />
@@ -251,7 +251,6 @@ export function TaskBoard({
                       lockedCategory={category?.name}
                       embedded
                       confirmedSave
-                      readOnly={offline}
                       onDone={close}
                     />
                   </section>
@@ -310,7 +309,7 @@ export function TaskBoard({
                       <CheckSquare2 size={21} aria-hidden />
                     </span>
                     <h2 className="text-title font-bold">{t("tasks.noActiveTasks")}</h2>
-                    {!offline && surface?.kind !== "new" && addButton(true)}
+                    {surface?.kind !== "new" && addButton(true)}
                   </section>
                 )}
                 {deadlineGroups.map(group => {

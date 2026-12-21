@@ -246,7 +246,7 @@ export function MobileToday({
           <Button
             type="button"
             data-today-add={addKind}
-            disabled={offline}
+            disabled={offline && addKind !== "note"}
             className="min-h-11 w-full"
             onClick={() => setPanel({ kind: addKind })}
           >

@@ -104,3 +104,39 @@ it("classifies a conflict separately from a transient failure", async () => {
   fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }))
   expect(await deliver(mark, signal)).toBe("retry")
 })
+
+it.each(["task", "note"])("keeps the original %s text and stable ID while retrying creation", async kind => {
+  const draft = { id: crypto.randomUUID(), title: "Trip", description: "Tickets", completed: false }
+  const item = kind === "task"
+    ? { ...draft, completedAt: null, priority: "medium" as const, category: "Travel", dueDate: null }
+    : { ...draft, archivedAt: null }
+  fetchMock.mockRejectedValue(new TypeError("network"))
+  const first = renderQueue()
+  await act(async () => expect(await first.result.current.createQueued(item)).toBe(true))
+  await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+  expect(rows).toHaveLength(1)
+  first.unmount()
+  const [url, options] = fetchMock.mock.calls[0]
+  expect(url).toContain("/" + kind + "s/queued")
+  expect(JSON.parse(options.body)).toMatchObject({ item, operationId: draft.id })
+  fetchMock.mockResolvedValueOnce(Response.json({ version }))
+  renderQueue()
+  await waitFor(() => expect(rows).toHaveLength(0))
+  expect(fetchMock.mock.calls[1][1].body).toBe(options.body)
+})
+
+it("retains creation if reloading the server list fails after acknowledgment", async () => {
+  const listener = (event: Event) => (event as CustomEvent).detail.reads.push(Promise.resolve(false))
+  window.addEventListener("completion-saved", listener)
+  try {
+    fetchMock.mockResolvedValueOnce(Response.json({ version }))
+    const { result } = renderQueue()
+    await act(async () => {
+      await result.current.createQueued({ id: crypto.randomUUID(), title: "Keep me", description: null, completed: false, archivedAt: null })
+    })
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(rows[0].creation?.title).toBe("Keep me")
+  } finally {
+    window.removeEventListener("completion-saved", listener)
+  }
+})

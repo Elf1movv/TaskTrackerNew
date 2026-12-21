@@ -1,3 +1,4 @@
+import { queuedCreate } from "./queuedCreate.js"
 import { setCompletion } from "./completion.js"
 import { taskRevision } from "./sync.js"
 import { readTaskWindow, taskWindowQuery } from "./taskWindow.js"
@@ -9,6 +10,7 @@ import { createTaskSchema, reorderSchema, updateTaskSchema } from "../validation
 export const tasksRouter = Router()
 
 tasksRouter.use(requireAuth)
+tasksRouter.post("/queued", queuedCreate("task"))
 tasksRouter.put("/:id/completion", setCompletion("task"))
 
 import type { Task } from "@prisma/client"

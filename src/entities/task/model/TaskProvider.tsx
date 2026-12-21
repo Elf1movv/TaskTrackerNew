@@ -34,7 +34,16 @@ export function TaskProvider({ children, view = "current", focus = null }: {
 
   const queue = useCompletions()
   const pending = queue?.rows
-  const tasks = useMemo(() => pending ? overlayTasks(confirmedTasks, pending) : confirmedTasks, [confirmedTasks, pending])
+  const createQueued = queue?.createQueued
+  const tasks = useMemo(() => {
+    if (!pending?.length) return confirmedTasks
+    const local: Task[] = []
+    for (const { creation, occurredAt } of pending) {
+      if (creation && "priority" in creation && !confirmedTasks.some(task => task.id === creation.id))
+        local.push({ ...creation, createdAt: occurredAt, updatedAt: occurredAt })
+    }
+    return overlayTasks([...confirmedTasks, ...local], pending)
+  }, [confirmedTasks, pending])
   const enqueue = queue?.enqueue
   const toggleTask = useCallback(
     (id: string) => {
@@ -71,6 +80,9 @@ export function TaskProvider({ children, view = "current", focus = null }: {
   const saveTask = useCallback(
     async (draft: Omit<TaskDraft, "completed">, id?: string, creationId?: string) => {
       if (!id) {
+        if (createQueued) return createQueued({
+          ...draft, id: creationId ?? generateId(), completed: false, completedAt: null,
+        })
         const now = new Date().toISOString()
         return create(
           { ...draft, id: creationId ?? generateId(), completed: false, completedAt: null, createdAt: now, updatedAt: now },
@@ -83,7 +95,7 @@ export function TaskProvider({ children, view = "current", focus = null }: {
       })
       return saved
     },
-    [create, update],
+    [create, update, createQueued],
   )
 
   const updateTask = useCallback(
@@ -92,8 +104,11 @@ export function TaskProvider({ children, view = "current", focus = null }: {
   )
 
   const reorderTasks = useCallback(
-    (draggedId: string, targetId: string) => reorder(reorderById(tasks.filter(task => !task.completed), draggedId, targetId)),
-    [tasks, reorder],
+    (draggedId: string, targetId: string) => {
+      if (pending?.some(row => row.kind === "task")) return
+      return reorder(reorderById(tasks.filter(task => !task.completed), draggedId, targetId))
+    },
+    [tasks, reorder, pending],
   )
 
   const value = useMemo(

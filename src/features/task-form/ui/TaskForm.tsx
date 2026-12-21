@@ -1,3 +1,4 @@
+import { usePendingCreation } from "@/shared/lib/storage"
 import { useEffect, useId, useRef, useState } from "react"
 import { generateId } from "@/shared/lib/id"
 import { useCategories } from "@/entities/category"
@@ -57,6 +58,7 @@ export function TaskForm({
   onDone: () => void
 }) {
   const { addTask, updateTask, saveTask, newTaskDrafts } = useTasks()
+  const pending = usePendingCreation(task?.id)
   const drafts = confirmedSave && !task && !onCreate ? newTaskDrafts : undefined
   const draftKey = lockedCategory ?? ""
   const [restored] = useState(() => drafts?.get(draftKey))
@@ -97,7 +99,7 @@ export function TaskForm({
   }
 
   async function handleSubmit() {
-    if (!title.trim() || saving || submitting.current || readOnly) return
+    if (!title.trim() || saving || submitting.current || pending || readOnly) return
     const patch = {
       title: title.trim(),
       description: description.trim() || null,
@@ -133,7 +135,7 @@ export function TaskForm({
   }
 
   return (
-    <fieldset disabled={saving} className={embedded ? "space-y-4" : "bg-card border border-primary/25 rounded-2xl p-5 space-y-4"}>
+    <fieldset disabled={saving || pending} className={embedded ? "space-y-4" : "bg-card border border-primary/25 rounded-2xl p-5 space-y-4"}>
       <Input
         autoFocus
         value={title}
@@ -213,6 +215,7 @@ export function TaskForm({
         />
       </div>
 
+      {pending && <p role="status">{t("offline.wait")}</p>}
       {saveFailed && (
         <p role="alert" className="rounded-md bg-error-bg px-3 py-2 text-sm text-destructive">
           {t("tasks.saveFailed")}

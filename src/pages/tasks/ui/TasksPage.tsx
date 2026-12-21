@@ -100,7 +100,7 @@ function DesktopTasksPage() {
   const category = categories.find(item => item.id === categoryId)
   const focused = tasks.find(task => task.id === params.get("task"))
   const dueOnly = params.get("due") === "1"
-  const creating = !focused && !offline && params.get("new") === "1"
+  const creating = !focused && params.get("new") === "1"
 
   useEffect(() => {
     if (!deletedCategory || deletedCategory !== categoryId) return
@@ -139,13 +139,13 @@ function DesktopTasksPage() {
                 </DialogDescription>
               )}
             </DialogHeader>
-            <div hidden={offline}>
+            <div hidden={offline && !!focused}>
               <TaskForm
                 key={focused?.id ?? "new"}
                 task={focused}
                 embedded
                 confirmedSave
-                readOnly={offline}
+                readOnly={offline && !!focused}
                 onDone={closeFocused}
               />
             </div>
