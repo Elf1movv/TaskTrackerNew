@@ -29,6 +29,8 @@
 
 ## Текущее состояние
 
+- 2026-12-22. На test.mytracker.space опубликован 822445a. [Deploy staging №50989304307](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/50989304307) завершился успешно. /today отдаёт index-O3moFSDB.js с общей кнопкой заметок и напоминаний. Проверены 68 ресурсов PWA, /sw.js и /api/health (200, ok=true). Без сессии /api/sync и /api/sync/events вернули 401. main осталась на 7ee4425. Проверить внешний вид на телефоне.
+
 - 2026-12-22. На test.mytracker.space опубликован f5217ed. [Deploy staging №50987757105](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/50987757105) завершился успешно. /today отдаёт index-COW5iwWK.js. В JS найдены bg-clip-content и p-1.5, в CSS — background-clip:content-box. Проверены 68 ресурсов PWA, /sw.js и /api/health (200, ok=true). Без сессии /api/sync и /api/sync/events вернули 401. Визуальная проверка на телефоне открыта. main осталась на 7ee4425.
 
 - 2026-12-22. На test.mytracker.space опубликован 861ad9d с мобильными исправлениями. [Deploy staging №50985368143](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/50985368143) успешно завершил проверки, сборку и развёртывание. HTTP 200 и index-BT8x--h7.js на /, /index.html, /today, /tasks, /calendar, /sleep, /mood и /matrix. Проверены 68 ресурсов PWA, включая 58 файлов app-assets, тестовый манифест и иконки. /sw.js и /api/health вернули 200, ok=true. Без сессии /api/sync и /api/sync/events вернули 401. В клиенте найдены offline.checking, offline.details, offline.reminder, offline.needNetwork и data-sheet-side. Отдельно логи VPS и записи БД не проверялись. [Мобильная приёмка](ITERATION_PLAN.md) открыта. Git подтвердил main на 7ee4425.
