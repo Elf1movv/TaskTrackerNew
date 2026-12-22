@@ -226,3 +226,49 @@ it.each(["tasks", "notes"])("reorders only visible %s slots with replay and conf
   await send({ ...body, local: body.base }).expect(409)
   expect((await read()).map(row => row.id)).toEqual([b, hidden, a, added, c, excluded])
 })
+
+it("replays calendar creation and merges text while reviewing a time interval as one field", async () => {
+  const { agent, userId } = await setup()
+  const other = await setup()
+  const id = crypto.randomUUID()
+  const occurredAt = new Date().toISOString()
+  const schedule = { date: "2026-12-22", time: "09:00", endTime: "10:00", onHold: false, durationMinutes: 60 }
+  const base = { title: "Plan", description: null, completed: false, schedule }
+  const path = "/api/plans/queued"
+  const create = { operationId: id, occurredAt, item: { ...base, id } }
+  const post = () => agent.post(path).set("X-Collection-Owner", userId).send(create)
+  const put = (body: object) => agent.put(path).set("X-Collection-Owner", userId).send(body)
+  const read = () => db.calendarPlan.findUnique({ where: { id } })
+  await agent.post(path).send(create).expect(403)
+  await other.agent.post(path).set("X-Collection-Owner", userId).send(create).expect(403)
+  const first = await post().expect(201)
+  expect((await post().expect(200)).body.replay).toBe(true)
+  const edit = { id, occurredAt, operationId: crypto.randomUUID(), base, local: { ...base, title: "Desktop" } }
+  await put({ ...edit, occurredAt: new Date(0).toISOString() }).expect(422)
+  await put({ ...edit, local: { ...base, schedule: { ...schedule, endTime: "08:00" } } }).expect(400)
+  await put({ ...edit, local: { ...base, schedule: { ...schedule, onHold: true } } }).expect(400)
+  await put(edit).expect(200)
+  const moved = { ...schedule, date: "2026-12-23", time: "11:30", endTime: "12:15" }
+  const move = { ...edit, operationId: crypto.randomUUID(), local: { ...base, schedule: moved } }
+  const pair = await Promise.all([put(move).expect(200), put(move).expect(200)])
+  expect(pair.map(r => r.body.replay).sort()).toEqual([false, true])
+  expect(await read()).toMatchObject({ title: "Desktop", time: "11:30", endTime: "12:15", durationMinutes: 45 })
+  const resize = { ...edit, operationId: crypto.randomUUID(), local: { ...base, schedule: { ...schedule, endTime: "10:20" } } }
+  const conflict = await put(resize).expect(409)
+  expect(conflict.body.conflicts).toEqual(["schedule"])
+  expect(conflict.body.current.schedule).toEqual({ ...moved, durationMinutes: 45 })
+  const held = { date: null, time: null, endTime: null, durationMinutes: 45, onHold: true }
+  const current = conflict.body.current
+  const result = await put({ ...edit, operationId: crypto.randomUUID(), base: current,
+    local: { ...current, schedule: held } }).expect(200)
+  expect(await read()).toMatchObject(held)
+  const remove = (expectedUpdatedAt: string) => agent.post(path + "/delete").set("X-Collection-Owner", userId)
+    .send({ id, occurredAt, operationId: crypto.randomUUID(), expectedUpdatedAt })
+  expect((await remove(first.body.version).expect(409)).body.current.schedule).toEqual(held)
+  await remove(result.body.version).expect(200)
+  await remove(result.body.version).expect(200)
+  await post().expect(200)
+  await put(move).expect(200)
+  await put({ ...edit, operationId: crypto.randomUUID() }).expect(404)
+  expect(await read()).toBeNull()
+})

@@ -6,8 +6,8 @@ export interface PlanContextValue {
   hasSnapshot: boolean
   loadFailed: boolean
   addPlan: (plan: Omit<CalendarPlan, "id" | "updatedAt" | "createdAt">) => Promise<boolean>
-  updatePlan: (id: string, patch: Partial<CalendarPlan>, onResult?: (saved: boolean) => void) => void
-  deletePlan: (id: string) => void
+  updatePlan: (id: string, patch: Partial<CalendarPlan>, onResult?: (saved: boolean) => void, original?: CalendarPlan) => void
+  deletePlan: (id: string, original?: CalendarPlan) => Promise<boolean>
   togglePlan: (id: string) => void
   refreshPlans: () => Promise<void>
 }

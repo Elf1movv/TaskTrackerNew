@@ -6,7 +6,7 @@ import { markStartedOffline, markOnline } from "@/shared/lib/pwa"
 import { clearAllCaches, CompletionContext, setCacheUser, useCompletionQueue } from "@/shared/lib/storage"
 import { queueTransaction } from "@/shared/lib/storage/completionQueue"
 import { DeleteTaskButton } from "@/features/delete-task"
-import { overlayEdits } from "@/shared/lib/storage"
+import { overlayEdits, overlayPlans } from "@/shared/lib/storage"
 import { OfflineBanner } from "./OfflineBanner"
 
 vi.mock("@/entities/habit", () => ({ useHabits: () => ({ habits: [] }) }))
@@ -281,4 +281,48 @@ it.each([true, false])("restores order after restart and honors the reviewed ord
     expect(retry).toMatchObject({ base: ["b", "a", "c"], local: ["c", "a", "b"] })
     expect(retry.operationId).not.toBe(firstBody.operationId)
   }
+})
+
+const schedule = { date: "2026-12-22", time: "09:00", endTime: "10:00", durationMinutes: 60, onHold: false }
+const plan = { ...note, ...schedule, completed: false, id, createdAt: version, updatedAt: version }
+
+function PlanPanel() {
+  const queue = useCompletionQueue("a")
+  const [visible] = overlayPlans([plan], queue.rows)
+  return <CompletionContext.Provider value={queue}>
+    <button onClick={() => void queue.savePlan({ action: "edit", plan: visible, patch: { date: "2026-12-23" } })}>Move</button>
+    <button onClick={() => void queue.savePlan({ action: "edit", plan: visible,
+      patch: { endTime: "10:30", durationMinutes: 90 } })}>Resize</button>
+    <span>{visible.date} {visible.endTime}</span>
+    <OfflineBanner />
+  </CompletionContext.Provider>
+}
+
+it("restores a move and resize together and resolves the whole calendar interval", async () => {
+  setCacheUser("a")
+  markStartedOffline()
+  const phone = render(<PlanPanel />, { wrapper: LanguageProvider })
+  await press("Move")
+  await screen.findByText("2026-12-23 10:00")
+  await press("Resize")
+  await screen.findByText("2026-12-23 10:30")
+  phone.unmount()
+  render(<PlanPanel />, { wrapper: LanguageProvider })
+  await screen.findByText("2026-12-23 10:30")
+  expect(send).not.toHaveBeenCalled()
+  const desktop = { ...schedule, date: "2026-12-24" }
+  send.mockResolvedValueOnce(Response.json({
+    current: { ...note, completed: false, schedule: desktop }, conflicts: ["schedule"],
+  }, { status: 409 })).mockResolvedValueOnce(Response.json({ version }))
+  act(() => markOnline())
+  await press("Выбрать версию")
+  const dialog = within(screen.getByRole("dialog"))
+  expect(dialog.getByText(/2026-12-23 · 09:00–10:30 · 90 мин/)).toBeTruthy()
+  expect(dialog.getByText(/2026-12-24 · 09:00–10:00 · 60 мин/)).toBeTruthy()
+  await press("Моя версия")
+  await waitFor(async () => expect(await queueTransaction("a")).toEqual([]))
+  expect(send).toHaveBeenCalledTimes(2)
+  expect(JSON.parse(send.mock.calls[1][1].body)).toMatchObject({
+    base: { schedule: desktop }, local: { schedule: { ...schedule, date: "2026-12-23", endTime: "10:30", durationMinutes: 90 } },
+  })
 })

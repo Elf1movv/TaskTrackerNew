@@ -3,7 +3,7 @@ import { usePlans, type CalendarPlan } from "@/entities/calendar-plan"
 import { formatDateKey } from "@/shared/lib/date"
 import { useHoldSync } from "@/shared/lib/collectionSync"
 import { useLanguage } from "@/shared/lib/i18n"
-import { useIsOffline } from "@/shared/lib/pwa"
+import { useCompletions } from "@/shared/lib/storage"
 import { minutesFromMidnight } from "@/shared/lib/timeOffset"
 import { Button } from "@/shared/ui/button"
 import { Input } from "@/shared/ui/input"
@@ -29,8 +29,9 @@ export function PlanForm({
 }) {
   useHoldSync("plan")
   const { t } = useLanguage()
-  const offline = useIsOffline()
-  const readOnly = confirmedSave && offline
+  const [original] = useState(plan)
+  const readOnly = !!useCompletions()?.rows.some(row =>
+    row.kind === "plan" && row.id === plan?.id && (!row.draft || row.issue))
   const { addPlan, updatePlan, deletePlan } = usePlans()
   const [title, setTitle] = useState(plan?.title ?? "")
   const [description, setDescription] = useState(plan?.description ?? "")
@@ -66,13 +67,8 @@ export function PlanForm({
       onHold,
       completed: plan?.completed ?? false,
     }
-    if (plan && !confirmedSave) {
-      updatePlan(plan.id, fields)
-      onDone()
-      return
-    }
     const saved = plan
-      ? await new Promise<boolean>(resolve => updatePlan(plan.id, fields, resolve))
+      ? await new Promise<boolean>(resolve => updatePlan(plan.id, fields, resolve, original))
       : await addPlan(fields)
     if (!saved) {
       setSaving(false)
@@ -92,7 +88,7 @@ export function PlanForm({
         value={title}
         onChange={e => setTitle(e.target.value)}
       />
-      <Textarea
+      <Textarea maxLength={50000}
         placeholder={t("notes.description")}
         readOnly={readOnly}
         value={description}
@@ -143,9 +139,8 @@ export function PlanForm({
             title={t("delete.planTitle")}
             description={t("plans.deleteBody")}
             contentClassName="max-md:duration-150 max-md:data-[state=open]:zoom-in-100 max-md:data-[state=closed]:zoom-out-100 motion-reduce:animate-none"
-            onConfirm={() => {
-              deletePlan(plan.id)
-              onDone()
+            onConfirm={async () => {
+              if (await deletePlan(plan.id, original)) onDone()
             }}
           >
             <Button variant="ghost" size="sm" className="mr-auto text-destructive">

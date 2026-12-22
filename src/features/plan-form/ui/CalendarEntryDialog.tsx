@@ -35,7 +35,7 @@ export function CalendarEntryDialog({
   const { addPlan, updatePlan, deletePlan } = usePlans()
   const { addReminder, updateReminder, deleteReminder } = useReminders()
   const offline = useIsOffline()
-  const existingPlan = entry?.kind === "plan" ? entry.record : undefined
+  const [existingPlan] = useState(() => entry?.kind === "plan" ? entry.record : undefined)
   const existingReminder = entry?.kind === "reminder" ? entry.record : undefined
   const today = useLocalDay()
   const [adjusted, setAdjusted] = useState(false)
@@ -51,6 +51,7 @@ export function CalendarEntryDialog({
   const [saving, setSaving] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
   const plan = kind === "plan"
+  const readOnly = offline && !plan
   const maxDate = !entry && completed ? today : undefined
   function changeCompleted(checked: boolean) {
     setCompleted(checked)
@@ -65,7 +66,7 @@ export function CalendarEntryDialog({
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (offline || saving || invalidTime || !title.trim() || !date || (maxDate && date > maxDate)) return
+    if (readOnly || saving || invalidTime || !title.trim() || !date || (maxDate && date > maxDate)) return
     setSaving(true)
     setSaveFailed(false)
     const shared = { title: title.trim(), completed }
@@ -84,7 +85,7 @@ export function CalendarEntryDialog({
         onHold,
       }
       saved = existingPlan
-        ? await new Promise<boolean>(resolve => updatePlan(existingPlan.id, fields, resolve))
+        ? await new Promise<boolean>(resolve => updatePlan(existingPlan.id, fields, resolve, existingPlan))
         : await addPlan(fields)
     } else {
       const fields = { ...shared, date, time, priority }
@@ -119,7 +120,7 @@ export function CalendarEntryDialog({
           </DialogDescription>
         </div>
         <form className="md:space-y-3 md:p-[15px] max-md:flex max-md:min-h-0 max-md:flex-col" onSubmit={event => void save(event)}>
-          <fieldset disabled={saving || offline} className="min-w-0 space-y-3 max-md:min-h-0 max-md:overflow-y-auto max-md:p-[15px]">
+          <fieldset disabled={saving} className="min-w-0 space-y-3 max-md:min-h-0 max-md:overflow-y-auto max-md:p-[15px]">
             {!entry && (
               <div
                 className="flex min-h-9 items-center gap-0.5 rounded-[9px] bg-fill p-1"
@@ -129,6 +130,7 @@ export function CalendarEntryDialog({
                 {(["plan", "reminder"] as const).map(type => (
                   <Button
                     key={type}
+                    disabled={offline && type === "reminder"}
                     type="button"
                     variant="ghost"
                     aria-pressed={kind === type}
@@ -140,6 +142,7 @@ export function CalendarEntryDialog({
                 ))}
               </div>
             )}
+            <fieldset disabled={readOnly} className="min-w-0 space-y-3">
             <label className="grid gap-1 text-[13px] font-bold">
               {t("goalForm.nameLabel")}
               <Input
@@ -244,6 +247,7 @@ export function CalendarEntryDialog({
                 {t("goalForm.descriptionLabel")}
                 <Textarea
                   name="description"
+                  maxLength={50000}
                   rows={3}
                   className="max-md:text-base min-h-[76px] resize-y [field-sizing:fixed]"
                   value={description}
@@ -251,6 +255,7 @@ export function CalendarEntryDialog({
                 />
               </label>
             )}
+            </fieldset>
           </fieldset>
           {invalidTime && (
             <p role="alert" className="text-sm text-destructive">
@@ -262,17 +267,18 @@ export function CalendarEntryDialog({
               {t("calendar.saveFailed")}
             </p>
           )}
-          {offline && <p className="text-sm text-muted-foreground">{t("offline.readOnly")}</p>}
+          {readOnly && <p className="text-sm text-muted-foreground">{t("offline.readOnly")}</p>}
           <div className="flex gap-2 max-md:shrink-0 max-md:border-t max-md:px-[15px] max-md:py-2.5">
-            {entry && !offline && (
+            {entry && !readOnly && (
               <ConfirmAction
                 title={t(plan ? "delete.planTitle" : "delete.reminderTitle")}
                 description={
                   plan ? t("plans.deleteBody") : t("delete.reminderBody", { title: entry.record.title })
                 }
-                onConfirm={() => {
-                  if (plan) deletePlan(entry.record.id)
-                  else deleteReminder(entry.record.id)
+                onConfirm={async () => {
+                  if (plan) {
+                    if (!(await deletePlan(entry.record.id, existingPlan))) return
+                  } else deleteReminder(entry.record.id)
                   onClose()
                 }}
               >
@@ -287,7 +293,7 @@ export function CalendarEntryDialog({
             <Button
               type="submit"
               className="rounded-lg"
-              disabled={offline || saving || invalidTime || !title.trim() || !date}
+              disabled={readOnly || saving || invalidTime || !title.trim() || !date}
             >
               {t("common.save")}
             </Button>

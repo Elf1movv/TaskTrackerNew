@@ -3,13 +3,13 @@ import { db } from "../db.js"
 import { requireAuth } from "../middleware/requireAuth.js"
 import { planFields, patchPlan, validPlan } from "../validation/productLogic.js"
 import { clientPlan, fail, ownerTransaction } from "../lib/productLogic.js"
-function durationOf(plan: { time: string | null; endTime: string | null; durationMinutes: number }) {
-  if (!plan.time || !plan.endTime) return plan.durationMinutes
-  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
-  return minutes(plan.endTime) - minutes(plan.time)
-}
+import { durationOf, queuedPlan } from "./queuedPlan.js"
+import { queuedDelete } from "./queuedDelete.js"
 export const plansRouter = Router()
 plansRouter.use(requireAuth)
+plansRouter.post("/queued", queuedPlan)
+plansRouter.put("/queued", queuedPlan)
+plansRouter.post("/queued/delete", queuedDelete("plan"))
 plansRouter.get("/", async (req, res) =>
   res.json(
     (

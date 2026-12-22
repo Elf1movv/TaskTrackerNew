@@ -4,6 +4,7 @@ import { useLanguage } from "@/shared/lib/i18n"
 import { isOfflineMode, useIsOffline } from "@/shared/lib/pwa"
 import { collectionOwner } from "./collectionCache"
 import { acknowledge, deliver, nextOperations, queueTransaction, sameRecord, type Completion, type Change, type Creation, type EditFields, type DeleteTarget, resolveEditRow } from "./completionQueue"
+import { queuePlan, type PlanChange } from "./queuedPlan"
 import { acceptOrder, queueMove, type OrderMove } from "./queuedOrder"
 
 type Input = Pick<Completion, "id" | "kind" | "day" | "completed" | "expectedUpdatedAt">
@@ -47,7 +48,7 @@ export function useCompletionQueue(owner: string) {
     if (typeof BroadcastChannel !== "undefined") {
       channel.current = new BroadcastChannel(channelName)
       channel.current.onmessage = ({ data }) => {
-        if (data?.owner === owner && ["habit", "task", "note"].includes(data.saved))
+        if (data?.owner === owner && ["habit", "task", "note", "plan"].includes(data.saved))
           window.dispatchEvent(new CustomEvent("collection-invalidated", { detail: [data.saved] }))
         void transact()
       }
@@ -80,17 +81,19 @@ export function useCompletionQueue(owner: string) {
         const current = await transact()
         if (!current || !active() || offline || sessionLost || isOfflineMode()) return
         let more = false
-        for (const op of nextOperations(current)) {
+        for (let op of nextOperations(current)) {
           if (!active() || isOfflineMode()) return
-          if (op.order && op.draft) {
+          if (op.draft) {
             // Seal before sending. A second tab may have replaced this draft.
             const sealed = await transact(list => list.map(row =>
               row.operationId === op.operationId && row.draft ? { ...row, draft: false } : row))
             if (!sealed || !active()) return
-            if (!sealed.some(row => row.operationId === op.operationId && !row.issue)) {
+            const submitted = sealed.find(row => row.operationId === op.operationId && !row.issue)
+            if (!submitted) {
               more = true
               continue
             }
+            op = submitted
           }
           const controller = new AbortController()
           const timeout = setTimeout(() => controller.abort(), 12000)
@@ -166,6 +169,22 @@ export function useCompletionQueue(owner: string) {
     const existing = saved?.find(row => row.operationId === operation.operationId)
     if (!existing || JSON.stringify(existing.creation) !== JSON.stringify(creation)) {
       toast.error(t("offline.writeFailed"))
+      return false
+    }
+    wake()
+    return true
+  }, [owner, t, transact, wake])
+
+  const savePlan = useCallback(async (change: PlanChange) => {
+    if (stopping.current || owner !== collectionOwner()) return false
+    let blocked = false
+    const saved = await transact(list => {
+      const result = queuePlan(list, owner, change)
+      blocked = result === null
+      return result ?? list
+    })
+    if (!saved || blocked) {
+      toast.error(t(blocked ? "offline.wait" : "offline.writeFailed"))
       return false
     }
     wake()
@@ -269,5 +288,5 @@ export function useCompletionQueue(owner: string) {
     wake()
   }
 
-  return { rows, unavailable, sessionLost, enqueue, createQueued, moveQueued, resolveOrder, deleteQueued, editQueued, resolveEdit, prepareLogout, discard, reapply, wake }
+  return { rows, unavailable, sessionLost, enqueue, createQueued, savePlan, moveQueued, resolveOrder, deleteQueued, editQueued, resolveEdit, prepareLogout, discard, reapply, wake }
 }

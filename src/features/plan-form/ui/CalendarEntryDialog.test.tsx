@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { LanguageProvider } from "@/shared/lib/i18n"
+import { markOnline, markStartedOffline } from "@/shared/lib/pwa"
 import { getTodayKey } from "@/shared/lib/date"
 import { CalendarEntryDialog } from "./CalendarEntryDialog"
 
@@ -25,6 +26,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  markOnline()
   vi.unstubAllGlobals()
 })
 
@@ -108,4 +110,14 @@ it("keeps the scheduled day when completing an existing plan early", async () =>
   fireEvent.click(button("Save"))
   await waitFor(() => expect(close).toHaveBeenCalledOnce())
   expect(updatePlan.mock.calls[0][1]).toMatchObject({ date: record.date, completed: true })
+})
+
+it("allows offline plans and keeps reminder creation disabled", async () => {
+  markStartedOffline()
+  const close = create()
+  expect(button("Reminder").hasAttribute("disabled")).toBe(true)
+  fireEvent.click(button("Save"))
+  await waitFor(() => expect(close).toHaveBeenCalled())
+  expect(addPlan).toHaveBeenCalledOnce()
+  expect(addReminder).not.toHaveBeenCalled()
 })

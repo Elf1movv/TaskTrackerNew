@@ -1,3 +1,4 @@
+import type { PlanValues, Schedule } from "./queuedPlan"
 import { applyOrder, type Order, type OrderReview } from "./queuedOrder"
 
 interface Draft {
@@ -6,7 +7,7 @@ interface Draft {
   completed: boolean
   description: string | null
 }
-export type Creation = (Draft & { archivedAt: null }) | (Draft & {
+export type Creation = (Draft & { schedule: Schedule }) | (Draft & { archivedAt: null }) | (Draft & {
   completedAt: null
   priority: "low" | "medium" | "high"
   category: string
@@ -14,16 +15,18 @@ export type Creation = (Draft & { archivedAt: null }) | (Draft & {
 })
 
 export type EditFields = Pick<Draft, "title" | "description"> & {
+  schedule?: Schedule
+  completed?: boolean
   priority?: "low" | "medium" | "high"
   category?: string
   dueDate?: string | null
 }
 export type Review = { current: EditFields; conflicts: (keyof EditFields)[] }
 export type DeleteTarget = { id: string; title: string; updatedAt: string }
-type DeleteReview = { title: string; description: string | null; updatedAt: string }
+type DeleteReview = { schedule?: Schedule; completed?: boolean; title: string; description: string | null; updatedAt: string }
 export interface Completion {
   owner: string
-  kind: "task" | "habit" | "note"
+  kind: "task" | "habit" | "note" | "plan"
   order?: Order
   draft?: boolean
   orderReview?: OrderReview
@@ -55,7 +58,7 @@ type StoredOperation = Completion | {
 }
 
 export function storeOperation(row: Completion): StoredOperation {
-  if (!row.edit && !row.deletion && !row.order) return row
+  if (row.kind !== "plan" && !row.edit && !row.deletion && !row.order) return row
   const { owner, id, operationId } = row
   return { owner, id, operationId, kind: row.order ? "order" : row.deletion ? "delete" : "edit", issue: "invalid", operation: row }
 }
@@ -209,10 +212,12 @@ export function resolveEditRow(row: Completion, choice: "local" | "server" | "co
   const { base, local } = row.edit
   if (choice === "copy" && row.issue === "missing") {
     const draft = { id: operationId, title: local.title, description: local.description, completed: false }
-    const creation: Creation = row.kind === "task"
+    const creation: Creation = row.kind === "plan"
+      ? { ...(local as PlanValues), id: operationId }
+      : row.kind === "task"
       ? { ...draft, priority: local.priority!, category: local.category!, dueDate: local.dueDate!, completedAt: null }
       : { ...draft, archivedAt: null }
-    return { ...row, id: operationId, operationId, occurredAt, creation, edit: undefined, issue: undefined }
+    return { ...row, id: operationId, operationId, occurredAt, creation, draft: row.kind === "plan", edit: undefined, issue: undefined }
   }
   if (!row.review || choice === "copy") return row
   const { current, conflicts } = row.review

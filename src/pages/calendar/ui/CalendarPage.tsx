@@ -152,7 +152,7 @@ function CalendarPageContent({ mobile }: { mobile: boolean }) {
       <PlanShelf
         anchorDate={formatDateKey(anchorDate)}
         onReschedule={reschedulePlanTime}
-        readOnly={offline || loading || unavailable}
+        readOnly={loading || unavailable}
         showHold={!loading && !unavailable}
         renderHeader={newPlan => (
           <>
@@ -321,7 +321,6 @@ function CalendarPageContent({ mobile }: { mobile: boolean }) {
                 allGoals={allGoals}
                 onRescheduleTaskTime={reschedulePlanTime}
                 onResizePlan={resizePlan}
-                readOnly={offline}
               />
             )}
 
@@ -334,7 +333,6 @@ function CalendarPageContent({ mobile }: { mobile: boolean }) {
                 allGoals={allGoals}
                 onRescheduleTaskTime={reschedulePlanTime}
                 onResizePlan={resizePlan}
-                readOnly={offline}
                 onOpenDay={(day, from) => {
                   const pageWidth = document.documentElement.clientWidth || 1
                   setZoomFromX(Math.round(((from.left + from.width / 2) / pageWidth) * 100))

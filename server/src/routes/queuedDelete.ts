@@ -13,7 +13,7 @@ const command = z.object({
 
 type Current = { title: string; description: string | null; updatedAt: Date }
 
-export function queuedDelete(kind: "task" | "note"): RequestHandler {
+export function queuedDelete(kind: "task" | "note" | "plan"): RequestHandler {
   return async (req, res) => {
     const owner = req.userId
     if (req.get("X-Collection-Owner") !== owner) return void res.sendStatus(403)
@@ -32,7 +32,13 @@ export function queuedDelete(kind: "task" | "note"): RequestHandler {
       const age = Date.now() - occurredAt.getTime()
       if (age > 30 * 86400000 || age < -300000) return { status: 422, error: "Check operation time" }
 
-      const [current] = kind === "task"
+      const [current] = kind === "plan"
+        ? await tx.$queryRaw<Current[]>`
+            SELECT title, description, "updatedAt", completed,
+              json_build_object('date', to_char(date, 'YYYY-MM-DD'), 'time', time, 'endTime', "endTime",
+                'durationMinutes', "durationMinutes", 'onHold', "onHold") AS schedule FROM "CalendarPlan"
+            WHERE id = ${id} AND "userId" = ${owner} FOR UPDATE`
+        : kind === "task"
         ? await tx.$queryRaw<Current[]>`
             SELECT title, description, "updatedAt" FROM "Task"
             WHERE id = ${id} AND "userId" = ${owner} FOR UPDATE`
@@ -43,6 +49,7 @@ export function queuedDelete(kind: "task" | "note"): RequestHandler {
         if (current.updatedAt.getTime() !== expectedUpdatedAt.getTime()) return { status: 409, current }
         const where = { id, userId: owner }
         if (kind === "task") await tx.task.delete({ where })
+        else if (kind === "plan") await tx.calendarPlan.delete({ where })
         else await tx.note.delete({ where })
       }
       // Record absence too, so a replay cannot delete a later record with the same ID.

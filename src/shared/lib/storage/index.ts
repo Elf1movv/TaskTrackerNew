@@ -1,4 +1,5 @@
 export { CompletionContext, useCompletionQueue, useCompletions, usePendingCreation } from "./useCompletionQueue"
+export { overlayPlans, type Schedule } from "./queuedPlan"
 export { overlayHabits, overlayTasks, overlayEdits, type EditFields, type DeleteTarget } from "./completionQueue"
 export type { Repository } from "./repository"
 export { ConflictError } from "./repository"
