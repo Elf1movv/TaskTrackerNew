@@ -57,7 +57,7 @@ function MobileTodayBlock({
   title,
   badge,
   savedNoteId,
-  onAddNote,
+  onAdd,
   icon: Icon,
   open,
   onToggle,
@@ -67,7 +67,7 @@ function MobileTodayBlock({
   title: string
   badge?: string
   savedNoteId?: string | null
-  onAddNote?: () => void
+  onAdd?: () => void
   icon: LucideIcon
   open: boolean
   onToggle: () => void
@@ -87,7 +87,7 @@ function MobileTodayBlock({
         <Icon size={16} className="shrink-0 text-primary" aria-hidden="true" />
         <h2 className="min-w-0 flex-1 py-1 text-sm font-bold [overflow-wrap:anywhere]">{title}</h2>
         {block === "notes" && <NoteSavedStatus noteId={savedNoteId ?? null} />}
-        {onAddNote && <AddIconButton compact label={t("notes.add")} onClick={onAddNote} />}
+        {onAdd && <AddIconButton label={t(block === "notes" ? "notes.add" : "reminders.addReminder")} onClick={onAdd} />}
         {badge && <span className="text-meta text-muted-foreground">{badge}</span>}
         <Button
           type="button"
@@ -216,12 +216,7 @@ export function MobileToday({
         {mode === "goals" ? (
           <GoalProgressSummary goals={goals} embedded />
         ) : (
-          <ReminderSummary
-            reminders={reminders}
-            onAdd={() => {
-              setPanel({ kind: "reminder" })
-            }}
-          />
+          <ReminderSummary reminders={reminders} embedded />
         )}
       </>
     )
@@ -281,9 +276,9 @@ export function MobileToday({
                 ? t("habits.doneToday", { done, total: habits.length })
                 : undefined
             }
-            onAddNote={block === "notes" ? () => {
+            onAdd={block === "notes" || (block === "focus" && mode === "reminders") ? () => {
               if (!isOpen(block)) toggleBlock(block)
-              setPanel({ kind: "note" })
+              setPanel({ kind: block === "notes" ? "note" : "reminder" })
             } : undefined}
             onToggle={() => toggleBlock(block)}
           >

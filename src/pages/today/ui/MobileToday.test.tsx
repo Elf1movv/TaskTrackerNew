@@ -28,7 +28,7 @@ it.each([["notes", "Добавить заметку"], ["focus", "Добавит
   "opens the offline %s form from a lower block", async (block, name) => {
     localStorage.setItem("mytracker-language", "ru")
     localStorage.setItem("mytracker:today-layout:local", JSON.stringify({
-      order: ["habits", "focus", "notes"], focusMode: "reminders", collapsed: ["notes"],
+      order: ["habits", "focus", "notes"], focusMode: "reminders", collapsed: ["notes", "focus"],
     }))
     vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
     markStartedOffline()
@@ -36,8 +36,10 @@ it.each([["notes", "Добавить заметку"], ["focus", "Добавит
     const card = document.querySelector<HTMLElement>(`[data-today-block="${block}"]`)!
     const add = within(card).getByRole("button", { name })
     expect(add.classList.contains("size-11")).toBe(true)
-    expect(add.classList.contains("bg-clip-content")).toBe(block === "notes")
+    expect(add.classList.contains("bg-clip-content")).toBe(true)
+    expect(card.querySelector("[hidden]")?.contains(add)).toBe(false)
     fireEvent.click(add)
+    expect(card.querySelector("[hidden]")).toBeNull()
     const dialog = await screen.findByRole("dialog", { name })
     expect(within(dialog).getAllByRole("textbox").length).toBeGreaterThan(0)
     if (block === "focus") expect(within(dialog).getByText(/после синхронизации/)).toBeTruthy()

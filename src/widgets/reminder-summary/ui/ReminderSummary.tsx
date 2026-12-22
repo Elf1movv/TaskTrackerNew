@@ -4,7 +4,6 @@ import { Bell, BellRing, Plus } from "lucide-react"
 import { ReminderForm } from "@/features/reminder-form"
 import { type Reminder } from "@/entities/reminder"
 import { useLanguage, type TranslationKey } from "@/shared/lib/i18n"
-import { AddIconButton } from "@/shared/ui/add-icon-button"
 import { Button } from "@/shared/ui/button"
 import { paginate, Pager } from "@/shared/ui/pager"
 import { ReminderRow } from "./components/ReminderRow"
@@ -21,11 +20,11 @@ const REMINDERS_PAGE_SIZE = 5
 
 export function ReminderSummary({
   reminders,
-  onAdd,
+  embedded = false,
   isLoaded = true,
 }: {
   reminders: Reminder[]
-  onAdd?: () => void
+  embedded?: boolean
   isLoaded?: boolean
 }) {
   const [isAdding, setIsAdding] = useState(false)
@@ -44,36 +43,32 @@ export function ReminderSummary({
   return (
     <div
       className={
-        onAdd
+        embedded
           ? "flex min-w-0 flex-col gap-3 p-3"
           : "min-w-0 bg-card border border-card-border rounded-xl shadow-card p-4 flex flex-col gap-3"
       }
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {onAdd ? (
-          <AddIconButton label={t("reminders.addReminder")} onClick={onAdd} expanded={isAdding} />
-        ) : (
-          <>
-            <h2 className="flex items-center gap-2 text-lg font-bold">
-              <Bell size={18} className="text-primary" />
-              {t("reminderSummary.title")}
-            </h2>
-            <Button
-              size="sm"
-              variant="outline"
-              aria-label={t("reminders.addReminder")}
-              aria-expanded={isAdding}
-              onClick={() => {
-                setEditingReminderId(null)
-                setIsAdding(value => !value)
-              }}
-            >
-              <Plus size={14} />
-              {t("today.desktop.add")}
-            </Button>
-          </>
-        )}
-      </div>
+      {!embedded && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-lg font-bold">
+            <Bell size={18} className="text-primary" />
+            {t("reminderSummary.title")}
+          </h2>
+          <Button
+            size="sm"
+            variant="outline"
+            aria-label={t("reminders.addReminder")}
+            aria-expanded={isAdding}
+            onClick={() => {
+              setEditingReminderId(null)
+              setIsAdding(value => !value)
+            }}
+          >
+            <Plus size={14} />
+            {t("today.desktop.add")}
+          </Button>
+        </div>
+      )}
 
       <AnimatePresence>
         {isAdding && (
