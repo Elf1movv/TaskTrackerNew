@@ -1,0 +1,79 @@
+name: Control age rehearsal
+on:
+  push:
+    branches: [control-age-rehearsal]
+permissions: {}
+jobs:
+  rehearse:
+    if: github.event.created && !github.event.deleted && github.run_attempt == 1 && github.repository == 'Elf1movv/TaskTrackerNew'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Fetch pinned scripts without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone -q --depth=1 --filter=blob:none --no-checkout --single-branch --branch control-age-rehearsal https://github.com/Elf1movv/TaskTrackerNew.git .
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git checkout HEAD -- scripts/prepare-control-age.sh scripts/install-control-age.sh
+          bash -n scripts/prepare-control-age.sh
+          bash -n scripts/install-control-age.sh
+      - name: Verify publisher proof and reject a corrupted archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          export RUNNER_TEMP="$RUNNER_TEMP/age-check"
+          mkdir -m 700 "$RUNNER_TEMP"
+          bash scripts/prepare-control-age.sh "$(uname -m)"
+          cd "$RUNNER_TEMP"/control-age.*
+          cp release.tar.gz corrupted.tar.gz
+          printf x >> corrupted.tar.gz
+          if ./sigsum-verify -k publisher.pub -P sigsum-generic-2025-1 release.proof < corrupted.tar.gz; then exit 1; fi
+          echo "AGE_DIR=$PWD" >> "$GITHUB_ENV"
+          echo "AGE_HASH=$(sha256sum age | cut -d' ' -f1)" >> "$GITHUB_ENV"
+      - name: Reject incorrect checksum and install as disposable deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e /home/deploy
+          sudo useradd --create-home --shell /bin/bash deploy
+          sudo chmod 700 /home/deploy
+          install_age() {
+            sudo -u deploy env -i PATH=/usr/bin:/bin bash -c "$(cat scripts/install-control-age.sh)" install "$1" "$(uname -m)" < "$AGE_DIR/age"
+          }
+          dir=/home/deploy/mytracker-age-v1.4.0
+          if install_age "$(printf '%064d' 0)"; then exit 1; fi
+          sudo -u deploy test ! -e "$dir"
+          install_age "$AGE_HASH"
+          test "$(sudo stat -c '%U:%a' "$dir")" = deploy:700
+          test "$(sudo stat -c '%U:%a' "$dir/age")" = deploy:500
+          if install_age "$AGE_HASH"; then exit 1; fi
+          test "$(sudo sha256sum "$dir/age" | cut -d' ' -f1)" = "$AGE_HASH"
+      - name: Encrypt and decrypt a fixture using temporary keys
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$AGE_DIR"
+          umask 077
+          # Verify the original archive again before using the matching key generator.
+          test -s release.tar.gz
+          ./sigsum-verify -k publisher.pub -P sigsum-generic-2025-1 release.proof < release.tar.gz
+          tar -xOzf release.tar.gz age/age-keygen > age-keygen
+          chmod 500 age-keygen
+          ./age-keygen -o testkey 2>/dev/null
+          recipient=$(./age-keygen -y testkey)
+          printf 'Control synthetic fixture' > fixture
+          sudo -u deploy /home/deploy/mytracker-age-v1.4.0/age -r "$recipient" < fixture > fixture.age
+          ./age -d -i testkey fixture.age | cmp - fixture
+          echo "::notice::Synthetic round trip passed. Recipient length ${#recipient}"
+      - name: Roll back and verify the original path is absent
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir=/home/deploy/mytracker-age-v1.4.0
+          test "$(sudo sha256sum "$dir/age" | cut -d' ' -f1)" = "$AGE_HASH"
+          sudo -u deploy test ! -e "$dir.disabled"
+          sudo -u deploy mv -T "$dir" "$dir.disabled"
+          sudo -u deploy test ! -e "$dir"
+          sudo -u deploy test -x "$dir.disabled/age"
+          echo "::notice::Verified age 1.4.0 installation and rollback on disposable runner"
