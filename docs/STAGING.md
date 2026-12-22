@@ -29,6 +29,8 @@
 
 ## Текущее состояние
 
+- 2026-12-22. На test.mytracker.space опубликован e8d42c1, этапы 5г–5е. [Deploy staging №50978961987](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/50978961987) успешно завершил проверки, сборку и выкладку. HTTP 200 для /, /index.html, /today, /tasks, /calendar, /sw.js, 58 файлов app-assets, тестового манифеста, иконок и файлов автономного экрана. Сборка index-BCcpsArU.js содержит deleteQueued, moveQueued, resolveOrder, savePlan и offline.planSchedule. /api/health вернул 200 и ok=true. Без сессии /api/sync и /api/sync/events вернули 401. Логи VPS и записи БД отдельно не проверялись. Обновление установленной PWA и [приёмка на устройствах](ITERATION_PLAN.md) открыты. Ветка main осталась на 7ee4425.
+
 > Этот раздел **перезаписывается** при каждой выкладке (правило экономии,
 > 2026-11-08). Разделы «Состояние на …» ниже — история до этого правила,
 > их больше не дописываем; история дальше — в git.
