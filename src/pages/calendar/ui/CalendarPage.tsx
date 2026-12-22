@@ -16,6 +16,7 @@ import {
   type Language,
   type TranslationKey,
 } from "@/shared/lib/i18n"
+import { OfflineInfo } from "@/shared/ui/offline-info"
 import { Button } from "@/shared/ui/button"
 import { DatePickerField } from "@/shared/ui/schedule-picker"
 import { Skeleton } from "@/shared/ui/skeleton"
@@ -237,7 +238,7 @@ function CalendarPageContent({ mobile }: { mobile: boolean }) {
       {unavailable && (
         <div role="status" className="rounded-xl border border-border bg-card p-4">
           <h2>{t("calendar.unavailable")}</h2>
-          {offline && <p className="mt-1 text-sm text-muted-foreground">{t("calendar.noSavedCopy")}</p>}
+          {offline && <OfflineInfo>{t("calendar.noSavedCopy")}</OfflineInfo>}
           <Button
             type="button"
             variant="outline"
@@ -246,7 +247,7 @@ function CalendarPageContent({ mobile }: { mobile: boolean }) {
             disabled={retrying}
             onClick={() => void retry()}
           >
-            {t("offline.retry")}
+            {t(retrying ? "offline.checking" : "offline.retry")}
           </Button>
         </div>
       )}
@@ -257,7 +258,7 @@ function CalendarPageContent({ mobile }: { mobile: boolean }) {
         >
           <p className="text-sm text-muted-foreground">{t("calendar.partialFailure")}</p>
           <Button type="button" variant="outline" size="sm" disabled={retrying} onClick={() => void retry()}>
-            {t("offline.retry")}
+            {t(retrying ? "offline.checking" : "offline.retry")}
           </Button>
         </div>
       )}

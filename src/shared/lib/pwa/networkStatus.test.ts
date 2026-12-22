@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { CHECK_PAUSES_MS, isNetworkError, isOfflineMode, reportNetworkFailure } from "./networkStatus"
+import { checkConnection, CHECK_PAUSES_MS, isNetworkError, isOfflineMode, reportNetworkFailure } from "./networkStatus"
 
 let serverUp = false
 const fetchMock = vi.fn(async () => {
@@ -63,4 +63,12 @@ describe("networkStatus", () => {
     expect(isNetworkError(Object.assign(new Error("t"), { name: "TimeoutError" }))).toBe(true)
     expect(isNetworkError(new Error("Failed to update /api/tasks/1: 500"))).toBe(false)
   })
+})
+
+it("shares an active connection check with a manual retry", async () => {
+  serverUp = true
+  const automatic = checkConnection()
+  expect(await checkConnection()).toBe(true)
+  expect(await automatic).toBe(true)
+  expect(fetchMock).toHaveBeenCalledTimes(1)
 })

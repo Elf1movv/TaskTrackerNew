@@ -7,6 +7,7 @@ import { GoalProgressBar, ProgressRing, useGoals } from "@/entities/goal"
 import { formatDateKey } from "@/shared/lib/date"
 import { useLanguage } from "@/shared/lib/i18n"
 import { useIsOffline } from "@/shared/lib/pwa"
+import { OfflineInfo } from "@/shared/ui/offline-info"
 import { Button } from "@/shared/ui/button"
 import { ConfirmAction } from "@/shared/ui/confirm-action"
 import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet"
@@ -174,7 +175,7 @@ export function MobileGoals({
             >
               <span>{t("goals.loadFailed")}</span>
               <Button variant="ghost" disabled={retrying} onClick={retry}>
-                {t("offline.retry")}
+                {t(retrying ? "offline.checking" : "offline.retry")}
               </Button>
             </div>
           )}
@@ -211,9 +212,9 @@ export function MobileGoals({
       >
         {offline ? <WifiOff size={23} aria-hidden="true" /> : <CircleAlert size={23} aria-hidden="true" />}
         <p className="font-bold">{t(offline ? "goals.notAvailableOffline" : "goals.loadFailed")}</p>
-        {offline && <p className="text-sm text-muted-foreground">{t("goals.offlineHint")}</p>}
-        <Button type="button" variant="outline" className="min-h-11" onClick={retry}>
-          {t("offline.retry")}
+        {offline && <OfflineInfo>{t("goals.offlineHint")}</OfflineInfo>}
+        <Button type="button" variant="outline" className="min-h-11" disabled={retrying} onClick={retry}>
+          {t(retrying ? "offline.checking" : "offline.retry")}
         </Button>
       </div>
     )
@@ -347,7 +348,7 @@ export function MobileGoals({
       >
         {sheet && (
           <SheetContent
-            side="bottom"
+            side="center"
             aria-describedby={undefined}
             onOpenAutoFocus={event => {
               event.preventDefault()

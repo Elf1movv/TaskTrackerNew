@@ -18,6 +18,7 @@ import { DeleteTaskButton } from "@/features/delete-task"
 import { TaskForm } from "@/features/task-form"
 import { useLocalDay } from "@/shared/lib/date"
 import { useLanguage } from "@/shared/lib/i18n"
+import { OfflineInfo } from "@/shared/ui/offline-info"
 import { Button } from "@/shared/ui/button"
 import { Pager } from "@/shared/ui/pager"
 import { PointerSortList } from "@/shared/ui/pointer-sort-list"
@@ -161,7 +162,7 @@ export function TaskBoard({
         <div role="status" className={card + " grid justify-items-center gap-3 px-5 py-10 text-center"}>
           <WifiOff size={23} className="text-muted-foreground" aria-hidden />
           <h2 className="text-title font-bold">{t("tasks.unavailable")}</h2>
-          {offline && <p className="text-sm text-muted-foreground">{t("tasks.offlineHint")}</p>}
+          {offline && <OfflineInfo>{t("tasks.offlineHint")}</OfflineInfo>}
           <Button type="button" variant="outline" onClick={retry} disabled={retrying}>
             {t(retrying ? "tasks.loading" : "offline.retry")}
           </Button>

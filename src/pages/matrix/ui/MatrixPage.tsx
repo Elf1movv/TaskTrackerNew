@@ -5,6 +5,7 @@ import { useTasks } from "@/entities/task"
 import { useGoals } from "@/entities/goal"
 import { useLanguage } from "@/shared/lib/i18n"
 import { useTracker } from "@/shared/lib/useTracker"
+import { OfflineNotice } from "@/shared/ui/offline-info"
 import { useIsOffline } from "@/shared/lib/pwa"
 import { useIsMobile } from "@/shared/ui/use-mobile"
 import { Button } from "@/shared/ui/button"
@@ -190,7 +191,7 @@ export function MatrixPage() {
         <Checkbox checked={completed} onCheckedChange={v => toggle(v === true)} />
         {ru ? "Показывать выполненные" : "Show completed"}
       </label>
-      {error || failed ? (
+      {offline && error ? <OfflineNotice>{error}</OfflineNotice> : error || failed ? (
         <div role="alert">
           {error ?? (ru ? "Не удалось загрузить задачи или цели" : "Could not load tasks or goals")}{" "}
           <Button

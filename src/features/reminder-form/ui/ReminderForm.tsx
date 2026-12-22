@@ -53,7 +53,7 @@ export function ReminderForm({
   useHoldSync("reminder")
   const { t } = useLanguage()
   const offline = useIsOffline()
-  const readOnly = confirmedSave && offline
+  const readOnly = !!reminder && offline
   const [title, setTitle] = useState(reminder?.title ?? "")
   const [date, setDate] = useState(reminder?.date ?? lockedDate ?? getTodayKey())
   const [time, setTime] = useState<string | null>(reminder?.time ?? defaultTime ?? null)
@@ -69,9 +69,8 @@ export function ReminderForm({
   async function handleSubmit() {
     if (!title.trim() || saving || readOnly) return
     const patch = { title: title.trim(), date, time, priority }
-    if (!confirmedSave) {
-      if (reminder) updateReminder(reminder.id, { ...patch, completed: reminder.completed })
-      else void addReminder({ ...patch, completed: false })
+    if (reminder && !confirmedSave) {
+      updateReminder(reminder.id, { ...patch, completed: reminder.completed })
       onDone()
       return
     }
@@ -102,6 +101,7 @@ export function ReminderForm({
         className="border-0 border-b border-border rounded-none bg-transparent px-0 shadow-none focus-visible:ring-0 focus-visible:border-primary"
       />
 
+      {offline && !reminder && <p className="text-sm text-muted-foreground">{t("offline.reminder")}</p>}
       {readOnly && (
         <p className="text-sm text-muted-foreground">
           {[date, time, t(PRIORITY_LABEL_KEYS[priority])].filter(Boolean).join(" · ")}

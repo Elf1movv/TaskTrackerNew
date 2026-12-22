@@ -24,12 +24,23 @@ function trackVisibleViewport() {
   if (!viewport) return
   const style = document.documentElement.style
   const update = () => {
+    if (viewport.height <= 0) return
     style.setProperty("--vv-height", `${viewport.height}px`)
     style.setProperty("--vv-top", `${viewport.offsetTop}px`)
   }
   update()
   viewport.addEventListener("resize", update)
   viewport.addEventListener("scroll", update)
+  // Mobile Safari can finish panning the page after the last viewport event.
+  let settle = 0
+  const afterFocus = () => {
+    update()
+    window.clearTimeout(settle)
+    settle = window.setTimeout(update, 350)
+  }
+  document.addEventListener("focusin", afterFocus)
+  document.addEventListener("focusout", afterFocus)
+  window.addEventListener("pageshow", update)
 }
 
 // How far to scroll so `target` (a form box, in screen pixels) sits inside

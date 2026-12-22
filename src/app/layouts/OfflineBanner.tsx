@@ -1,3 +1,5 @@
+import { useState } from "react"
+import { OfflineInfo } from "@/shared/ui/offline-info"
 import { WifiOff } from "lucide-react"
 import { useLanguage } from "@/shared/lib/i18n"
 import { checkConnection, useIsOffline } from "@/shared/lib/pwa"
@@ -16,6 +18,7 @@ export function OfflineBanner({ partialTasks = false }: { partialTasks?: boolean
     t("offline.planMinutes", { count: raw.durationMinutes }),
   ].filter(Boolean).join(" · ")
   const offline = useIsOffline()
+  const [retry, setRetry] = useState<"checking" | "failed" | "online" | null>(null)
   const queue = useCompletions()
   const { tasks } = useTasks()
   const { habits } = useHabits()
@@ -37,21 +40,31 @@ export function OfflineBanner({ partialTasks = false }: { partialTasks?: boolean
   return (
     <div
       role="status"
-      className="sticky top-[60px] z-20 flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-2 text-meta font-semibold text-warning md:top-[68px] md:px-6"
+      className="sticky top-[60px] z-20 flex flex-wrap items-center gap-1 border-b border-border bg-card px-2 py-0.5 text-meta font-semibold text-warning md:top-[68px] md:px-6"
     >
       {offline && <WifiOff size={15} aria-hidden className="shrink-0" />}
       <span className="flex-1 min-w-0">
-        {offline && (t("offline.marks") + (partialTasks ? " " + t("tasks.partial") : "") + " ")}
-        {rows.length > 0 && t("offline.pending") + " " + rows.length + ". "}
+        {retry === "failed" && offline ? t("offline.failed") : offline ? t("offline.short") : retry === "online" ? t("offline.online") : ""}{" "}
+        {rows.length > 0 && <><span className={offline ? "sr-only md:not-sr-only" : ""}>{t("offline.pending")}</span> {offline ? `(${rows.length})` : rows.length} </>}
         {queue?.unavailable && t("offline.unavailable")}
         {queue?.sessionLost && t("offline.session")}
       </span>
+      {offline && <OfflineInfo>
+        {t("offline.marks")}. {t("offline.reminder")} {partialTasks && t("tasks.partial")}
+        {rows.length > 0 && <p>{t("offline.pending")} {rows.length}</p>}
+      </OfflineInfo>}
       <button
         type="button"
-        onClick={() => { void checkConnection(); queue?.wake() }}
+        disabled={retry === "checking"}
+        onClick={async () => {
+          setRetry("checking")
+          const [connected] = await Promise.all([checkConnection(), new Promise(resolve => setTimeout(resolve, 500))])
+          setRetry(connected ? "online" : "failed")
+          if (connected) queue?.wake()
+        }}
         className="-my-1 h-8 shrink-0 rounded-md px-2.5 text-meta font-bold underline-offset-2 hover:underline"
       >
-        {t("offline.retry")}
+        {t(retry === "checking" ? "offline.checking" : "offline.retry")}
       </button>
       {issue?.order && (
         <div className="w-full break-words">
@@ -93,7 +106,7 @@ export function OfflineBanner({ partialTasks = false }: { partialTasks?: boolean
         <div className="w-full break-words">
           {t("offline.review")} · {changed ? t("offline.deleteChanged") : t(`offline.${issue.issue!}`)} · {issue.deletion?.title ?? issue.edit?.local.title ?? issue.creation?.title ?? item?.title ?? issue.id} {issue.day}
           {!issue.deletion && !issue.edit && !issue.creation && t(issue.completed ? "offline.done" : "offline.undone")}
-          {issue.creation?.description && <p className="max-h-24 overflow-auto whitespace-pre-wrap">{issue.creation.description}</p>}
+          {issue.creation && "description" in issue.creation && issue.creation.description && <p className="max-h-24 overflow-auto whitespace-pre-wrap">{issue.creation.description}</p>}
           {issue.edit && field && issue.review && (
             <Dialog key={issue.operationId}>
               <DialogTrigger asChild>

@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react"
 import { useLanguage } from "@/shared/lib/i18n"
+import { OfflineNotice } from "@/shared/ui/offline-info"
 import { useIsOffline } from "@/shared/lib/pwa"
 import { Button } from "@/shared/ui/button"
 import { useTasks } from "../model/taskContext"
@@ -20,7 +21,7 @@ export function TaskHistory({ page, category, children }: {
 
   const selected = summary?.request
   if (summary && (selected?.page !== page || selected.category !== category)) {
-    if (offline) return <p role="status">{t("tasks.partial")}</p>
+    if (offline) return <OfflineNotice>{t("tasks.partial")}</OfflineNotice>
     if (loadFailed) return (
       <Button variant="outline" onClick={() => void refreshTasks().catch(() => undefined)}>
         {t("offline.retry")}

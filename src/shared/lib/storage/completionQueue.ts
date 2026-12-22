@@ -7,7 +7,10 @@ interface Draft {
   completed: boolean
   description: string | null
 }
-export type Creation = (Draft & { schedule: Schedule }) | (Draft & { archivedAt: null }) | (Draft & {
+type ReminderDraft = Pick<Draft, "id" | "title" | "completed"> & {
+  date: string; time: string | null; priority: "normal" | "critical"
+}
+export type Creation = ReminderDraft | (Draft & { schedule: Schedule }) | (Draft & { archivedAt: null }) | (Draft & {
   completedAt: null
   priority: "low" | "medium" | "high"
   category: string
@@ -26,7 +29,7 @@ export type DeleteTarget = { id: string; title: string; updatedAt: string }
 type DeleteReview = { schedule?: Schedule; completed?: boolean; title: string; description: string | null; updatedAt: string }
 export interface Completion {
   owner: string
-  kind: "task" | "habit" | "note" | "plan"
+  kind: "task" | "habit" | "note" | "plan" | "reminder"
   order?: Order
   draft?: boolean
   orderReview?: OrderReview
@@ -58,7 +61,7 @@ type StoredOperation = Completion | {
 }
 
 export function storeOperation(row: Completion): StoredOperation {
-  if (row.kind !== "plan" && !row.edit && !row.deletion && !row.order) return row
+  if (row.kind !== "plan" && row.kind !== "reminder" && !row.edit && !row.deletion && !row.order) return row
   const { owner, id, operationId } = row
   return { owner, id, operationId, kind: row.order ? "order" : row.deletion ? "delete" : "edit", issue: "invalid", operation: row }
 }

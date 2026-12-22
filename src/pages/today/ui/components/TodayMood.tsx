@@ -2,6 +2,7 @@ import { Link, useNavigate } from "react-router"
 import { Smile } from "lucide-react"
 import { type useMood, ratingLabel } from "@/entities/mood"
 import { useLanguage } from "@/shared/lib/i18n"
+import { OfflineNotice } from "@/shared/ui/offline-info"
 import { useIsOffline } from "@/shared/lib/pwa"
 import { RatingPicker } from "@/shared/ui/rating-face"
 
@@ -29,7 +30,7 @@ export function TodayMood({ mood, desktop }: { mood: ReturnType<typeof useMood>;
           </span>
         )}
       </div>
-      {mood.error && (
+      {offline ? <OfflineNotice>{mood.error}</OfflineNotice> : mood.error && (
         <p role="alert" className="mt-2 text-sm">
           {mood.error}
         </p>

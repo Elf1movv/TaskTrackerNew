@@ -146,9 +146,11 @@ it("classifies a conflict separately from a transient failure", async () => {
   expect(await deliver(mark, signal)).toBe("retry")
 })
 
-it.each(["task", "note"])("keeps the original %s text and stable ID while retrying creation", async kind => {
+it.each(["task", "note", "reminder"])("keeps the original %s text and stable ID while retrying creation", async kind => {
   const draft = { id: crypto.randomUUID(), title: "Trip", description: "Tickets", completed: false }
-  const item = kind === "task"
+  const item = kind === "reminder"
+    ? { id: draft.id, title: draft.title, date: "2026-12-24", time: "09:30", priority: "critical" as const, completed: false }
+    : kind === "task"
     ? { ...draft, completedAt: null, priority: "medium" as const, category: "Travel", dueDate: null }
     : { ...draft, archivedAt: null }
   fetchMock.mockRejectedValue(new TypeError("network"))

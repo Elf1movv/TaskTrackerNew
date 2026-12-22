@@ -15,6 +15,7 @@ import { TodayMood } from "./components/TodayMood"
 import { useSleep } from "@/entities/sleep"
 import { TodaySleep } from "./components/TodaySleep"
 import { HabitForm } from "@/features/habit-form"
+import { AddIconButton } from "@/shared/ui/add-icon-button"
 import { NoteForm } from "@/features/note-form"
 import { GoalForm } from "@/features/goal-form"
 import { ReminderForm } from "@/features/reminder-form"
@@ -56,6 +57,7 @@ function MobileTodayBlock({
   title,
   badge,
   savedNoteId,
+  onAddNote,
   icon: Icon,
   open,
   onToggle,
@@ -65,6 +67,7 @@ function MobileTodayBlock({
   title: string
   badge?: string
   savedNoteId?: string | null
+  onAddNote?: () => void
   icon: LucideIcon
   open: boolean
   onToggle: () => void
@@ -84,6 +87,7 @@ function MobileTodayBlock({
         <Icon size={16} className="shrink-0 text-primary" aria-hidden="true" />
         <h2 className="min-w-0 flex-1 py-1 text-sm font-bold [overflow-wrap:anywhere]">{title}</h2>
         {block === "notes" && <NoteSavedStatus noteId={savedNoteId ?? null} />}
+        {onAddNote && <AddIconButton label={t("notes.add")} onClick={onAddNote} />}
         {badge && <span className="text-meta text-muted-foreground">{badge}</span>}
         <Button
           type="button"
@@ -215,7 +219,7 @@ export function MobileToday({
           <ReminderSummary
             reminders={reminders}
             onAdd={() => {
-              if (!offline) setPanel({ kind: "reminder" })
+              setPanel({ kind: "reminder" })
             }}
           />
         )}
@@ -246,7 +250,7 @@ export function MobileToday({
           <Button
             type="button"
             data-today-add={addKind}
-            disabled={offline && addKind !== "note"}
+            disabled={offline && addKind !== "note" && addKind !== "reminder"}
             className="min-h-11 w-full"
             onClick={() => setPanel({ kind: addKind })}
           >
@@ -277,6 +281,10 @@ export function MobileToday({
                 ? t("habits.doneToday", { done, total: habits.length })
                 : undefined
             }
+            onAddNote={block === "notes" ? () => {
+              if (!isOpen(block)) toggleBlock(block)
+              setPanel({ kind: "note" })
+            } : undefined}
             onToggle={() => toggleBlock(block)}
           >
             {block === "mood" ? (
@@ -308,7 +316,7 @@ export function MobileToday({
       >
         {panel && (
           <SheetContent
-            side="bottom"
+            side="center"
             aria-describedby={undefined}
             className="mx-auto max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-card px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] data-[state=open]:duration-200 data-[state=closed]:duration-150 motion-reduce:animate-none"
           >

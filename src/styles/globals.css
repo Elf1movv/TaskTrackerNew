@@ -1,0 +1,13 @@
+
+/* Form-specific dvh limits must also fit the area above the keyboard. */
+@media (max-width: 767px), (pointer: coarse) {
+  [data-slot="alert-dialog-content"] { overflow-y: auto; }
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"],
+  [data-slot="sheet-content"][data-sheet-side="center"] {
+    top: calc(var(--vv-top, 0px) + var(--vv-height, 100dvh) / 2);
+    max-height: min(90dvh, calc(var(--vv-height, 100dvh) - 1rem));
+    overscroll-behavior: contain;
+    scroll-padding-block: 0.75rem;
+  }
+}

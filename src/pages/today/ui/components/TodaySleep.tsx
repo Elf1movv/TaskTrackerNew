@@ -3,6 +3,7 @@ import { Moon } from "lucide-react"
 import type { useSleep } from "@/entities/sleep"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
+import { OfflineNotice } from "@/shared/ui/offline-info"
 import { useIsOffline } from "@/shared/lib/pwa"
 
 export function TodaySleep({ sleep, desktop }: { sleep: ReturnType<typeof useSleep>; desktop?: boolean }) {
@@ -63,7 +64,7 @@ export function TodaySleep({ sleep, desktop }: { sleep: ReturnType<typeof useSle
           )}
         </div>
       )}
-      {sleep.error && (
+      {offline ? <OfflineNotice>{sleep.error}</OfflineNotice> : sleep.error && (
         <p role="alert" className="mt-2 text-sm">
           {sleep.error}
         </p>

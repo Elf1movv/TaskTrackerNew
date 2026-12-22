@@ -39,7 +39,7 @@ export function TaskProvider({ children, view = "current", focus = null }: {
     if (!pending?.length) return confirmedTasks
     const local: Task[] = []
     for (const { creation, occurredAt } of pending) {
-      if (creation && "priority" in creation && !confirmedTasks.some(task => task.id === creation.id))
+      if (creation && "dueDate" in creation && !confirmedTasks.some(task => task.id === creation.id))
         local.push({ ...creation, createdAt: occurredAt, updatedAt: occurredAt })
     }
     return overlayTasks([...confirmedTasks, ...local], pending)

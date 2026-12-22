@@ -51,7 +51,7 @@ export function CalendarEntryDialog({
   const [saving, setSaving] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
   const plan = kind === "plan"
-  const readOnly = offline && !plan
+  const readOnly = offline && !!existingReminder
   const maxDate = !entry && completed ? today : undefined
   function changeCompleted(checked: boolean) {
     setCompleted(checked)
@@ -130,7 +130,6 @@ export function CalendarEntryDialog({
                 {(["plan", "reminder"] as const).map(type => (
                   <Button
                     key={type}
-                    disabled={offline && type === "reminder"}
                     type="button"
                     variant="ghost"
                     aria-pressed={kind === type}
@@ -267,6 +266,7 @@ export function CalendarEntryDialog({
               {t("calendar.saveFailed")}
             </p>
           )}
+          {offline && !entry && !plan && <p className="text-sm text-muted-foreground">{t("offline.reminder")}</p>}
           {readOnly && <p className="text-sm text-muted-foreground">{t("offline.readOnly")}</p>}
           <div className="flex gap-2 max-md:shrink-0 max-md:border-t max-md:px-[15px] max-md:py-2.5">
             {entry && !readOnly && (

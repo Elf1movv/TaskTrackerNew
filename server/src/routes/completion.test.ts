@@ -272,3 +272,19 @@ it("replays calendar creation and merges text while reviewing a time interval as
   await put({ ...edit, operationId: crypto.randomUUID() }).expect(404)
   expect(await read()).toBeNull()
 })
+
+it("creates a queued reminder only once and checks the account and payload", async () => {
+  const { agent, userId } = await setup()
+  const id = crypto.randomUUID()
+  const item = { id, title: "Visit", date: "2026-12-24", time: "09:30", priority: "critical", completed: false }
+  const body = { item, operationId: id, occurredAt: new Date().toISOString() }
+  const post = (value = body, owner = userId) => agent.post("/api/reminders/queued")
+    .set("X-Collection-Owner", owner).send(value)
+  await post(body, crypto.randomUUID()).expect(403)
+  await post({ ...body, item: { ...item, time: "25:00" } }).expect(400)
+  await post().expect(201)
+  await post().expect(200)
+  await post({ ...body, item: { ...item, title: "Changed" } }).expect(409)
+  expect((await agent.get("/api/reminders")).body.filter((r: { id: string }) => r.id === id))
+    .toEqual([expect.objectContaining(item)])
+})

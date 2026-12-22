@@ -2,6 +2,8 @@ import { useState } from "react"
 import { Check, Search, Timer, MinusCircle } from "lucide-react"
 import { openPomodoro } from "@/features/pomodoro"
 import { useLanguage } from "@/shared/lib/i18n"
+import { useIsOffline } from "@/shared/lib/pwa"
+import { OfflineNotice } from "@/shared/ui/offline-info"
 import { Button } from "@/shared/ui/button"
 import { Input } from "@/shared/ui/input"
 import { Checkbox } from "@/shared/ui/checkbox"
@@ -25,6 +27,7 @@ type Props = {
 }
 
 export function Placement({ request, cards, entries, busy, unavailable, error, close, save }: Props) {
+  const offline = useIsOffline()
   const { language } = useLanguage()
   const ru = language === "ru"
   const { names, types, importance, urgency } = labels(ru)
@@ -161,7 +164,7 @@ export function Placement({ request, cards, entries, busy, unavailable, error, c
             </Button>
           ))}
         </div>
-        {(error || changed) && (
+        {offline && error && !changed ? <OfflineNotice>{error}</OfflineNotice> : (error || changed) && (
           <p role="alert" className="text-sm text-destructive">
             {changed
               ? ru

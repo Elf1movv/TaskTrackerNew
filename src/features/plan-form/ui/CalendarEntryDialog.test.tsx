@@ -43,20 +43,22 @@ function create() {
   return close
 }
 
-it("replaces a future date, rejects future typed dates and preserves the times", async () => {
+// Rendering the full date picker in jsdom can exceed 5 s alongside other test files.
+it("replaces a future date, rejects future typed dates and preserves the times", { timeout: 15_000 }, async () => {
   const close = create()
   fireEvent.click(mark("On hold"))
   expect(document.querySelector("[data-schedule-date]")).toBeNull()
   fireEvent.click(mark("Completed"))
   expect(mark("On hold").getAttribute("aria-checked")).toBe("false")
   expect(screen.getByRole("status").textContent).toContain("changed to today")
+  const save = button("Save")
   fireEvent.click(document.querySelector("[data-schedule-date]")!)
   const input = await screen.findByPlaceholderText("YYYY-MM-DD")
   fireEvent.change(input, { target: { value: "2099-12-17" } })
   fireEvent.keyDown(input, { key: "Enter" })
   expect(input.isConnected).toBe(true)
   fireEvent.keyDown(input, { key: "Escape" })
-  fireEvent.click(button("Save"))
+  fireEvent.click(save)
   await waitFor(() => expect(close).toHaveBeenCalledOnce())
   expect(addPlan).toHaveBeenCalledWith(
     expect.objectContaining({ completed: true, onHold: false, date: getTodayKey(), time: "10:00", endTime: "11:00" }),
@@ -112,12 +114,23 @@ it("keeps the scheduled day when completing an existing plan early", async () =>
   expect(updatePlan.mock.calls[0][1]).toMatchObject({ date: record.date, completed: true })
 })
 
-it("allows offline plans and keeps reminder creation disabled", async () => {
+it("allows offline plans and reminder creation", async () => {
   markStartedOffline()
   const close = create()
-  expect(button("Reminder").hasAttribute("disabled")).toBe(true)
+  expect(button("Reminder").hasAttribute("disabled")).toBe(false)
   fireEvent.click(button("Save"))
   await waitFor(() => expect(close).toHaveBeenCalled())
   expect(addPlan).toHaveBeenCalledOnce()
   expect(addReminder).not.toHaveBeenCalled()
+})
+
+it("submits a new offline reminder and explains the notification limit", async () => {
+  markStartedOffline()
+  const close = create()
+  fireEvent.click(button("Reminder"))
+  expect(screen.getByText(/Notifications require/)).toBeTruthy()
+  fireEvent.click(button("Save"))
+  await waitFor(() => expect(close).toHaveBeenCalled())
+  expect(addReminder).toHaveBeenCalledWith(expect.objectContaining({ title: "Visit", time: "10:00" }))
+  expect(addPlan).not.toHaveBeenCalled()
 })

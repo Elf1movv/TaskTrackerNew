@@ -4,6 +4,7 @@ import { format } from "date-fns"
 import { Moon, Pencil, Plus, Sunrise, Trash2 } from "lucide-react"
 import { type SleepEntry, type SleepInput, useSleep } from "@/entities/sleep"
 import { useLanguage } from "@/shared/lib/i18n"
+import { OfflineNotice } from "@/shared/ui/offline-info"
 import { useIsOffline } from "@/shared/lib/pwa"
 import { Button } from "@/shared/ui/button"
 import { TrackerMoment } from "@/shared/ui/tracker-moment"
@@ -203,7 +204,7 @@ function EditSleep({
               )}
             </p>
           )}
-          {failed && error && <p role="alert">{error}</p>}
+          {offline && error ? <OfflineNotice>{error}</OfflineNotice> : failed && error && <p role="alert">{error}</p>}
           <Button disabled={busy || offline || invalid}>{t("Сохранить", "Save")}</Button>
         </form>
       </DialogContent>
@@ -282,14 +283,14 @@ export function SleepPage() {
           {t("Добавить сон", "Add sleep")}
         </Button>
       </div>
-      {error && (
+      {offline && error ? <OfflineNotice>{error}</OfflineNotice> : error ? (
         <div role="alert">
           {error}{" "}
           <Button variant="outline" disabled={busy} onClick={() => void refresh()}>
             {t("Повторить", "Retry")}
           </Button>
         </div>
-      )}
+      ) : null}
       {loading && !entries.length ? (
         <p>{t("Загрузка…", "Loading…")}</p>
       ) : (

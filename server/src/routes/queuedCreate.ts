@@ -4,21 +4,23 @@ import { z } from "zod"
 import { ownerTransaction } from "../lib/productLogic.js"
 import { instantField } from "../validation/dateTime.js"
 import { noteFields } from "../validation/productLogic.js"
+import { createReminderSchema } from "../validation/reminder.js"
 import { createTaskSchema } from "../validation/task.js"
 
 const envelope = z.object({ occurredAt: instantField, operationId: z.string().uuid(), item: z.unknown() }).strict()
 
-export function queuedCreate(kind: "task" | "note"): RequestHandler {
+export function queuedCreate(kind: "task" | "note" | "reminder"): RequestHandler {
   return async (req, res) => {
     const owner = req.userId
     if (req.get("X-Collection-Owner") !== owner) return void res.sendStatus(403)
     const parsed = envelope.safeParse(req.body)
     if (!parsed.success) return void res.sendStatus(400)
     const { occurredAt, operationId, item } = parsed.data
-    const input = kind === "task" ? createTaskSchema.strict().safeParse(item) : noteFields.strict().safeParse(item)
-    if (!input.success || input.data.completed || input.data.id !== operationId) return void res.sendStatus(400)
+    const input = kind === "reminder" ? createReminderSchema.strict().safeParse(item)
+      : kind === "task" ? createTaskSchema.strict().safeParse(item) : noteFields.strict().safeParse(item)
+    if (!input.success || (kind !== "reminder" && input.data.completed) || input.data.id !== operationId) return void res.sendStatus(400)
     const data = input.data
-    if ("completedAt" in data ? data.completedAt : data.archivedAt) return void res.sendStatus(400)
+    if (("completedAt" in data && data.completedAt) || ("archivedAt" in data && data.archivedAt)) return void res.sendStatus(400)
     const target = kind + ":create:" + data.id
     const digest = createHash("sha256").update(JSON.stringify([target, occurredAt, data])).digest("hex")
     const result = await ownerTransaction(owner, async tx => {
@@ -34,7 +36,11 @@ export function queuedCreate(kind: "task" | "note"): RequestHandler {
       const version = new Date()
       const stamp = { userId: owner, createdAt: occurredAt, updatedAt: version }
       let count: number
-      if ("priority" in data) {
+      if ("date" in data) {
+        count = (await tx.reminder.createMany({ data: [{
+          ...data, userId: owner, updatedAt: version, completedAt: data.completed ? version : null,
+        }], skipDuplicates: true })).count
+      } else if ("priority" in data) {
         const { _max } = await tx.task.aggregate({ where, _max: { order: true } })
         count = (await tx.task.createMany({ data: [{ ...data, ...stamp, order: (_max.order ?? -1) + 1 }], skipDuplicates: true })).count
       } else {

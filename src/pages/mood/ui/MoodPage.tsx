@@ -3,6 +3,7 @@ import { useLocation } from "react-router"
 import { Pencil, Trash2 } from "lucide-react"
 import { type MoodEntry, factorLabel, ratingLabel, useMood } from "@/entities/mood"
 import { useLanguage } from "@/shared/lib/i18n"
+import { OfflineNotice } from "@/shared/ui/offline-info"
 import { useIsOffline } from "@/shared/lib/pwa"
 import { Button } from "@/shared/ui/button"
 import { Checkbox } from "@/shared/ui/checkbox"
@@ -62,14 +63,14 @@ export function MoodPage() {
           {ru ? "Показывать на «Сегодня»" : "Show on Today"}
         </label>
       </div>
-      {error && !editing && (
+      {offline && error ? <OfflineNotice>{error}</OfflineNotice> : error && !editing ? (
         <div role="alert">
           {error}{" "}
           <Button variant="outline" disabled={loading || busy} onClick={() => void refresh()}>
             {ru ? "Повторить" : "Retry"}
           </Button>
         </div>
-      )}
+      ) : null}
       {loading && !loaded && <p>{ru ? "Загрузка…" : "Loading…"}</p>}
       {loaded && (
         <>
@@ -165,7 +166,7 @@ export function MoodPage() {
           <DialogContent className="max-h-[90dvh] overflow-y-auto">
             <DialogTitle>{ru ? "Изменить отметку" : "Edit mood"}</DialogTitle>
             <DialogDescription>{date(editing)}</DialogDescription>
-            {error && <p role="alert">{error}</p>}
+            {offline && error ? <OfflineNotice>{error}</OfflineNotice> : error && <p role="alert">{error}</p>}
             <MoodForm
               entry={editing}
               disabled={disabled}

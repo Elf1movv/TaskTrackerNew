@@ -4,7 +4,7 @@ import { Bell, BellRing, Plus } from "lucide-react"
 import { ReminderForm } from "@/features/reminder-form"
 import { type Reminder } from "@/entities/reminder"
 import { useLanguage, type TranslationKey } from "@/shared/lib/i18n"
-import { useIsOffline } from "@/shared/lib/pwa"
+import { AddIconButton } from "@/shared/ui/add-icon-button"
 import { Button } from "@/shared/ui/button"
 import { paginate, Pager } from "@/shared/ui/pager"
 import { ReminderRow } from "./components/ReminderRow"
@@ -32,7 +32,6 @@ export function ReminderSummary({
   const [editingReminderId, setEditingReminderId] = useState<string | null>(null)
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>("all")
   const { t } = useLanguage()
-  const offline = useIsOffline()
   const [requestedPage, setPage] = useState(1)
   const visibleReminders =
     priorityFilter === "critical" ? reminders.filter(r => r.priority === "critical") : reminders
@@ -52,15 +51,7 @@ export function ReminderSummary({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         {onAdd ? (
-          <button
-            type="button"
-            onClick={onAdd}
-            aria-label={t("reminders.addReminder")}
-            aria-expanded={isAdding}
-            className="size-11 ml-auto rounded-full bg-primary-soft text-primary flex items-center justify-center transition-colors hover:bg-primary/15"
-          >
-            <Plus size={16} />
-          </button>
+          <AddIconButton label={t("reminders.addReminder")} onClick={onAdd} expanded={isAdding} />
         ) : (
           <>
             <h2 className="flex items-center gap-2 text-lg font-bold">
@@ -70,7 +61,6 @@ export function ReminderSummary({
             <Button
               size="sm"
               variant="outline"
-              disabled={offline}
               aria-label={t("reminders.addReminder")}
               aria-expanded={isAdding}
               onClick={() => {

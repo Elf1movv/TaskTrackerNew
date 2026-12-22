@@ -365,7 +365,7 @@ function MobileTasksContent({
       >
         {dialogOpen && current && (
           <SheetContent
-            side="bottom"
+            side="center"
             aria-describedby={undefined}
             className={sheetClass}
             onOpenAutoFocus={event => {

@@ -1,13 +1,13 @@
 import { useCallback, useMemo, type ReactNode } from "react"
 import { generateId } from "@/shared/lib/id"
-import { usePersistedCollection } from "@/shared/lib/storage"
+import { useCompletions, usePersistedCollection } from "@/shared/lib/storage"
 import { reminderRepository } from "../api/reminderRepository"
 import { ReminderContext } from "./reminderContext"
 import type { Reminder } from "./reminder"
 
 export function ReminderProvider({ children }: { children: ReactNode }) {
   const {
-    items: reminders,
+    items: confirmed,
     isLoaded,
     isSynced,
     hasSnapshot,
@@ -18,11 +18,26 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
     remove,
   } = usePersistedCollection<Reminder>(reminderRepository, "reminder")
 
+  const queue = useCompletions()
+  const createQueued = queue?.createQueued
+  const rows = queue?.rows
+  const reminders = useMemo(() => {
+    const visible = new Map(confirmed.map(item => [item.id, item]))
+    for (const row of rows ?? []) {
+      const item = row.creation
+      if (row.kind !== "reminder" || !item || !("date" in item) || visible.has(item.id)) continue
+      visible.set(item.id, { ...item, updatedAt: row.occurredAt, completedAt: item.completed ? row.occurredAt : null })
+    }
+    return [...visible.values()]
+  }, [confirmed, rows])
+
   const addReminder = useCallback(
     (reminder: Omit<Reminder, "id" | "updatedAt" | "completedAt">) => {
-      return create({ ...reminder, id: generateId(), completedAt: null, updatedAt: new Date().toISOString() })
+      const id = generateId()
+      if (createQueued) return createQueued({ ...reminder, id })
+      return create({ ...reminder, id, completedAt: null, updatedAt: new Date().toISOString() })
     },
-    [create],
+    [create, createQueued],
   )
 
   const updateReminder = useCallback(

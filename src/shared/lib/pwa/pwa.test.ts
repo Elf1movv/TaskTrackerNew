@@ -70,3 +70,27 @@ describe("usePwaInstall — Android browsers that can't install (2026-11-15)", (
     expect(url.endsWith(";end")).toBe(true)
   })
 })
+
+it("updates the visible form area on keyboard resize, pan and initial focus", () => {
+  const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0 })
+  const style = document.documentElement.style
+  vi.stubGlobal("visualViewport", viewport)
+  try {
+    initPwa()
+    viewport.height = 340
+    viewport.offsetTop = 90
+    document.dispatchEvent(new Event("focusin"))
+    expect(style.getPropertyValue("--vv-height")).toBe("340px")
+    expect(style.getPropertyValue("--vv-top")).toBe("90px")
+    viewport.offsetTop = 110
+    viewport.dispatchEvent(new Event("scroll"))
+    expect(style.getPropertyValue("--vv-top")).toBe("110px")
+    viewport.height = 800
+    viewport.dispatchEvent(new Event("resize"))
+    expect(style.getPropertyValue("--vv-height")).toBe("800px")
+  } finally {
+    vi.unstubAllGlobals()
+    style.removeProperty("--vv-height")
+    style.removeProperty("--vv-top")
+  }
+})

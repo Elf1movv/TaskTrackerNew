@@ -1,3 +1,4 @@
+import { queuedCreate } from "./queuedCreate.js"
 import { Router } from "express"
 import { db } from "../db.js"
 import { requireAuth } from "../middleware/requireAuth.js"
@@ -6,6 +7,7 @@ import { createReminderSchema, updateReminderSchema } from "../validation/remind
 export const remindersRouter = Router()
 
 remindersRouter.use(requireAuth)
+remindersRouter.post("/queued", queuedCreate("reminder"))
 
 interface ClientReminder {
   id: string

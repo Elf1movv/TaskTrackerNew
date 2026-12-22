@@ -31,7 +31,7 @@ const VISIBLE_CHECK_EVERY_MS = 30000
 
 let checkTimer: ReturnType<typeof setTimeout> | undefined
 let attempt = 0
-let checking = false
+let checking: Promise<boolean> | undefined
 let lastCheck = 0
 
 // A failed request that means "no network" (fetch can't connect, or our own
@@ -82,9 +82,12 @@ function backOnline() {
 
 // Asks the server once. Used by the timer, the strip's "Retry" button and the
 // return-to-screen check.
-export async function checkConnection(): Promise<boolean> {
-  if (checking) return false
-  checking = true
+export function checkConnection(): Promise<boolean> {
+  checking ??= probeConnection().finally(() => { checking = undefined })
+  return checking
+}
+
+async function probeConnection(): Promise<boolean> {
   lastCheck = Date.now()
   try {
     const res = await fetch("/api/health", {
@@ -99,8 +102,6 @@ export async function checkConnection(): Promise<boolean> {
   } catch {
     goOffline()
     return false
-  } finally {
-    checking = false
   }
 }
 

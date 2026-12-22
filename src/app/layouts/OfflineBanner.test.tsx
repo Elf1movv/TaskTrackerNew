@@ -326,3 +326,16 @@ it("restores a move and resize together and resolves the whole calendar interval
     base: { schedule: desktop }, local: { schedule: { ...schedule, date: "2026-12-23", endTime: "10:30", durationMinutes: 90 } },
   })
 })
+
+it("keeps details collapsed and reports a failed retry even on immediate failure", async () => {
+  markStartedOffline()
+  send.mockResolvedValue(new Response(null, { status: 503 }))
+  open()
+  expect(screen.queryByText(/Можно создавать напоминания/)).toBeNull()
+  await press("Повторить")
+  expect(screen.getByRole("button", { name: "Проверяем…" }).hasAttribute("disabled")).toBe(true)
+  await screen.findByText(/Связи пока нет/)
+  expect(send).toHaveBeenCalledTimes(1)
+  await press("Что доступно без сети")
+  expect(await screen.findByText(/Можно создавать напоминания/)).toBeTruthy()
+})

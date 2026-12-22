@@ -48,7 +48,7 @@ export function useCompletionQueue(owner: string) {
     if (typeof BroadcastChannel !== "undefined") {
       channel.current = new BroadcastChannel(channelName)
       channel.current.onmessage = ({ data }) => {
-        if (data?.owner === owner && ["habit", "task", "note", "plan"].includes(data.saved))
+        if (data?.owner === owner && ["habit", "task", "note", "plan", "reminder"].includes(data.saved))
           window.dispatchEvent(new CustomEvent("collection-invalidated", { detail: [data.saved] }))
         void transact()
       }
@@ -161,7 +161,7 @@ export function useCompletionQueue(owner: string) {
     if (stopping.current || owner !== collectionOwner()) return false
     const now = new Date().toISOString()
     const operation: Completion = {
-      owner, kind: "priority" in creation ? "task" : "note", id: creation.id, creation,
+      owner, kind: "date" in creation ? "reminder" : "priority" in creation ? "task" : "note", id: creation.id, creation,
       operationId: creation.id, occurredAt: now, expectedUpdatedAt: now, completed: false,
     }
     const saved = await transact(list => list.some(row => row.operationId === operation.operationId)
