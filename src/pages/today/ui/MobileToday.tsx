@@ -87,7 +87,7 @@ function MobileTodayBlock({
         <Icon size={16} className="shrink-0 text-primary" aria-hidden="true" />
         <h2 className="min-w-0 flex-1 py-1 text-sm font-bold [overflow-wrap:anywhere]">{title}</h2>
         {block === "notes" && <NoteSavedStatus noteId={savedNoteId ?? null} />}
-        {onAddNote && <AddIconButton label={t("notes.add")} onClick={onAddNote} />}
+        {onAddNote && <AddIconButton compact label={t("notes.add")} onClick={onAddNote} />}
         {badge && <span className="text-meta text-muted-foreground">{badge}</span>}
         <Button
           type="button"

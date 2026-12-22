@@ -34,7 +34,10 @@ it.each([["notes", "Добавить заметку"], ["focus", "Добавит
     markStartedOffline()
     render(<LanguageProvider><MobileToday /></LanguageProvider>)
     const card = document.querySelector<HTMLElement>(`[data-today-block="${block}"]`)!
-    fireEvent.click(within(card).getByRole("button", { name }))
+    const add = within(card).getByRole("button", { name })
+    expect(add.classList.contains("size-11")).toBe(true)
+    expect(add.classList.contains("bg-clip-content")).toBe(block === "notes")
+    fireEvent.click(add)
     const dialog = await screen.findByRole("dialog", { name })
     expect(within(dialog).getAllByRole("textbox").length).toBeGreaterThan(0)
     if (block === "focus") expect(within(dialog).getByText(/после синхронизации/)).toBeTruthy()
