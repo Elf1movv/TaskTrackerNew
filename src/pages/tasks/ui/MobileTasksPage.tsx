@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronLeft,
   Ellipsis,
+  FolderInput,
   Layers,
   Pencil,
   Plus,
@@ -42,7 +43,7 @@ const sheetClass =
 const confirmClass =
   "top-auto bottom-0 left-0 max-w-none sm:max-w-none translate-x-0 translate-y-0 rounded-t-2xl rounded-b-none pb-[max(1.25rem,env(safe-area-inset-bottom))] data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100 [&_[data-slot=alert-dialog-header]]:text-left [&_[data-slot=alert-dialog-footer]]:grid [&_[data-slot=alert-dialog-footer]]:grid-cols-2"
 
-type Surface = { kind: "new" | "categories" } | { kind: "view" | "menu" | "edit"; id: string } | { kind: "delete"; id: string; target: DeleteTarget }
+type Surface = { kind: "new" | "categories" } | { kind: "view" | "menu" | "edit" | "changeCategory"; id: string } | { kind: "delete"; id: string; target: DeleteTarget }
 
 function MobileTasksContent({
   category,
@@ -381,14 +382,17 @@ function MobileTasksContent({
                   ? t("tasks.manageCategories")
                   : current.kind === "edit"
                     ? t("tasks.editTitle")
-                    : currentTask?.title}
+                    : current.kind === "changeCategory"
+                      ? t("tasks.changeCategory")
+                      : currentTask?.title}
             </SheetTitle>
             {current.kind === "categories" ? (
               <CategoryChips value="all" onChange={() => undefined} manageOnly />
-            ) : current.kind === "new" || current.kind === "edit" ? (
+            ) : current.kind === "new" || current.kind === "edit" || current.kind === "changeCategory" ? (
               <TaskForm
                 key={currentTask?.id ?? "new:" + (category?.name ?? "")}
                 task={currentTask}
+                categoryOnly={current.kind === "changeCategory"}
                 lockedCategory={category?.name}
                 embedded
                 confirmedSave
@@ -415,6 +419,15 @@ function MobileTasksContent({
                   >
                     <Pencil size={15} />
                     {t("tasks.edit")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={pending}
+                    onClick={() => setSurface({ kind: "changeCategory", id: currentTask.id })}
+                  >
+                    <FolderInput size={15} />
+                    {t("tasks.changeCategory")}
                   </Button>
                   <AddToMatrixButton
                     kind="task"

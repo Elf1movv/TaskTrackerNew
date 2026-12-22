@@ -1,4 +1,4 @@
-import { Pencil } from "lucide-react"
+import { FolderInput, Pencil } from "lucide-react"
 import { resolveCategoryColor, useCategories } from "@/entities/category"
 import { DeleteTaskButton } from "@/features/delete-task"
 import { AddToMatrixButton } from "@/entities/matrix"
@@ -14,12 +14,14 @@ export function TaskRow({
   sortable = false,
   readOnly,
   onOpen,
+  onChangeCategory,
 }: {
   task: Task
   showCategory: boolean
   sortable?: boolean
   readOnly: boolean
   onOpen: () => void
+  onChangeCategory: () => void
 }) {
   const { categories } = useCategories()
   const { t, language } = useLanguage()
@@ -79,6 +81,15 @@ export function TaskRow({
         <PriorityDot priority={task.priority} size={15} aria-hidden />
       </span>
       <div className="flex shrink-0 items-center gap-0.5">
+        <button
+          type="button"
+          onClick={onChangeCategory}
+          aria-label={t("tasks.changeCategory") + " · " + task.title}
+          title={t("tasks.changeCategory")}
+          className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-fill hover:text-foreground"
+        >
+          <FolderInput size={15} aria-hidden />
+        </button>
         {!readOnly && <AddToMatrixButton kind="task" id={task.id} completed={task.completed} />}
         {sortable ? (
           <PointerSortHandle label={t("tasks.move") + " · " + task.title} disabled={!draggable} />
