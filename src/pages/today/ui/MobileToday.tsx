@@ -139,7 +139,7 @@ export function MobileToday({
   const [savedNoteId, confirmNote] = useNoteConfirmation()
   const reminderCount = summarizeReminders(reminders).total
   const [defaultMode, setDefaultMode] = useState<TodayFocusMode>()
-  if (!defaultMode && remindersLoaded) setDefaultMode(reminderCount > 0 ? "reminders" : "goals")
+  if (!defaultMode && remindersLoaded && reminderCount > 0) setDefaultMode("reminders")
   const mode = layout.focusMode ?? defaultMode ?? "goals"
   const firstOpen = visible.find(block => block !== "sleep" && block !== "mood" && isOpen(block))
   const addKind =
@@ -216,7 +216,7 @@ export function MobileToday({
         {mode === "goals" ? (
           <GoalProgressSummary goals={goals} embedded />
         ) : (
-          <ReminderSummary reminders={reminders} embedded />
+          <ReminderSummary reminders={reminders} isLoaded={remindersLoaded} embedded />
         )}
       </>
     )
@@ -227,7 +227,9 @@ export function MobileToday({
     mood: t("nav.mood"),
     sleep: t("nav.sleep"),
     notes: t("notes.title"),
-    focus: t(mode === "goals" ? "goalProgress.title" : "reminderSummary.title"),
+    focus: !isOpen("focus") && mode === "goals"
+      ? `${t("nav.goals")} / ${t("reminderSummary.title")}`
+      : t(mode === "goals" ? "goalProgress.title" : "reminderSummary.title"),
     habits: t("habits.sectionLabel"),
   }
   const icons = {
