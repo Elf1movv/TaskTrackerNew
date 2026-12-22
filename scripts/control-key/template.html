@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__HASH__'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ключ резервных копий · MyTracker</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5fa;color:#192641;font:16px/1.5 system-ui,sans-serif}
+main{width:min(100%,36rem);margin:auto;padding:28px 16px 70px}
+header{color:#315594;font-weight:700}h1{font-size:27px;line-height:1.2}h2{font-size:19px;margin:0 0 12px}
+section{padding:18px;border:1px solid #dfe4ef;border-radius:16px;background:white;margin:14px 0}
+fieldset{min-width:0;border:0;margin:0;padding:0}label{display:block;font-weight:600;margin:12px 0}
+input,textarea,button,a{display:block;width:100%;margin-top:7px;padding:12px;font:inherit;border:1px solid #b9c5d8;border-radius:10px}
+button,a{background:#264c91;color:white;font-weight:600;text-align:center;text-decoration:none;cursor:pointer}
+button:disabled{opacity:.55}#clear{background:transparent;color:#264c91}#status{position:sticky;bottom:0;background:#e6eefb;border-radius:10px;color:#183870;padding:12px}#status:empty{display:none}
+small{display:block;color:#495c7b}textarea{font:14px monospace;overflow-wrap:anywhere}
+</style></head>
+<body><main><header>MyTracker · Control</header>
+<h1>Ключ резервных копий</h1>
+<p>Только для личного устройства. Перед вводом пароля включите авиарежим и отключите Wi-Fi. До закрытия страницы оставайтесь без сети.</p>
+<noscript>Для работы нужен JavaScript.</noscript>
+<fieldset id="fields" disabled>
+<section id="start"><h2>Создать новый ключ</h2>
+<small>Если файл уже есть, перейдите к проверке ниже. Новый ключ не откроет старые архивы.</small>
+<p>Выберите уникальную фразу из нескольких случайных слов. Для восстановления понадобятся и файл, и пароль. Храните их раздельно.</p>
+<label>Пароль<input id="pass" type="password" autocomplete="new-password" minlength="16"></label>
+<label>Повторите пароль<input id="confirm" type="password" autocomplete="new-password"></label>
+<button id="create">Создать защищённый файл</button></section>
+<section id="saved" hidden><h2>Сохранить файл ключа</h2>
+<p>Выберите «Файлы» → «На моём iPhone». Не отправляйте файл в чат или боту.</p>
+<a id="download" download>Сохранить файл .key.age</a></section>
+<section><h2>Проверить сохранённый ключ</h2>
+<label>Файл .key.age<input type="file" id="file"></label>
+<label>Пароль к файлу<input type="password" id="unlock" autocomplete="off"></label>
+<button id="verify">Открыть и проверить</button></section>
+<section id="result" hidden><h2>Открытый ключ для сервера</h2>
+<p>Эта строка позволяет зашифровать копию. Сохраните резервный экземпляр файла ключа перед настройкой сервера.</p>
+<textarea id="public" rows="3" readonly aria-label="Открытый ключ"></textarea>
+<button id="copy">Скопировать открытый ключ</button></section>
+<button id="clear">Очистить поля</button>
+</fieldset><p role="status" id="status"></p>
+<small>Закройте страницу перед подключением к сети. Токен Telegram здесь не нужен.</small>
+</main><script>__SCRIPT__</script></body></html>

@@ -1,0 +1,46 @@
+name: Control browser key test
+on:
+  push:
+    branches: [control-key-check]
+permissions: {}
+jobs:
+  test:
+    if: github.event.created && !github.event.deleted && github.run_attempt == 1 && github.repository == 'Elf1movv/TaskTrackerNew'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Fetch exact public revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone -q --depth=1 --filter=blob:none --no-checkout --single-branch --branch control-key-check https://github.com/Elf1movv/TaskTrackerNew.git .
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git checkout HEAD -- scripts/control-key scripts/prepare-control-age.sh
+          nodebin=$(find "$RUNNER_TOOL_CACHE/node" -path '*/x64/bin/node' -type f | sort -V | tail -1)
+          test -x "$nodebin"
+          dirname "$nodebin" >> "$GITHUB_PATH"
+      - name: Verify age and install temporary testing tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -m 700 "$RUNNER_TEMP/age-check"
+          RUNNER_TEMP="$RUNNER_TEMP/age-check" bash scripts/prepare-control-age.sh "$(uname -m)"
+          bins=("$RUNNER_TEMP"/age-check/control-age.*/age)
+          test "${#bins[@]}" = 1
+          echo "AGE_BINARY=${bins[0]}" >> "$GITHUB_ENV"
+          cd scripts/control-key
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm install --prefix . --ignore-scripts --no-save --no-audit --no-fund playwright@1.56.1 typescript@5.6.3
+          ./node_modules/.bin/playwright install --with-deps webkit
+          cp node_modules/typescript/lib/typescript.js compiler.cjs
+      - name: Build and verify exact offline page
+        working-directory: scripts/control-key
+        shell: bash
+        run: |
+          set -euo pipefail
+          node build.mjs --isolated
+          node verify.mjs
+          echo "15878be6715f7267a61a99cc0cce5c60b04863aecde12bb214caa184bedcec9e  control-key.html" | sha256sum --check
+      - name: Exercise browser and CLI on disposable data only
+        working-directory: scripts/control-key
+        run: node check-webkit.mjs
