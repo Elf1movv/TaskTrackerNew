@@ -54,6 +54,7 @@ afterEach(() => {
   cleanup()
   Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView")
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
   vi.useRealTimers()
   localStorage.clear()
 })
@@ -78,6 +79,7 @@ const preset = {
   autoWork: false,
   quotes: true,
 }
+const frequencies: number[] = []
 const tone = vi.fn()
 function setup(active = false) {
   const timer = {
@@ -101,6 +103,7 @@ function setup(active = false) {
   let version = 0
   const commands: Action[] = []
   tone.mockClear()
+  frequencies.length = 0
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -115,7 +118,10 @@ function setup(active = false) {
       state = "running"
       currentTime = 0
       close = async () => {}
-      createOscillator = () => ({ frequency: {}, connect: vi.fn(), start: tone, stop: vi.fn() })
+      createOscillator = () => {
+        const frequency = { value: 0 }
+        return { frequency, connect: vi.fn(), start: () => { frequencies.push(frequency.value); tone() }, stop: vi.fn() }
+      }
       createGain = () => ({
         gain: {
           setValueAtTime: vi.fn(),
@@ -347,4 +353,55 @@ it("starts a linked step from the matrix", async () => {
   await act(async () => openPomodoro(target))
   await click("Start focus")
   expect(commands[0]).toMatchObject(target)
+})
+
+it.each([
+  { rest: false, cycle: 1, notes: [659.25, 523.25, 392] },
+  { rest: true, cycle: 1, notes: [392, 523.25, 659.25, 784] },
+  { rest: false, cycle: 4, notes: [784, 659.25, 523.25] },
+])("sounds once at the deadline for rest=$rest cycle=$cycle", async ({ rest, cycle, notes }) => {
+  const { state } = setup(true)
+  const timer = state.timer!
+  Object.assign(timer, { rest, cycle })
+  render(view("/today"))
+  await screen.findByRole("button", { name: /Pomodoro ·/ })
+  fireEvent.pointerDown(window)
+  vi.spyOn(Date, "now").mockReturnValue(timer.end! + 200)
+  state.timer = { ...timer, waiting: true, remaining: 0, end: null }
+  await act(async () => { document.dispatchEvent(new Event("visibilitychange")) })
+  await act(async () => { fireEvent.focus(window) })
+  expect(frequencies).toEqual(notes)
+})
+
+it.each([
+  { delay: 100, sound: true, count: 3 },
+  { delay: 6000, sound: true, count: 0 },
+  { delay: 100, sound: false, count: 0 },
+])("handles a server transition before the tick at +$delay ms with sound=$sound", async ({ delay, sound, count }) => {
+  const { state } = setup(true)
+  state.sound = sound
+  const timer = state.timer!
+  render(view("/today"))
+  await screen.findByRole("button", { name: /Pomodoro ·/ })
+  fireEvent.pointerDown(window)
+  vi.spyOn(Date, "now").mockReturnValue(timer.end! + delay)
+  state.timer = { ...timer, id: "b", rest: true, planned: 300000, remaining: 300000, end: timer.end! + 300000 }
+  await act(async () => { fireEvent.focus(window) })
+  await act(async () => { fireEvent.focus(window) })
+  expect(tone).toHaveBeenCalledTimes(count)
+})
+
+it.each([
+  { rest: false, button: "Start break", notes: [659.25, 523.25, 392] },
+  { rest: true, button: "Start next focus", notes: [392, 523.25, 659.25, 784] },
+])("plays the transition after confirming $button", async ({ rest, button, notes }) => {
+  const { state, commands } = setup(true)
+  Object.assign(state.timer!, { rest, end: null, remaining: 0, waiting: true })
+  render(view("/today"))
+  await screen.findByRole("button", { name: /Pomodoro ·/ })
+  await click(/Pomodoro ·/)
+  expect(tone).not.toHaveBeenCalled()
+  await click(button)
+  expect(commands).toContainEqual({ type: "next" })
+  expect(frequencies).toEqual(notes)
 })

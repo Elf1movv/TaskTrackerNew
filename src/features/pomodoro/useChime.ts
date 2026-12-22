@@ -5,23 +5,27 @@ const cues = {
   pause: [440],
   resume: [659.25],
   stop: [523.25, 392],
+  rest: [659.25, 523.25, 392],
+  focus: [392, 523.25, 659.25, 784],
   finish: [784, 659.25, 523.25],
 } as const
 type Cue = keyof typeof cues
+export type IntervalCue = "rest" | "focus" | "finish"
 function play(audio: AudioContext, kind: Cue) {
   const base = audio.currentTime + 0.02
   cues[kind].forEach((frequency, i) => {
-    const at = base + i * (kind === "finish" ? 0.2 : 0.14)
+    const at = base + i * (kind === "rest" ? 0.28 : kind === "focus" ? 0.17 : kind === "finish" ? 0.2 : 0.14)
+    const decay = kind === "rest" || kind === "focus" ? 0.95 : 0.48
     const tone = audio.createOscillator(),
       gain = audio.createGain()
     tone.frequency.value = frequency
     gain.gain.setValueAtTime(0, at)
     gain.gain.linearRampToValueAtTime(kind === "pause" || kind === "resume" ? 0.12 : 0.22, at + 0.015)
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.48)
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + decay)
     tone.connect(gain)
     gain.connect(audio.destination)
     tone.start(at)
-    tone.stop(at + 0.5)
+    tone.stop(at + decay + 0.02)
   })
 }
 
@@ -57,7 +61,7 @@ export function useChime() {
     },
     [unlock],
   )
-  const finish = useCallback((id: string) => {
+  const finish = useCallback((id: string, kind: IntervalCue) => {
     const audio = context.current
     if (!audio || audio.state !== "running") {
       setBlocked(true)
@@ -65,7 +69,7 @@ export function useChime() {
     }
     const signal = () => {
       try {
-        play(audio, "finish")
+        play(audio, kind)
       } catch {
         setBlocked(true)
       }

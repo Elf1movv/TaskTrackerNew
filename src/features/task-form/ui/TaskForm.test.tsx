@@ -86,6 +86,35 @@ describe("Task deadline", () => {
     expect(saveTask).toHaveBeenCalledWith(expect.objectContaining({ title: "Edited" }), existing.id, undefined)
   })
 
+  it("separates drafts by category and retries only the original creation after disconnection", async () => {
+    const done = vi.fn()
+    const open = (category: string) => render(
+      <TaskForm embedded confirmedSave lockedCategory={category} onDone={done} />, { wrapper: LanguageProvider },
+    )
+    saveTask.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    const work = open("Work")
+    fireEvent.change(screen.getByPlaceholderText("What needs to be done?"), { target: { value: "Trip" } })
+    fireEvent.change(screen.getByPlaceholderText("Description (optional)"), { target: { value: "Tickets" } })
+    fireEvent.click(screen.getByRole("button", { name: "Add task" }))
+    await screen.findByRole("alert")
+    work.unmount()
+    const home = open("Home")
+    expect(screen.queryByDisplayValue("Trip")).toBeNull()
+    fireEvent.change(screen.getByPlaceholderText("What needs to be done?"), { target: { value: "Dinner" } })
+    home.unmount()
+    const restored = open("Work")
+    expect(screen.getByDisplayValue("Trip")).toBeTruthy()
+    expect(screen.getByDisplayValue("Tickets")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Add task" }))
+    await waitFor(() => expect(done).toHaveBeenCalledOnce())
+    expect(saveTask.mock.calls[1]).toEqual(saveTask.mock.calls[0])
+    expect(saveTask.mock.calls[1][0].category).toBe("Work")
+    expect(newTaskDrafts.has("Work")).toBe(false)
+    restored.unmount()
+    open("Home")
+    expect(screen.getByDisplayValue("Dinner")).toBeTruthy()
+  })
+
   it("discards a new draft on explicit cancellation", () => {
     render(<TaskForm confirmedSave onDone={() => {}} />, { wrapper: LanguageProvider })
     fireEvent.change(screen.getByPlaceholderText("What needs to be done?"), { target: { value: "Private" } })

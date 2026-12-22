@@ -8,12 +8,17 @@ import { Select, SelectTrigger, SelectValue, SelectItem, SelectContent } from "@
 import { Button } from "@/shared/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/shared/ui/dialog"
 import { Statistics } from "./Statistics"
-import { useChime } from "./useChime"
+import { useChime, type IntervalCue } from "./useChime"
 import { usePomodoro } from "./usePomodoro"
-import { scenarioName, left, sections, type Target, type Action, type Scenario } from "./timer"
+import { scenarioName, left, sections, type Target, type Action, type Interval, type Scenario } from "./timer"
 import { ScenarioForm } from "./ScenarioForm"
 import { TomatoClock } from "./TomatoClock"
 import { breakMessage } from "./messages"
+
+function endingCue(timer: Interval): IntervalCue {
+  if (timer.rest) return "focus"
+  return timer.cycle === timer.scenario.cycles ? "finish" : "rest"
+}
 
 function TimerSelect({
   label,
@@ -75,6 +80,7 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
   const end = timer?.end
   const timerId = timer?.id
   const running = !!end
+  const previous = useRef<typeof timer>(undefined)
 
   // After a reload, the next user gesture can unlock audio even on a different screen.
   useEffect(() => {
@@ -91,17 +97,29 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
   }, [running, sound, unlock, timerId])
 
   useEffect(() => {
-    if (!end || !timerId) return
+    function notify(id: string, deadline: number, kind: IntervalCue, time: number) {
+      if (notified.current === id || time < deadline) return false
+      notified.current = id
+      if (sound && time - deadline < 5000) finish(id, kind)
+      return true
+    }
+    // A server refresh can replace the interval before the local timeout fires.
+    const prior = previous.current
+    previous.current = timer
+    if (prior?.end && timer && (
+      (timer.id === prior.id && timer.waiting) ||
+      (timer.id !== prior.id && timer.rest !== prior.rest && timer.end === prior.end + timer.planned)
+    )) {
+      notify(prior.id, prior.end, endingCue(prior), Date.now() + offset)
+    }
+    if (!end || !timerId || !timer) return
+    const intervalCue = endingCue(timer)
     function tick() {
       const time = Date.now() + offset
       setNow(time)
       if (time < end!) return
       window.clearInterval(id)
-      if (notified.current !== timerId) {
-        notified.current = timerId!
-        if (sound && time - end! < 5000) finish(timerId!)
-      }
-      void refresh()
+      if (notify(timerId!, end!, intervalCue, time)) void refresh()
     }
     const id = window.setInterval(tick, 1000)
     const deadline = window.setTimeout(tick, Math.max(0, end - Date.now() - offset))
@@ -112,7 +130,7 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
       window.clearTimeout(deadline)
       document.removeEventListener("visibilitychange", tick)
     }
-  }, [end, timerId, offset, sound, finish, refresh])
+  }, [timer, end, timerId, offset, sound, finish, refresh])
 
   function show(request?: Target) {
     if (sound && timer) void unlock()
@@ -155,7 +173,8 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
     const ok = await send(action)
     if (!ok) return
     if (sound) {
-      if (action.type === "start" || action.type === "next") void cue("start")
+      if (action.type === "start") void cue("start")
+      if (action.type === "next") void cue(timer?.rest ? "focus" : "rest")
       if (action.type === "pause" || action.type === "resume") void cue(action.type)
       if (action.type === "stop" && remaining > 0) void cue("stop")
     }
