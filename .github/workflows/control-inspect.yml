@@ -1,0 +1,63 @@
+name: Control metadata only
+on:
+  push:
+    branches: [control-inspect-once]
+permissions: {}
+jobs:
+  inspect:
+    if: github.event.created && !github.event.deleted && github.ref == 'refs/heads/control-inspect-once' && github.repository == 'Elf1movv/TaskTrackerNew'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check backup prerequisites
+        shell: bash
+        env:
+          DEPLOY_KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+          LOGIN: ${{ secrets.VPS_USER }}
+        run: |
+          set -euo pipefail
+          test "$HOST" = 185.65.202.121
+          test "$LOGIN" = deploy
+          test -n "$DEPLOY_KEY"
+          umask 077
+          dir=$(mktemp -d "$RUNNER_TEMP/production.XXXXXXXX")
+          trap 'rm -f "$dir/key" "$dir/known_hosts"; rmdir "$dir"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$dir/key"
+          unset DEPLOY_KEY
+          echo '185.65.202.121 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINbfW5BPZ8cmRm/Tl+TThvXCZFgBPc/+s6a8iLogMSEZ' > "$dir/known_hosts"
+          ssh -F /dev/null -i "$dir/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+            -o "UserKnownHostsFile=$dir/known_hosts" -o GlobalKnownHostsFile=none \
+            -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+            -T -o ClearAllForwardings=yes -o ForwardAgent=no -o UpdateHostKeys=no \
+            "$LOGIN@$HOST" 'env -i PATH=/usr/bin:/bin LC_ALL=C bash --noprofile --norc -s' 2>/dev/null <<'REMOTE' | awk '/^(node22|age|script|cron03|cron_active|utc|space|archive|private|recent|size|within_hour)=yes$/{seen[$1]=1} END{split("node22 age script cron03 cron_active utc space archive private recent size within_hour",keys," ");for(i in keys)print keys[i], ((keys[i]"=yes") in seen ? "yes":"unconfirmed")}'
+          set -eu
+          test "$(id -un)" = deploy
+          test "$(realpath /home/deploy)" = /home/deploy
+          if [[ -x /usr/bin/node && $(/usr/bin/node --version) =~ ^v(2[2-9]|[3-9][0-9])\. ]]; then echo node22=yes; fi
+          if [[ -x /usr/bin/age ]]; then echo age=yes; fi
+          f=/home/deploy/backup-db.sh
+          if [[ ! -L $f && -f $f && -O $f && -r $f && -w $f ]]; then echo script=yes; fi
+          if crontab -l | grep -Eq '^0[[:space:]]+3[[:space:]]+\*[[:space:]]+\*[[:space:]]+\*[[:space:]]+(/bin/bash[[:space:]]+)?/home/deploy/backup-db\.sh([[:space:]]|$)'; then echo cron03=yes; fi
+          if systemctl is-active --quiet cron; then echo cron_active=yes; fi
+          if [[ $(date +%z) = +0000 ]]; then echo utc=yes; fi
+          d=/home/deploy/backups
+          [[ ! -L $d && -d $d && -r $d && -x $d ]] || exit 0
+          if df -Pk "$d" | awk 'NR==2 && $4>=1048576{ok=1} END{exit !ok}'; then echo space=yes; fi
+          latest=0
+          for f in "$d"/tasktracker_*.sql.gz; do
+            [[ ! -L $f && -f $f && ${f##*/} =~ ^tasktracker_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}\.sql\.gz$ ]] || continue
+            t=$(stat -c %Y "$f")
+            if (( t > latest )); then latest=$t; newest=$f; fi
+          done
+          (( latest > 0 )) || exit 0
+          echo archive=yes
+          mode=$(stat -c %a "$newest")
+          if [[ -O $newest && -r $newest && $mode == *00 ]]; then echo private=yes; fi
+          elapsed=$(( $(date +%s) - latest ))
+          if (( elapsed >= 0 && elapsed < 90000 )); then echo recent=yes; fi
+          if (( elapsed >= 0 && elapsed < 3600 )); then echo within_hour=yes; fi
+          bytes=$(stat -c %s "$newest")
+          if (( bytes > 0 && bytes <= 48000000 )); then echo size=yes; fi
+          REMOTE
