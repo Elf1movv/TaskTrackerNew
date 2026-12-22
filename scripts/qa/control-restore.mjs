@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { mkdtempSync, rmSync } from "node:fs"
 import { gzipSync, gunzipSync } from "node:zlib"
-import { deliver } from "../telegram-backup.mjs"
+import { ageBinary, deliver } from "../telegram-backup.mjs"
 
 assert(process.platform === "linux" && process.getuid() !== 0)
 process.umask(0o077)
@@ -33,6 +33,7 @@ try {
   const dump = gzipSync(run("pg_dump", ["--no-owner", "--no-privileges", "fixture"]))
   for (const key of ["key", "wrong"]) run("age-keygen", ["-o", key])
   const recipient = run("age-keygen", ["-y", "key"]).toString().trim()
+  assert.equal(recipient.startsWith("age1pq1") && recipient.length === 1959, true)
   const chat = { type: "private", id: 1 }
   let uploaded
   async function transport(method, fields) {
@@ -43,8 +44,11 @@ try {
     return { chat, document: { file_size: uploaded.length } }
   }
   const opts = { chatId: 1, recipient }
+  const badRecipient = recipient.slice(0, -1) + (recipient.endsWith("q") ? "p" : "q")
+  await assert.rejects(deliver({ ...opts, recipient: badRecipient }, dump, "fixture.sql.gz", assert.fail),
+    /age encryption failed/)
   await deliver(opts, dump, "fixture.sql.gz", transport)
-  const decrypt = (key, bytes) => run("/usr/bin/age", ["-d", "-i", key], bytes)
+  const decrypt = (key, bytes) => run(ageBinary, ["-d", "-i", key], bytes)
   const damaged = Buffer.from(uploaded)
   damaged[damaged.length - 1] ^= 1
   assert.throws(() => decrypt("wrong", uploaded))

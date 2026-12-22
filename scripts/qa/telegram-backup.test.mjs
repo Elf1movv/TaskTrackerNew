@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { gzipSync } from "node:zlib"
-import { deliver, readArchive } from "../telegram-backup.mjs"
+import { ageBinary, deliver, readArchive } from "../telegram-backup.mjs"
 
 const options = { chatId: 123, recipient: "age1" + "a".repeat(58) }
 const archive = gzipSync("-- PostgreSQL database dump\nSELECT 1;\n-- PostgreSQL database dump complete\n")
@@ -75,4 +75,25 @@ test("a missing delivery acknowledgement fails the job", async () => {
     ),
     /Delivery unconfirmed/,
   )
+})
+
+test("accepts the age 1.4 recipient format before mocked encryption and rejects malformed addresses", async () => {
+  assert.equal(ageBinary, "/home/deploy/mytracker-age-v1.4.0/age")
+  const recipient = "age1pq1" + "q".repeat(1952)
+  const chat = { type: "private", id: options.chatId }
+  let encrypted = false
+  await deliver({ ...options, recipient }, archive, "fixture", async method => {
+    assert.equal(encrypted, true)
+    return method === "getChat" ? chat : { chat, document: { file_size: mockCipher.length } }
+  }, (data, address) => {
+    assert.equal(address, recipient)
+    assert.equal(data, archive)
+    encrypted = true
+    return mockCipher
+  })
+  for (const invalid of [recipient.slice(1), recipient.slice(0, -1), recipient + "q",
+    recipient.slice(0, -1) + "b", "age1pq1" + "q".repeat(55), recipient + "\n", "AGE-SECRET-KEY-TEST"]) {
+    await assert.rejects(deliver({ ...options, recipient: invalid }, archive, "fixture",
+      assert.fail, assert.fail), /invalid age public key/)
+  }
 })

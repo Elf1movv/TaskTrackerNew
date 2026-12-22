@@ -77,8 +77,13 @@ export function readArchive(path, now = Date.now()) {
   return readFileSync(path)
 }
 
+export const ageBinary = "/home/deploy/mytracker-age-v1.4.0/age"
+
+// Reject other recipient types before spawning age. The CLI verifies the key and checksum.
+const recipientPattern = /^age1(?:[023456789acdefghjklmnpqrstuvwxyz]{58}|pq1[023456789acdefghjklmnpqrstuvwxyz]{1952})$/
+
 function encrypt(data, recipient) {
-  const result = spawnSync("/usr/bin/age", ["-r", recipient], {
+  const result = spawnSync(ageBinary, ["-r", recipient], {
     input: data,
     maxBuffer: limit + 1,
     timeout: 60000,
@@ -90,7 +95,7 @@ function encrypt(data, recipient) {
 export async function deliver({ chatId, recipient }, data, filename, call, seal = encrypt) {
   check(Number.isSafeInteger(chatId) && chatId > 0, "A fixed private chat ID is required.")
   check(
-    typeof recipient === "string" && /^age1[a-z0-9]{58}$/.test(recipient),
+    typeof recipient === "string" && recipientPattern.test(recipient),
     "Missing or invalid age public key.",
   )
   check(data.length > 0 && data.length <= limit, "Invalid backup size.")

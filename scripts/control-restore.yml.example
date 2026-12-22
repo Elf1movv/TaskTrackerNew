@@ -1,7 +1,7 @@
-name: Control synthetic restore
+name: Control age 1.4 synthetic restore
 on:
   push:
-    branches: [control-restore-once]
+    branches: [control-age-restore]
 permissions: {}
 jobs:
   restore:
@@ -9,20 +9,34 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Fetch only the two scripts from the public revision
+      - name: Fetch pinned scripts without credentials
         shell: bash
         run: |
           set -euo pipefail
-          git clone -q --depth=1 --filter=blob:none --no-checkout --single-branch --branch control-restore-once https://github.com/Elf1movv/TaskTrackerNew.git .
+          git clone -q --depth=1 --filter=blob:none --no-checkout --single-branch --branch control-age-restore https://github.com/Elf1movv/TaskTrackerNew.git .
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          git checkout HEAD -- scripts/telegram-backup.mjs scripts/qa/control-restore.mjs
+          git checkout HEAD -- scripts/telegram-backup.mjs scripts/qa/control-restore.mjs scripts/prepare-control-age.sh scripts/install-control-age.sh
       - name: Prepare disposable Linux tools
         shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get -o Acquire::Retries=3 update -qq
-          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends age
-          test -x /usr/bin/age-keygen
+          export RUNNER_TEMP="$RUNNER_TEMP/age-restore"
+          mkdir -m 700 "$RUNNER_TEMP"
+          arch=$(uname -m)
+          bash scripts/prepare-control-age.sh "$arch"
+          dirs=("$RUNNER_TEMP"/control-age.*)
+          test "${#dirs[@]}" = 1
+          dir=${dirs[0]}
+          hash=$(sha256sum "$dir/age" | cut -d' ' -f1)
+          test ! -e /home/deploy
+          sudo useradd --create-home --shell /bin/bash deploy
+          sudo chmod 700 /home/deploy
+          sudo -u deploy env -i PATH=/usr/bin:/bin bash -c "$(cat scripts/install-control-age.sh)" install "$hash" "$arch" < "$dir/age"
+          tar -xOzf "$dir/release.tar.gz" age/age-keygen > "$dir/age-keygen"
+          sudo install -d -o deploy -m 700 /home/deploy/fixture/qa
+          sudo install -o deploy -m 500 "$dir/age-keygen" /home/deploy/fixture/age-keygen
+          sudo install -o deploy -m 400 scripts/telegram-backup.mjs /home/deploy/fixture/
+          sudo install -o deploy -m 400 scripts/qa/control-restore.mjs /home/deploy/fixture/qa/
           pg=$(find /usr/lib/postgresql -name initdb -type f | sort -V | tail -1)
           test -x "$pg"
           dirname "$pg" >> "$GITHUB_PATH"
@@ -34,7 +48,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          output=$(env -i PATH="$PATH" LC_ALL=C node scripts/qa/control-restore.mjs)
+          cd /tmp
+          output=$(sudo -u deploy env -i PATH="/home/deploy/fixture:$(dirname "$(command -v node)"):$(dirname "$(command -v initdb)"):/usr/bin:/bin" LC_ALL=C node /home/deploy/fixture/qa/control-restore.mjs)
           grep -Fxq 'Synthetic restore and rejection checks passed, Telegram simulated' <<< "$output"
           [[ "$output" =~ ageMs:[[:space:]]+([0-9]+),[[:space:]]+restoreMs:[[:space:]]+([0-9]+) ]]
           timing="ageMs=${BASH_REMATCH[1]} restoreMs=${BASH_REMATCH[2]}"
