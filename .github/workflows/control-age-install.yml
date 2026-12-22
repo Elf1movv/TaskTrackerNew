@@ -1,0 +1,53 @@
+name: Control age private install
+on:
+  push:
+    branches: [control-age-install-once]
+permissions: {}
+jobs:
+  install:
+    if: github.event.created && !github.event.deleted && github.run_attempt == 1 && github.repository == 'Elf1movv/TaskTrackerNew' && github.ref == 'refs/heads/control-age-install-once'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Fetch exact reviewed revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone -q --depth=1 --filter=blob:none --no-checkout --single-branch --branch control-age-install-once https://github.com/Elf1movv/TaskTrackerNew.git .
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git checkout HEAD -- scripts/prepare-control-age.sh scripts/install-control-age.sh scripts/control-age-remote.sh
+      - name: Check host, owner, architecture, mount and unused path
+        id: target
+        env:
+          DEPLOY_KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+          LOGIN: ${{ secrets.VPS_USER }}
+        run: bash scripts/control-age-remote.sh preflight
+      - name: Verify publisher proof and calculate transfer digest
+        id: package
+        shell: bash
+        env:
+          ARCH: ${{ steps.target.outputs.arch }}
+        run: |
+          set -euo pipefail
+          mkdir -m 700 "$RUNNER_TEMP/age-check"
+          RUNNER_TEMP="$RUNNER_TEMP/age-check" bash scripts/prepare-control-age.sh "$ARCH"
+          files=("$RUNNER_TEMP"/age-check/control-age.*/age)
+          test "${#files[@]}" = 1
+          install -m 500 "${files[0]}" "$RUNNER_TEMP/verified-age"
+          printf 'digest=%s\n' "$(sha256sum "$RUNNER_TEMP/verified-age" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Install only age 1.4.0 as deploy without overwrite
+        env:
+          DEPLOY_KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+          LOGIN: ${{ secrets.VPS_USER }}
+          ARCH: ${{ steps.target.outputs.arch }}
+          DIGEST: ${{ steps.package.outputs.digest }}
+        run: bash scripts/control-age-remote.sh install
+      - name: Reconnect and verify digest, version, owner and modes
+        env:
+          DEPLOY_KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+          LOGIN: ${{ secrets.VPS_USER }}
+          DIGEST: ${{ steps.package.outputs.digest }}
+        run: bash scripts/control-age-remote.sh verify
