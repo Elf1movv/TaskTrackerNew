@@ -182,3 +182,47 @@ it.each(["tasks", "notes"])("protects changed %s and acknowledges duplicate and 
   await send({ ...body, expectedUpdatedAt: first.toISOString() }).expect(409)
   expect((await read())?.title).toBe("Original")
 })
+
+it.each(["tasks", "notes"])("reorders only visible %s slots with replay and conflict checks", async kind => {
+  const { agent, userId } = await setup()
+  const other = await setup()
+  const path = "/api/" + kind + "/queued/order"
+  const [a, hidden, b, added, c, excluded] = Array.from({ length: 6 }, () => crypto.randomUUID())
+  const data = [a, hidden, b, added, c, excluded].map((id, order) => ({
+    id, order, userId, title: "Record " + order, description: "original", completed: false,
+  }))
+  if (kind === "tasks") {
+    await db.task.createMany({ data: data.map(row => ({ ...row, priority: "low",
+      category: row.id === hidden ? "Other" : "Work", completed: row.id === excluded })) })
+  } else {
+    await db.note.createMany({ data: data.map(row => ({ ...row,
+      archivedAt: row.id === hidden || row.id === excluded ? new Date() : null })) })
+  }
+  const read = async () => {
+    const args = { where: { userId }, orderBy: { order: "asc" as const } }
+    return kind === "tasks" ? db.task.findMany(args) : db.note.findMany(args)
+  }
+  const before = await read()
+  const send = (payload: object) => agent.post(path).set("X-Collection-Owner", userId).send(payload)
+  const missing = crypto.randomUUID()
+  const body = { operationId: crypto.randomUUID(), occurredAt: new Date().toISOString(),
+    category: kind === "tasks" ? "Work" : null, archived: false,
+    base: [a, hidden, b, c, excluded, missing], local: [c, a, b, hidden, missing, excluded] }
+  await agent.post(path).send(body).expect(403)
+  await other.agent.post(path).set("X-Collection-Owner", userId).send(body).expect(403)
+  await send({ ...body, local: [...body.local.slice(1), a] }).expect(400)
+  await send({ ...body, occurredAt: new Date(0).toISOString() }).expect(422)
+  const pair = await Promise.all([send(body).expect(200), send(body).expect(200)])
+  expect(pair.map(r => r.body.replay).sort()).toEqual([false, true])
+  const after = await read()
+  expect(after.map(row => row.id)).toEqual([c, hidden, a, added, b, excluded])
+  for (const row of after) expect(row.updatedAt).toEqual(before.find(old => old.id === row.id)?.updatedAt)
+  const stale = { ...body, operationId: crypto.randomUUID(), base: [a, b, c], local: [b, a, c] }
+  const conflict = await send(stale).expect(409)
+  expect(conflict.body.current.map((row: { id: string }) => row.id)).toEqual([c, a, b])
+  expect(await read()).toEqual(after)
+  await send({ ...stale, base: [c, a, b], operationId: crypto.randomUUID() }).expect(200)
+  await send(body).expect(200)
+  await send({ ...body, local: body.base }).expect(409)
+  expect((await read()).map(row => row.id)).toEqual([b, hidden, a, added, c, excluded])
+})

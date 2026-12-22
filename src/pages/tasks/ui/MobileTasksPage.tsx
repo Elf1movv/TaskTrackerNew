@@ -128,17 +128,18 @@ function MobileTasksContent({
   }
 
   function renderTask(task: Task, sortable: boolean) {
+    const blocked = !!queue?.rows.some(row => row.kind === "task" && row.id === task.id)
     return (
       <div
         key={task.id}
         data-task-id={task.id}
-        data-sort-row={sortable ? task.id : undefined}
+        data-sort-row={sortable && !blocked ? task.id : undefined}
         data-sort-title={sortable ? task.title : undefined}
         className={
           sortRowClass + " flex min-h-14 min-w-0 items-center border-b border-border last:border-b-0"
         }
       >
-        {sortable && <PointerSortHandle label={t("tasks.move") + " · " + task.title} disabled={offline} />}
+        {sortable && <PointerSortHandle label={t("tasks.move") + " · " + task.title} disabled={blocked} />}
         <TaskToggleCheckbox
           taskId={task.id}
           completed={task.completed}
@@ -317,7 +318,7 @@ function MobileTasksContent({
                   <span className="tabular-nums">{tasks.length}</span>
                 </h2>
                 {sortable ? (
-                  <PointerSortList className={container} onMove={reorderTasks}>
+                  <PointerSortList className={container} onMove={(from, to) => reorderTasks(from, to, category?.name)}>
                     {tasks.map(task => renderTask(task, true))}
                   </PointerSortList>
                 ) : (

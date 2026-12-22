@@ -18,6 +18,10 @@ export function OfflineBanner({ partialTasks = false }: { partialTasks?: boolean
   const issue = rows.find(row => row.issue)
   if (!offline && !rows.length && !queue?.unavailable) return null
   const changed = issue?.deletion?.current
+  const orderNames = new Map(issue?.orderReview?.map(entry => [entry.id, entry.title]))
+  const orderTitle = issue?.order && (issue.kind === "task"
+    ? [t("offline.orderTask"), issue.order.category].filter(Boolean).join(" · ")
+    : t(issue.order.archived ? "offline.orderArchive" : "offline.orderNote"))
   const field = issue?.review?.conflicts[0]
   const labels = {
     title: "offline.title", description: "offline.description", priority: "taskForm.priority",
@@ -43,7 +47,43 @@ export function OfflineBanner({ partialTasks = false }: { partialTasks?: boolean
       >
         {t("offline.retry")}
       </button>
-      {issue && (
+      {issue?.order && (
+        <div className="w-full break-words">
+          {orderTitle} · {issue.orderReview ? t("offline.orderConflict") : t(`offline.${issue.issue!}`)}
+          {issue.orderReview ? (
+            <Dialog key={issue.operationId}>
+              <DialogTrigger asChild>
+                <Button size="sm" className="mx-2">{t("offline.orderChoose")}</Button>
+              </DialogTrigger>
+              <DialogContent className="max-h-[85dvh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>{orderTitle}</DialogTitle>
+                  <DialogDescription>{t("offline.orderConflict")}</DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {[true, false].map(mine => (
+                    <div className="min-w-0 space-y-2" key={String(mine)}>
+                      <ol className="max-h-48 list-decimal overflow-auto pl-6 text-sm [overflow-wrap:anywhere]">
+                        {(mine ? issue.order!.local : [...orderNames.keys()]).filter(id => orderNames.has(id))
+                          .map(id => <li key={id}>{orderNames.get(id)}</li>)}
+                      </ol>
+                      <Button size="sm" variant="outline" onClick={() => void queue?.resolveOrder(issue, mine)}>
+                        {t(mine ? "offline.orderMine" : "offline.orderServer")}
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </DialogContent>
+            </Dialog>
+          ) : (
+            <ConfirmAction title={t("offline.discard")} description={t("offline.discardBody")}
+              confirmLabel={t("offline.discard")} onConfirm={() => void queue?.resolveOrder(issue, false)}>
+              <button type="button" className="mx-2 underline">{t("offline.discard")}</button>
+            </ConfirmAction>
+          )}
+        </div>
+      )}
+      {issue && !issue.order && (
         <div className="w-full break-words">
           {t("offline.review")} · {changed ? t("offline.deleteChanged") : t(`offline.${issue.issue!}`)} · {issue.deletion?.title ?? issue.edit?.local.title ?? issue.creation?.title ?? item?.title ?? issue.id} {issue.day}
           {!issue.deletion && !issue.edit && !issue.creation && t(issue.completed ? "offline.done" : "offline.undone")}

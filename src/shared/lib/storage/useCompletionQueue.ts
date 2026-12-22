@@ -4,6 +4,7 @@ import { useLanguage } from "@/shared/lib/i18n"
 import { isOfflineMode, useIsOffline } from "@/shared/lib/pwa"
 import { collectionOwner } from "./collectionCache"
 import { acknowledge, deliver, nextOperations, queueTransaction, sameRecord, type Completion, type Change, type Creation, type EditFields, type DeleteTarget, resolveEditRow } from "./completionQueue"
+import { acceptOrder, queueMove, type OrderMove } from "./queuedOrder"
 
 type Input = Pick<Completion, "id" | "kind" | "day" | "completed" | "expectedUpdatedAt">
 const channelName = "mytracker-queue"
@@ -81,6 +82,16 @@ export function useCompletionQueue(owner: string) {
         let more = false
         for (const op of nextOperations(current)) {
           if (!active() || isOfflineMode()) return
+          if (op.order && op.draft) {
+            // Seal before sending. A second tab may have replaced this draft.
+            const sealed = await transact(list => list.map(row =>
+              row.operationId === op.operationId && row.draft ? { ...row, draft: false } : row))
+            if (!sealed || !active()) return
+            if (!sealed.some(row => row.operationId === op.operationId && !row.issue)) {
+              more = true
+              continue
+            }
+          }
           const controller = new AbortController()
           const timeout = setTimeout(() => controller.abort(), 12000)
           const result = await deliver(op, controller.signal).catch(() => "retry" as const)
@@ -111,6 +122,7 @@ export function useCompletionQueue(owner: string) {
           const saved = await transact(list => ok ? acknowledge(list, op, result.version) :
             list.map(row => row.operationId !== op.operationId || row.issue ? row :
               typeof result !== "object" ? { ...row, issue: result } :
+              "orderReview" in result ? { ...row, issue: "conflict", orderReview: result.orderReview } :
               "deletionReview" in result ? {
                 ...row, issue: "conflict", deletion: { title: row.deletion!.title, current: result.deletionReview },
               } : { ...row, issue: "conflict", review: result.review }))
@@ -159,6 +171,22 @@ export function useCompletionQueue(owner: string) {
     wake()
     return true
   }, [owner, t, transact, wake])
+
+  const moveQueued = useCallback(async (move: OrderMove) => {
+    if (stopping.current || owner !== collectionOwner()) return
+    const saved = await transact(list => queueMove(list, owner, move))
+    if (!saved) toast.error(t("offline.writeFailed"))
+    else wake()
+  }, [owner, t, transact, wake])
+
+  async function resolveOrder(op: Completion, keepLocal: boolean) {
+    if (stopping.current || owner !== collectionOwner()) return
+    const saved = await transact(list => list.flatMap(row =>
+      row.operationId !== op.operationId || !row.issue ? [row] : keepLocal ? [acceptOrder(row)] : []))
+    if (!saved) toast.error(t("offline.writeFailed"))
+    if (!keepLocal) window.dispatchEvent(new CustomEvent("collection-invalidated", { detail: [op.kind] }))
+    wake()
+  }
 
   async function deleteQueued(kind: "task" | "note", target: DeleteTarget) {
     if (stopping.current || owner !== collectionOwner()) return
@@ -241,5 +269,5 @@ export function useCompletionQueue(owner: string) {
     wake()
   }
 
-  return { rows, unavailable, sessionLost, enqueue, createQueued, deleteQueued, editQueued, resolveEdit, prepareLogout, discard, reapply, wake }
+  return { rows, unavailable, sessionLost, enqueue, createQueued, moveQueued, resolveOrder, deleteQueued, editQueued, resolveEdit, prepareLogout, discard, reapply, wake }
 }

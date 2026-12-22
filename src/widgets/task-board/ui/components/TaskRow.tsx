@@ -5,6 +5,7 @@ import { AddToMatrixButton } from "@/entities/matrix"
 import { TaskToggleCheckbox } from "@/features/toggle-task"
 import { PriorityDot, type Task } from "@/entities/task"
 import { formatDay, useLanguage } from "@/shared/lib/i18n"
+import { useCompletions } from "@/shared/lib/storage"
 import { PointerSortHandle, sortRowClass } from "@/shared/ui/pointer-sort-list"
 
 export function TaskRow({
@@ -27,7 +28,8 @@ export function TaskRow({
     : task.dueDate
       ? formatDay(task.dueDate, language)
       : undefined
-  const draggable = sortable && !readOnly
+  const pending = useCompletions()?.rows.some(row => row.kind === "task" && row.id === task.id)
+  const draggable = sortable && !pending
 
   return (
     <div
@@ -77,11 +79,10 @@ export function TaskRow({
         <PriorityDot priority={task.priority} size={15} aria-hidden />
       </span>
       <div className="flex shrink-0 items-center gap-0.5">
-        {!readOnly && <>
-          <AddToMatrixButton kind="task" id={task.id} completed={task.completed} />
-          {draggable ? (
-            <PointerSortHandle label={t("tasks.move") + " · " + task.title} disabled={false} />
-          ) : (
+        {!readOnly && <AddToMatrixButton kind="task" id={task.id} completed={task.completed} />}
+        {sortable ? (
+          <PointerSortHandle label={t("tasks.move") + " · " + task.title} disabled={!draggable} />
+        ) : !readOnly && (
             <button
               type="button"
               onClick={onOpen}
@@ -90,8 +91,7 @@ export function TaskRow({
             >
               <Pencil size={14} aria-hidden />
             </button>
-          )}
-        </>}
+        )}
         <DeleteTaskButton task={task} />
       </div>
     </div>

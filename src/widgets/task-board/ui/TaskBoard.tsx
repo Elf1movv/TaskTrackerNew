@@ -295,7 +295,7 @@ export function TaskBoard({
                 {deadlineGroups.map(group => {
                   if (!groups[group].length) return null
                   const Icon = groupIcon[group]
-                  const sortable = group === "undated" && !offline
+                  const sortable = group === "undated"
                   return (
                     <section key={group} data-task-deadline-group={group} className={card}>
                       <h2
@@ -312,7 +312,7 @@ export function TaskBoard({
                         <span className="ml-auto tabular-nums">{groups[group].length}</span>
                       </h2>
                       {sortable ? (
-                        <PointerSortList onMove={reorderTasks}>
+                        <PointerSortList onMove={(from, to) => reorderTasks(from, to, category?.name)}>
                           {groups[group].map(task => renderRow(task, true))}
                         </PointerSortList>
                       ) : (

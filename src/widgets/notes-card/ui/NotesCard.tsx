@@ -265,6 +265,7 @@ function NoteRow({
     type: "note",
     id: note.id,
     onHoverMove: reorderNotes,
+    canDrag: !pending,
   })
   const [expanded, setExpanded] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -296,7 +297,7 @@ function NoteRow({
       <div className={cn("flex items-start gap-x-2 gap-y-1", !onSelect && "flex-wrap md:flex-nowrap")}>
         <Button
           ref={handleRef}
-          disabled={pending || offline}
+          disabled={pending}
           variant="ghost"
           size="icon"
           className="size-7 shrink-0 cursor-grab touch-none"

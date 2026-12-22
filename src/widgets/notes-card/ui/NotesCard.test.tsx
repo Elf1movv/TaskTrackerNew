@@ -99,7 +99,8 @@ describe("Note actions", () => {
     expect(screen.queryByRole("button", { name: "Move to tasks" })).toBeNull()
     expect(screen.getAllByRole("button", { name: "Archive" })).toHaveLength(1)
   })
-  it("respects manual order and moves within the visible tab using the handle", () => {
+  it.each([true, false])("moves within the visible tab using the handle (offline=%s)", offline => {
+    if (offline) markStartedOffline()
     state.notes = [
       note(),
       note({ id: "hidden", title: "Archived hidden", archivedAt: "2026-10-10T00:00:00Z" }),

@@ -1,3 +1,4 @@
+import { queuedOrder } from "./queuedOrder.js"
 import { queuedDelete } from "./queuedDelete.js"
 import { queuedEdit } from "./queuedEdit.js"
 import { queuedCreate } from "./queuedCreate.js"
@@ -16,9 +17,10 @@ notesRouter.use(requireAuth)
 notesRouter.post("/queued", queuedCreate("note"))
 notesRouter.put("/queued", queuedEdit("note"))
 notesRouter.post("/queued/delete", queuedDelete("note"))
+notesRouter.post("/queued/order", queuedOrder("note"))
 notesRouter.get("/", async (req, res) =>
   res.json(
-    (await db.note.findMany({ where: { userId: req.userId }, orderBy: { order: "asc" } })).map(client),
+    (await db.note.findMany({ where: { userId: req.userId }, orderBy: [{ order: "asc" }, { id: "asc" }] })).map(client),
   ),
 )
 notesRouter.post("/", async (req, res) => {

@@ -242,3 +242,43 @@ it("requires a fresh deletion decision for each newer version and can keep the r
   expect(screen.getByTestId("record")).toBeTruthy()
   expect(send).toHaveBeenCalledTimes(2)
 })
+
+function OrderPanel() {
+  const queue = useCompletionQueue("a")
+  return (
+    <CompletionContext.Provider value={queue}>
+      <button onClick={() => void queue.moveQueued({
+        kind: "task", ids: ["a", "b", "c"], from: "c", to: "a", archived: false, category: null,
+      })}>Move</button>
+      <OfflineBanner />
+    </CompletionContext.Provider>
+  )
+}
+
+it.each([true, false])("restores order after restart and honors the reviewed order (local=%s)", async mine => {
+  setCacheUser("a")
+  markStartedOffline()
+  const first = render(<OrderPanel />, { wrapper: LanguageProvider })
+  await press("Move")
+  await screen.findByText(/Ожидают отправки/)
+  expect(send).not.toHaveBeenCalled()
+  first.unmount()
+  const current = ["b", "a", "c"].map(key => ({ id: key, title: key.toUpperCase() }))
+  send.mockResolvedValueOnce(Response.json({ current }, { status: 409 }))
+    .mockResolvedValueOnce(Response.json({ version }))
+  render(<OrderPanel />, { wrapper: LanguageProvider })
+  await screen.findByText(/Ожидают отправки/)
+  act(() => markOnline())
+  await press("Выбрать порядок")
+  expect(screen.getAllByRole("list").map(list => list.textContent)).toEqual(["CAB", "BAC"])
+  expect(send.mock.calls[0][0]).toContain("/tasks/queued/order")
+  await press(mine ? "Мой порядок" : "Порядок на сервере")
+  await waitFor(async () => expect(await queueTransaction("a")).toEqual([]))
+  expect(send).toHaveBeenCalledTimes(mine ? 2 : 1)
+  if (mine) {
+    const firstBody = JSON.parse(send.mock.calls[0][1].body)
+    const retry = JSON.parse(send.mock.calls[1][1].body)
+    expect(retry).toMatchObject({ base: ["b", "a", "c"], local: ["c", "a", "b"] })
+    expect(retry.operationId).not.toBe(firstBody.operationId)
+  }
+})

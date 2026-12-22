@@ -20,6 +20,7 @@ export function NoteProvider({ children }: { children: ReactNode }) {
   const queue = useCompletions()
   const pending = queue?.rows
   const createQueued = queue?.createQueued
+  const moveQueued = queue?.moveQueued
   const notes = useMemo(() => {
     if (!pending?.length) return confirmedNotes
     const local: Note[] = []
@@ -38,7 +39,11 @@ export function NoteProvider({ children }: { children: ReactNode }) {
       updateNote: update,
       deleteNote: remove,
       reorderNotes: (draggedId: string, targetId: string) => {
-        if (pending?.some(row => row.kind === "note")) return
+        if (moveQueued) {
+          const archived = !!notes.find(note => note.id === draggedId)?.archivedAt
+          const ids = notes.filter(note => !!note.archivedAt === archived).map(note => note.id)
+          return moveQueued({ kind: "note", category: null, archived, ids, from: draggedId, to: targetId })
+        }
         return reorder(reorderById(notes, draggedId, targetId))
       },
       refreshNotes: refresh,
@@ -50,7 +55,7 @@ export function NoteProvider({ children }: { children: ReactNode }) {
         return saved ? id : null
       },
     }),
-    [notes, isLoaded, hasSnapshot, loadFailed, update, remove, reorder, refresh, create, createQueued, pending],
+    [notes, isLoaded, hasSnapshot, loadFailed, update, remove, reorder, refresh, create, createQueued, moveQueued],
   )
   return <NoteContext.Provider value={value}>{children}</NoteContext.Provider>
 }

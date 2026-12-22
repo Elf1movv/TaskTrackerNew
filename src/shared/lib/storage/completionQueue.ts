@@ -1,3 +1,5 @@
+import { applyOrder, type Order, type OrderReview } from "./queuedOrder"
+
 interface Draft {
   id: string
   title: string
@@ -22,6 +24,9 @@ type DeleteReview = { title: string; description: string | null; updatedAt: stri
 export interface Completion {
   owner: string
   kind: "task" | "habit" | "note"
+  order?: Order
+  draft?: boolean
+  orderReview?: OrderReview
   deletion?: { title: string; current?: DeleteReview }
   creation?: Creation
   edit?: { base: EditFields; local: EditFields }
@@ -39,20 +44,20 @@ export const sameRecord = (a: Completion, b: Completion) =>
   a.owner === b.owner && a.kind === b.kind && a.id === b.id && a.day === b.day
 
 // A 5b tab treats any task operation without creation as a completion.
-// Store edits and deletions as blocked, distinct records so an old tab never sends or overlays them.
+// Store edits, moves and deletions as blocked, distinct records so an old tab never sends or overlays them.
 type StoredOperation = Completion | {
   owner: string
   id: string
   operationId: string
-  kind: "edit" | "delete"
+  kind: "edit" | "delete" | "order"
   issue: "invalid"
   operation: Completion
 }
 
 export function storeOperation(row: Completion): StoredOperation {
-  if (!row.edit && !row.deletion) return row
+  if (!row.edit && !row.deletion && !row.order) return row
   const { owner, id, operationId } = row
-  return { owner, id, operationId, kind: row.deletion ? "delete" : "edit", issue: "invalid", operation: row }
+  return { owner, id, operationId, kind: row.order ? "order" : row.deletion ? "delete" : "edit", issue: "invalid", operation: row }
 }
 
 export function loadOperation(row: StoredOperation): Completion {
@@ -102,7 +107,7 @@ export function acknowledge(rows: Completion[], op: Completion, version: string)
     advanced = true
     // A previous mark may already have converged on another device. Its receipt
     // must not authorize deletion of an unseen revision.
-    return row.deletion ? row : { ...row, expectedUpdatedAt: version }
+    return row.deletion || row.order ? row : { ...row, expectedUpdatedAt: version }
   })
 }
 
@@ -110,21 +115,29 @@ export function nextOperations(rows: Completion[]) {
   return rows.filter((op, index) => !op.issue && rows.findIndex(row => sameRecord(row, op)) === index)
 }
 
-type Delivery = { version: string } | { deletionReview: DeleteReview } | { review: Review } | NonNullable<Completion["issue"]> | "retry" | "session"
+type Delivery = { version: string } | { orderReview: OrderReview } | { deletionReview: DeleteReview } | { review: Review } | NonNullable<Completion["issue"]> | "retry" | "session"
 export async function deliver(op: Completion, signal: AbortSignal): Promise<Delivery> {
   const { owner, kind, id, day, operationId, occurredAt, expectedUpdatedAt, completed } = op
   if (Date.now() - Date.parse(occurredAt) > 30 * 86400000) return "expired"
-  const action = op.deletion ? "queued/delete" : op.creation || op.edit ? "queued" : encodeURIComponent(id) + "/completion"
+  const action = op.order ? "queued/order" : op.deletion ? "queued/delete" : op.creation || op.edit ? "queued" : encodeURIComponent(id) + "/completion"
   const response = await fetch(import.meta.env.VITE_API_URL + "/" + kind + "s/" + action, {
-    method: op.creation || op.deletion ? "POST" : "PUT", credentials: "include", signal,
+    method: op.creation || op.deletion || op.order ? "POST" : "PUT", credentials: "include", signal,
     headers: { "Content-Type": "application/json", "X-Collection-Owner": owner },
-    body: JSON.stringify(op.deletion ? { id, operationId, occurredAt, expectedUpdatedAt }
+    body: JSON.stringify(op.order ? { operationId, occurredAt, ...op.order }
+      : op.deletion ? { id, operationId, occurredAt, expectedUpdatedAt }
       : op.creation ? { operationId, occurredAt, item: op.creation }
       : op.edit ? { id, operationId, occurredAt, ...op.edit }
       : { day, operationId, occurredAt, expectedUpdatedAt, completed }),
   })
   if (response.status === 401 || response.status === 403) return "session"
   if (response.status === 404) return "missing"
+  if (response.status === 409 && op.order) {
+    const { current } = await response.json()
+    const ids = new Set(op.order.base)
+    if (!Array.isArray(current) || current.length < 2 ||
+      !current.every(item => typeof item?.title === "string" && ids.delete(item.id))) return "invalid"
+    return { orderReview: current as OrderReview }
+  }
   if (response.status === 409 && op.deletion) {
     const { current } = await response.json()
     if (typeof current?.title !== "string" || typeof current.updatedAt !== "string" ||
@@ -166,8 +179,8 @@ export function overlayEdits<T extends { id: string }>(items: T[], rows: Complet
   const hidden = new Set(rows.filter(row => row.kind === kind && row.deletion && !row.issue).map(row => row.id))
   if (hidden.size) items = items.filter(item => !hidden.has(item.id))
   const edits = new Map(rows.filter(row => row.kind === kind && row.edit).map(row => [row.id, row.edit]))
-  if (!edits.size) return items
-  return items.map(item => {
+  if (!edits.size) return applyOrder(items, rows, kind)
+  const edited = items.map(item => {
     const edit = edits.get(item.id)
     if (!edit) return item
     const result = { ...item }
@@ -176,11 +189,12 @@ export function overlayEdits<T extends { id: string }>(items: T[], rows: Complet
     }
     return result
   })
+  return applyOrder(edited, rows, kind)
 }
 
 export function overlayTasks<T extends { id: string; completed: boolean; completedAt: string | null }>(items: T[], rows: Completion[]) {
   items = overlayEdits(items, rows, "task")
-  const pending = new Map(rows.filter(row => row.kind === "task" && !row.creation && !row.edit && !row.deletion).map(row => [row.id, row]))
+  const pending = new Map(rows.filter(row => row.kind === "task" && !row.creation && !row.edit && !row.deletion && !row.order).map(row => [row.id, row]))
   if (!pending.size) return items
   return items.map(item => {
     const row = pending.get(item.id)

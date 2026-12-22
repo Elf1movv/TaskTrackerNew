@@ -1,3 +1,4 @@
+import { queuedOrder } from "./queuedOrder.js"
 import { queuedDelete } from "./queuedDelete.js"
 import { queuedEdit } from "./queuedEdit.js"
 import { queuedCreate } from "./queuedCreate.js"
@@ -15,6 +16,7 @@ tasksRouter.use(requireAuth)
 tasksRouter.post("/queued", queuedCreate("task"))
 tasksRouter.put("/queued", queuedEdit("task"))
 tasksRouter.post("/queued/delete", queuedDelete("task"))
+tasksRouter.post("/queued/order", queuedOrder("task"))
 tasksRouter.put("/:id/completion", setCompletion("task"))
 
 import type { Task } from "@prisma/client"
@@ -52,7 +54,7 @@ tasksRouter.get("/", async (req, res) => {
   }
   const tasks = await db.task.findMany({
     where: { userId: req.userId },
-    orderBy: { order: "asc" },
+    orderBy: [{ order: "asc" }, { id: "asc" }],
   })
   res.json(tasks.map(toClientTask))
 })

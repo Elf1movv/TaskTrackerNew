@@ -103,12 +103,16 @@ export function TaskProvider({ children, view = "current", focus = null }: {
     [update],
   )
 
+  const moveQueued = queue?.moveQueued
   const reorderTasks = useCallback(
-    (draggedId: string, targetId: string) => {
-      if (pending?.some(row => row.kind === "task")) return
+    (draggedId: string, targetId: string, category?: string) => {
+      const visible = tasks.filter(task => !task.completed && !task.dueDate &&
+        (category === undefined || task.category === category))
+      if (moveQueued) return moveQueued({ kind: "task", category: category ?? null, archived: false,
+        from: draggedId, to: targetId, ids: visible.map(task => task.id) })
       return reorder(reorderById(tasks.filter(task => !task.completed), draggedId, targetId))
     },
-    [tasks, reorder, pending],
+    [tasks, reorder, moveQueued],
   )
 
   const value = useMemo(
