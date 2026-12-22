@@ -204,6 +204,7 @@ export const ru: Record<keyof typeof en, string> = {
   "tasks.group.undated": "Без срока",
   "tasks.move": "Переместить задачу",
   "tasks.actions": "Действия задачи",
+  "tasks.changeCategory": "Сменить категорию",
   "tasks.edit": "Изменить",
   "tasks.editTitle": "Редактировать задачу",
   "tasks.newTitle": "Новая задача",

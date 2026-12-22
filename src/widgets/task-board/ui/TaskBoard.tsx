@@ -20,6 +20,7 @@ import { useLocalDay } from "@/shared/lib/date"
 import { useLanguage } from "@/shared/lib/i18n"
 import { OfflineInfo } from "@/shared/ui/offline-info"
 import { Button } from "@/shared/ui/button"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog"
 import { Pager } from "@/shared/ui/pager"
 import { PointerSortList } from "@/shared/ui/pointer-sort-list"
 import { TaskRow } from "./components"
@@ -73,6 +74,8 @@ export function TaskBoard({
   const { categories } = useCategories()
   const { tasks, reorderTasks, omittedCount } = useTasks()
   const day = useLocalDay()
+  const [movingId, setMovingId] = useState<string>()
+  const moving = tasks.find(task => task.id === movingId)
   const [surface, setSurface] = useState<Surface | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [previousCategory, setPreviousCategory] = useState(categoryId)
@@ -137,12 +140,21 @@ export function TaskBoard({
         sortable={sortable}
         readOnly={offline}
         onOpen={() => setSurface({ kind: "task", id: task.id })}
+        onChangeCategory={() => setMovingId(task.id)}
       />
     )
   }
 
   return (
     <div data-desktop-tasks className="mx-auto max-w-6xl px-5 pt-4 pb-10 lg:px-8">
+      {moving && (
+        <Dialog open onOpenChange={open => { if (!open) setMovingId(undefined) }}>
+          <DialogContent aria-describedby={undefined}>
+            <DialogHeader><DialogTitle>{t("tasks.changeCategory")}</DialogTitle></DialogHeader>
+            <TaskForm key={moving.id} task={moving} embedded categoryOnly confirmedSave onDone={() => setMovingId(undefined)} />
+          </DialogContent>
+        </Dialog>
+      )}
       <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 space-y-1.5">
           <h1 className="[overflow-wrap:anywhere]">{category?.name ?? t("tasks.title")}</h1>

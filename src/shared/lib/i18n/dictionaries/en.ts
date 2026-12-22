@@ -202,6 +202,7 @@ export const en = {
   "tasks.group.undated": "No deadline",
   "tasks.move": "Move task",
   "tasks.actions": "Task actions",
+  "tasks.changeCategory": "Change category",
   "tasks.edit": "Edit",
   "tasks.editTitle": "Edit task",
   "tasks.newTitle": "New task",

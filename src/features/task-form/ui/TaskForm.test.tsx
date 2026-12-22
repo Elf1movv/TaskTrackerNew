@@ -12,7 +12,7 @@ vi.mock("@/entities/task", async importOriginal => ({
   useTasks: () => ({ addTask, updateTask, saveTask, newTaskDrafts }),
 }))
 vi.mock("@/entities/category", () => ({
-  useCategories: () => ({ categories: [{ id: "work", name: "Work", color: "#123456" }] }),
+  useCategories: () => ({ categories: [{ id: "work", name: "Work", color: "#123456" }, { id: "home", name: "Home", color: "#654321" }] }),
 }))
 
 const queue = vi.hoisted(() => ({ active: false, editQueued: vi.fn() }))
@@ -44,6 +44,40 @@ describe("Task deadline", () => {
     createdAt: "2026-10-02T08:00:00.000Z",
     updatedAt: "2026-10-02T08:00:00.000Z",
   }
+
+  it("changes just the category of a completed task even inside a category filter", async () => {
+    queue.active = true
+    queue.editQueued.mockResolvedValueOnce(true)
+    const done = vi.fn()
+    const task = { ...existing, completed: true, description: "  preserve  ", dueDate: "2026-12-24" }
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: vi.fn() })
+    try {
+      render(<TaskForm task={task} embedded confirmedSave categoryOnly lockedCategory="Work" onDone={done} />,
+        { wrapper: LanguageProvider })
+      expect(screen.queryByRole("textbox")).toBeNull()
+      const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement
+      expect(save.disabled).toBe(true)
+      fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" })
+      const target = await screen.findByRole("option", { name: "Home" })
+      fireEvent.keyDown(target, { key: "Enter" })
+      fireEvent.click(save)
+      await waitFor(() => expect(done).toHaveBeenCalledOnce())
+      const original = { title: "Inbox", description: task.description, priority: "medium", category: "Work", dueDate: task.dueDate }
+      expect(queue.editQueued).toHaveBeenCalledWith("task", task.id, original, { ...original, category: "Home" })
+      expect(addTask).not.toHaveBeenCalled()
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView")
+    }
+  })
+
+  it("cancels a category move without changing the existing task", () => {
+    queue.active = true
+    const done = vi.fn()
+    render(<TaskForm task={existing} categoryOnly confirmedSave onDone={done} />, { wrapper: LanguageProvider })
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    expect(done).toHaveBeenCalledOnce()
+    expect(queue.editQueued).not.toHaveBeenCalled()
+  })
 
   it("keeps a failed draft across a remount and retries the same creation only once", async () => {
     const done = vi.fn()

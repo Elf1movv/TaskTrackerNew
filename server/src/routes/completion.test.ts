@@ -288,3 +288,21 @@ it("creates a queued reminder only once and checks the account and payload", asy
   expect((await agent.get("/api/reminders")).body.filter((r: { id: string }) => r.id === id))
     .toEqual([expect.objectContaining(item)])
 })
+
+it("moves a completed task between categories without overwriting independent changes", async () => {
+  const { agent, userId } = await setup()
+  const id = crypto.randomUUID()
+  const completedAt = new Date("2026-12-22T10:00:00Z")
+  const base = { title: "Original", description: null, priority: "low" as const, category: "Work", dueDate: null }
+  await db.task.create({ data: {
+    ...base, title: "Updated elsewhere", id, userId, order: 4, completed: true, completedAt,
+  } })
+  const move = (category: string) => agent.put("/api/tasks/queued").set("X-Collection-Owner", userId)
+    .send({ id, base, local: { ...base, category }, occurredAt: new Date().toISOString(), operationId: crypto.randomUUID() })
+  await move("Home").expect(200)
+  const conflict = await move("Travel").expect(409)
+  expect(conflict.body.conflicts).toEqual(["category"])
+  expect(await db.task.findUniqueOrThrow({ where: { id } })).toMatchObject({
+    ...base, title: "Updated elsewhere", category: "Home", order: 4, completed: true, completedAt,
+  })
+})

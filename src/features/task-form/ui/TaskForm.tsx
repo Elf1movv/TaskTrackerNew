@@ -42,6 +42,7 @@ export function TaskForm({
   task,
   draft,
   lockedCategory,
+  categoryOnly = false,
   embedded,
   onCreate,
   confirmedSave,
@@ -51,6 +52,7 @@ export function TaskForm({
   task?: Task
   draft?: { title: string; description: string | null }
   lockedCategory?: string
+  categoryOnly?: boolean
   embedded?: boolean
   onCreate?: (fields: TaskDraftFields) => Promise<boolean>
   confirmedSave?: boolean
@@ -104,7 +106,7 @@ export function TaskForm({
 
   async function handleSubmit() {
     if (!title.trim() || saving || submitting.current || pending || readOnly) return
-    const patch = {
+    const patch = categoryOnly && base ? { ...base, category } : {
       title: title.trim(),
       description: description.trim() || null,
       priority,
@@ -140,86 +142,97 @@ export function TaskForm({
     discard()
   }
 
+  const categoryField = showCategoryPicker ? (
+    <div className="flex min-w-0 max-w-full items-center gap-2">
+      <Label htmlFor={categoryFieldId} className="shrink-0 text-xs text-muted-foreground font-normal">
+        {t("taskForm.category")}
+      </Label>
+      <Select value={category} onValueChange={setCategory}>
+        <SelectTrigger id={categoryFieldId} size="sm" className={categoryOnly ? "min-w-0 flex-1 bg-muted data-[size=sm]:h-11" : "text-xs h-8 w-auto min-w-0 bg-muted"}>
+          <SelectValue placeholder={t("tasks.noCategory")} className="min-w-0 overflow-hidden" />
+        </SelectTrigger>
+        <SelectContent className="max-w-[min(26rem,calc(100vw_-_2rem))]">
+          {categories.map(c => (
+            <SelectItem key={c.id} value={c.name}>
+              <span className="whitespace-normal [overflow-wrap:anywhere]">{c.name}</span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  ) : (
+    <div className="flex min-w-0 max-w-full items-center gap-2">
+      <span className="shrink-0 text-xs text-muted-foreground">{t("taskForm.category")}</span>
+      <span className="min-w-0 rounded-lg bg-muted px-2.5 py-1 text-xs [overflow-wrap:anywhere]">
+        {category}
+      </span>
+    </div>
+  )
+
   return (
     <fieldset disabled={saving || pending} className={embedded ? "space-y-4" : "bg-card border border-primary/25 rounded-2xl p-5 space-y-4"}>
-      <Input
-        autoFocus
-        value={title}
-        onChange={e => setTitle(e.target.value)}
-        onKeyDown={e => e.key === "Enter" && void handleSubmit()}
-        placeholder={t("taskForm.placeholder")}
-        className="border-0 border-b border-border rounded-none bg-transparent px-0 shadow-none focus-visible:ring-0 focus-visible:border-primary"
-      />
+      {categoryOnly && task ? (
+        <>
+          <p className="text-sm font-semibold [overflow-wrap:anywhere]">{task.title}</p>
+          {categoryField}
+        </>
+      ) : (
+        <>
+          <Input
+            autoFocus
+            value={title}
+            onChange={e => setTitle(e.target.value)}
+            onKeyDown={e => e.key === "Enter" && void handleSubmit()}
+            placeholder={t("taskForm.placeholder")}
+            className="border-0 border-b border-border rounded-none bg-transparent px-0 shadow-none focus-visible:ring-0 focus-visible:border-primary"
+          />
 
-      <Textarea
-        value={description}
-        onChange={e => setDescription(e.target.value)}
-        placeholder={t("taskForm.descriptionPlaceholder")}
-        className="text-sm min-h-16 resize-none"
-      />
+          <Textarea
+            value={description}
+            onChange={e => setDescription(e.target.value)}
+            placeholder={t("taskForm.descriptionPlaceholder")}
+            className="text-sm min-h-16 resize-none"
+          />
 
-      <div className="flex gap-4 flex-wrap items-center">
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">{t("taskForm.priority")}</span>
-          <button
-            type="button"
-            // Always styled as "active" for its current value — same cycling-button
-            // pattern as language-toggle.tsx/theme-toggle.tsx, with a per-priority
-            // color (from data, so it stays an inline style)
-            style={{
-              borderColor: PRIORITY_COLORS[priority],
-              // A light tint of the same color (owner choice 2026-11-09; the old
-              // `${color}28` never worked because the colors are var(--…)).
-              backgroundColor: `color-mix(in srgb, ${PRIORITY_COLORS[priority]} 16%, transparent)`,
-              color: PRIORITY_COLORS[priority],
-            }}
-            onClick={() => setPriority(nextPriority(priority))}
-            className="px-2.5 py-1 rounded-lg text-xs capitalize transition border"
-          >
-            {t(PRIORITY_LABEL_KEYS[priority])}
-          </button>
-        </div>
+          <div className="flex gap-4 flex-wrap items-center">
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground">{t("taskForm.priority")}</span>
+              <button
+                type="button"
+                // Always styled as "active" for its current value — same cycling-button
+                // pattern as language-toggle.tsx/theme-toggle.tsx, with a per-priority
+                // color (from data, so it stays an inline style)
+                style={{
+                  borderColor: PRIORITY_COLORS[priority],
+                  // A light tint of the same color (owner choice 2026-11-09; the old
+                  // `${color}28` never worked because the colors are var(--…)).
+                  backgroundColor: `color-mix(in srgb, ${PRIORITY_COLORS[priority]} 16%, transparent)`,
+                  color: PRIORITY_COLORS[priority],
+                }}
+                onClick={() => setPriority(nextPriority(priority))}
+                className="px-2.5 py-1 rounded-lg text-xs capitalize transition border"
+              >
+                {t(PRIORITY_LABEL_KEYS[priority])}
+              </button>
+            </div>
 
-        {showCategoryPicker ? (
-          <div className="flex min-w-0 max-w-full items-center gap-2">
-            <Label htmlFor={categoryFieldId} className="shrink-0 text-xs text-muted-foreground font-normal">
-              {t("taskForm.category")}
-            </Label>
-            <Select value={category} onValueChange={setCategory}>
-              <SelectTrigger id={categoryFieldId} size="sm" className="text-xs h-8 w-auto min-w-0 bg-muted">
-                <SelectValue className="min-w-0 overflow-hidden" />
-              </SelectTrigger>
-              <SelectContent className="max-w-[min(26rem,calc(100vw_-_2rem))]">
-                {categories.map(c => (
-                  <SelectItem key={c.id} value={c.name}>
-                    <span className="whitespace-normal [overflow-wrap:anywhere]">{c.name}</span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {categoryField}
+
+            <DateTimeField
+              date={hasDueDate ? dueDate : null}
+              onDateChange={d => {
+                if (d) {
+                  setHasDueDate(true)
+                  setDueDate(d)
+                } else {
+                  setHasDueDate(false)
+                }
+              }}
+              placeholder={t("taskForm.noDueDate")}
+            />
           </div>
-        ) : (
-          <div className="flex min-w-0 max-w-full items-center gap-2">
-            <span className="shrink-0 text-xs text-muted-foreground">{t("taskForm.category")}</span>
-            <span className="min-w-0 rounded-lg bg-muted px-2.5 py-1 text-xs [overflow-wrap:anywhere]">
-              {category}
-            </span>
-          </div>
-        )}
-
-        <DateTimeField
-          date={hasDueDate ? dueDate : null}
-          onDateChange={d => {
-            if (d) {
-              setHasDueDate(true)
-              setDueDate(d)
-            } else {
-              setHasDueDate(false)
-            }
-          }}
-          placeholder={t("taskForm.noDueDate")}
-        />
-      </div>
+        </>
+      )}
 
       {pending && <p role="status">{t("offline.wait")}</p>}
       {saveFailed && (
@@ -234,7 +247,7 @@ export function TaskForm({
           </Button>
           <Button
             size="sm"
-            disabled={saving || readOnly}
+            disabled={saving || readOnly || (categoryOnly && category === base?.category)}
             onClick={() => void handleSubmit()}
             className="text-xs"
           >
