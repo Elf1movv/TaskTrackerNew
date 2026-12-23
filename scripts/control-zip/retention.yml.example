@@ -1,0 +1,33 @@
+name: Retain current and rollback MyTracker images
+on:
+  push:
+    branches: [control-image-retention]
+permissions: {}
+jobs:
+  install:
+    if: github.event.before == '92b082ab79a0e066a0d41ed2492f8deb41171e65' && !github.event.forced && !github.event.deleted && github.run_attempt == 1 && github.repository == 'Elf1movv/TaskTrackerNew' && github.ref == 'refs/heads/control-image-retention'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - name: Fetch exact reviewed revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone -q --depth=1 --filter=blob:none --no-checkout --single-branch --branch control-image-retention https://github.com/Elf1movv/TaskTrackerNew.git .
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git checkout HEAD -- scripts/control-zip/{retention.cjs,retention-remote.sh,retention-install.sh,retention.test.cjs}
+          bash -n scripts/control-zip/retention-remote.sh
+          bash -n scripts/control-zip/retention-install.sh
+      - name: Build and verify package without secrets
+        shell: bash
+        working-directory: scripts
+        run: |
+          set -euo pipefail
+          node --test control-zip/retention.test.cjs
+          node --check control-zip/retention.cjs
+      - name: Remove eligible project images and schedule guarded retention
+        env:
+          DEPLOY_KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+          LOGIN: ${{ secrets.VPS_USER }}
+        run: bash scripts/control-zip/retention-remote.sh install
