@@ -164,7 +164,10 @@ async function main() {
     state.queue.splice(0,5)
     save(state)
   }
-  try { await poll(state,chatId,call,notify,now) } finally { save(state) }
+  try {
+    await poll(state,chatId,call,notify,now)
+    state.polled = true
+  } finally { save(state) }
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {

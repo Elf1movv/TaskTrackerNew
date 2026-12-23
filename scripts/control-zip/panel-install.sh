@@ -35,3 +35,13 @@ original=$(crontab -l)
 printf '%s\n%s\n' "$original" "$line" | crontab -
 [[ $(crontab -l) == "$original"$'\n'"$line" ]]
 echo installed
+cd "$target"
+for i in {1..30}; do
+  if [[ -f state.json && ! -L state.json && -O state.json ]]; then
+    if /usr/bin/node -e 'const s=JSON.parse(require("node:fs").readFileSync("state.json","utf8"));process.exit(s.started && s.polled && s.queue.length===0 ? 0 : 1)' ; then
+      echo ready
+      break
+    fi
+  fi
+  sleep 4
+done

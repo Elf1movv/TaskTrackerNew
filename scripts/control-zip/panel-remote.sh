@@ -26,7 +26,11 @@ case "$1" in
     digest=$(sha256sum "$package" | cut -d' ' -f1)
     [[ $digest =~ ^[0-9a-f]{64}$ ]]
     status=$(remote "-c \"\$(printf %s '$script' | base64 -d)\" install $digest" < "$package")
-    [[ $status == installed ]]
+    case "$status" in
+      $'installed\nready') echo "::notice::Panel installed and first poll confirmed" ;;
+      installed) echo "::warning::Panel installed but first poll unconfirmed" ;;
+      *) exit 1 ;;
+    esac
     ;;
   *) exit 1 ;;
 esac
