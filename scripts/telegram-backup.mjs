@@ -15,7 +15,7 @@ function check(ok, reason) {
   if (!ok) throw new SafeError(reason)
 }
 
-function config() {
+export function config() {
   const info = lstatSync(configPath)
   check(
     realpathSync(configPath) === configPath &&
@@ -61,7 +61,7 @@ async function identify(call) {
   console.log("Set chatId in the private configuration to", message.chat.id)
 }
 
-export function readArchive(path, now = Date.now()) {
+export function readArchive(path, now = Date.now(), initial = false) {
   check(
     dirname(path) === folder &&
       /^tasktracker_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.sql\.gz$/.test(basename(path)),
@@ -72,7 +72,7 @@ export function readArchive(path, now = Date.now()) {
     realpathSync(path) === path && info.isFile() && info.uid === process.getuid() && !(info.mode & 0o077),
     "Expected a private regular backup file.",
   )
-  check(now >= info.mtimeMs && now - info.mtimeMs < 3600000, "Backup is stale.")
+  check(now >= info.mtimeMs && now - info.mtimeMs < (initial ? 25 : 1) * 3600000, "Backup is stale.")
   check(info.size > 0 && info.size <= limit, "Backup is empty or too large.")
   return readFileSync(path)
 }
@@ -133,6 +133,7 @@ export async function deliver(options, data, filename, call, seal = encrypt, tim
       sent.document?.file_size === ciphertext.length,
     "Delivery unconfirmed.",
   )
+  return zip && packed.caption.includes("Сводка недоступна") ? "partial" : "delivered"
 }
 
 function sample() {

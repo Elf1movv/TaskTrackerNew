@@ -127,3 +127,10 @@ test("pairing diagnostics are fixed strings and never reach delivery", async () 
     }, +time), { message: "Pairing: " + reason + "." })
   }
 })
+
+test("latest scheduled SQL snapshot excludes incomplete filenames", async () => {
+  const { latest } = await import("./daily.mjs")
+  const name = "tasktracker_2026-12-23_03-00-00.sql.gz"
+  assert.equal(latest([name, name + ".tmp", "tasktracker_2026-12-22_03-00-00.sql.gz"]), name)
+  assert.equal(latest(["../" + name, "other.sql.gz"]), undefined)
+})

@@ -28,16 +28,31 @@ case "$1" in
     status=$(remote "-c \"\$(printf %s '$script' | base64 -d)\" install $digest" < "$package")
     [[ $status == installed ]]
     ;;
-  test)
-    status=$(remote '-s' <<'CHECK'
+  schedule|first)
+    status=$(remote "-s -- $1" <<'CHECK'
 set -euo pipefail
 test "$(id -un)" = deploy
 cd /home/deploy/mytracker-control-zip-v1
 [[ $(pwd -P) == /home/deploy/mytracker-control-zip-v1 && -O . && $(stat -c %a .) == 700 ]]
-/usr/bin/node telegram-backup.mjs --test </dev/null
+umask 077
+export HOME=/home/deploy
+if [[ $1 == schedule ]]; then
+  test "$(date +%z)" = +0000
+  systemctl is-active --quiet cron
+  test -x /usr/bin/flock
+  /usr/bin/node control-zip/enable.mjs </dev/null
+else
+  /usr/bin/flock -n delivery.lock /usr/bin/node control-zip/daily.mjs --first </dev/null
+fi
 CHECK
 )
-    [[ $status == 'MyTracker: encrypted file delivered.' ]]
+    case "$1:$status" in
+      schedule:scheduled) echo "::notice::Schedule verified" ;;
+      first:delivered) echo "::notice::ZIP delivered with summary" ;;
+      first:partial) echo "::warning::ZIP delivered without summary" ;;
+      first:already\ delivered) echo "::notice::ZIP previously delivered" ;;
+      *) exit 1 ;;
+    esac
     ;;
   *) exit 1 ;;
 esac
