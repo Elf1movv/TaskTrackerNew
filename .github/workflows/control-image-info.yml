@@ -5,7 +5,7 @@ on:
 permissions: {}
 jobs:
   bind:
-    if: github.event.created && !github.event.deleted && github.run_attempt == 1 && github.repository == 'Elf1movv/TaskTrackerNew' && github.ref == 'refs/heads/control-image-info'
+    if: github.event.before == 'b6004c63466680ef6925dee443e5c64b54bc5b1b' && !github.event.forced && !github.event.deleted && github.run_attempt == 1 && github.repository == 'Elf1movv/TaskTrackerNew' && github.ref == 'refs/heads/control-image-info'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
