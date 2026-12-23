@@ -5,7 +5,7 @@ on:
 permissions: {}
 jobs:
   probe:
-    if: github.repository == 'Elf1movv/TaskTrackerNew' && github.event.created && !github.event.deleted && github.run_attempt == 1
+    if: github.repository == 'Elf1movv/TaskTrackerNew' && github.event.before == '3fadffce1cebe919c7d0096e93d3350f14298b11' && !github.event.forced && !github.event.deleted && github.run_attempt == 1
     environment: control-zip-probe
     runs-on: ubuntu-24.04
     timeout-minutes: 5
