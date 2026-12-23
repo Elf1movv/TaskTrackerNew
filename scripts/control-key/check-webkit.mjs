@@ -22,6 +22,15 @@ let browser
 let stage = "startup"
 let requests = 0
 
+async function checkLock(page, locked) {
+  stage = locked ? "online fieldset" : "offline fieldset"
+  assert.equal(await page.locator("#fields").evaluate(el => el.disabled), locked)
+  for (const id of ["pass", "confirm", "create", "file", "unlock", "verify"]) {
+    stage = (locked ? "locked " : "unlocked ") + id
+    assert.equal(await page.locator("#" + id).evaluate(el => el.matches(":disabled")), locked)
+  }
+}
+
 async function open() {
   stage = "browser context"
   const ctx = await browser.newContext({
@@ -50,12 +59,17 @@ async function open() {
   })
   stage = "local navigation"
   await page.goto(url)
-  stage = "online lock"
-  assert.ok(await page.evaluate(() => navigator.onLine && window.isSecureContext && !!crypto.subtle))
-  assert.ok(await page.locator("#fields").isDisabled())
+  stage = "simulated online state"
+  assert.ok(await page.evaluate(() => navigator.onLine))
+  stage = "secure context"
+  assert.ok(await page.evaluate(() => window.isSecureContext))
+  stage = "web crypto"
+  assert.ok(await page.evaluate(() => !!crypto.subtle))
+  await checkLock(page, true)
   stage = "simulated offline unlock"
   await page.evaluate(() => window.setTestNetwork(false))
-  await page.waitForFunction(() => !navigator.onLine && !document.querySelector("#fields").disabled)
+  assert.ok(await page.evaluate(() => !navigator.onLine))
+  await checkLock(page, false)
   return page
 }
 
@@ -95,7 +109,8 @@ try {
   assert.equal(await second.inputValue("#unlock"), "")
   stage = "simulated reconnect cleanup"
   await second.evaluate(() => window.setTestNetwork(true))
-  assert.ok(await second.locator("#fields").isDisabled())
+  await checkLock(second, true)
+  stage = "reconnect result cleanup"
   await second.waitForFunction(() => document.querySelector("#result").hidden)
   assert.equal(await second.inputValue("#public"), "")
   assert.equal(requests, 0)
