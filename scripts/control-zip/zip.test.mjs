@@ -97,7 +97,7 @@ test("private probe sends only SELECT 1 and never persists a binding", async () 
   const calls = []
   await probeZip(settings, async (method, fields) => {
     calls.push(method)
-    if (method === "getUpdates") return [{message}]
+    if (method === "getUpdates") return [{message: {...message, text: " /start  " + code + "\n"}}]
     if (method === "getChat") return chat
     assert.match(fields.caption, /Тест SELECT 1/)
     assert.ok(!fields.caption.includes(code))
@@ -110,4 +110,20 @@ test("private probe sends only SELECT 1 and never persists a binding", async () 
     return {chat, document: {file_size: fields.document.size}}
   }, +time)
   assert.deepEqual(calls, ["getUpdates", "getChat", "sendDocument"])
+})
+
+test("pairing diagnostics are fixed strings and never reach delivery", async () => {
+  const code = randomBytes(16).toString("hex")
+  const msg = { text: "/start " + code, chat, from: { id: chat.id, is_bot: false }, date: +time / 1000 }
+  for (const [messages, reason] of [
+    [[], "no pending updates"],
+    [[{...msg, text: msg.text + " extra"}], "no matching direct private command"],
+    [[{...msg, date: msg.date - 600}], "command outside time window"],
+    [[msg, msg], "duplicate recent commands"],
+  ]) {
+    await assert.rejects(probeZip({ code, zipPassword: opts.zipPassword }, async method => {
+      assert.equal(method, "getUpdates")
+      return messages.map(message => ({message}))
+    }, +time), { message: "Pairing: " + reason + "." })
+  }
 })

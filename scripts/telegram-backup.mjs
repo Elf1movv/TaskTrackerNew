@@ -145,12 +145,16 @@ export async function probeZip({ code, zipPassword }, call, now = Date.now()) {
   check(typeof zipPassword === "string" && zipPassword.trim().length >= 16 &&
     zipPassword.length <= 256 && zipPassword !== code, "Invalid test password.")
   const updates = await call("getUpdates", { limit: "100", timeout: "0" })
-  const matches = updates.map(update => update?.message).filter(m =>
-    m?.text === "/start " + code && !m.forward_origin && !m.via_bot &&
+  check(updates.length > 0, "Pairing: no pending updates.")
+  const candidates = updates.map(update => update?.message).filter(m =>
+    typeof m?.text === "string" && m.text.trim().split(/\s+/).join(" ") === "/start " + code &&
+    !m.forward_origin && !m.via_bot &&
     m.chat?.type === "private" && Number.isSafeInteger(m.chat.id) && m.chat.id > 0 &&
-    m.chat.id === m.from?.id && m.from.is_bot === false &&
-    Number.isSafeInteger(m.date) && m.date * 1000 <= now && now - m.date * 1000 < 600000)
-  check(matches.length === 1, "Expected one recent private pairing message.")
+    m.chat.id === m.from?.id && m.from.is_bot === false)
+  check(candidates.length > 0, "Pairing: no matching direct private command.")
+  const matches = candidates.filter(m => Number.isSafeInteger(m.date) && m.date * 1000 <= now && now - m.date * 1000 < 600000)
+  check(matches.length > 0, "Pairing: command outside time window.")
+  check(matches.length === 1, "Pairing: duplicate recent commands.")
   await deliver({ chatId: matches[0].chat.id, format: "zip", zipPassword },
     sample(), "mytracker-test.sql.gz", call)
 }
