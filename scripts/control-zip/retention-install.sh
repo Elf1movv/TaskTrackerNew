@@ -20,7 +20,7 @@ trap 'rm -f -- "$tmp"' EXIT
 cat > "$tmp"
 printf '%s  %s\n' "$1" "$tmp" | sha256sum --check --status
 chmod 500 "$tmp"
-ln retention.cjs retention-v1.cjs
+ln retention.cjs retention-v2.cjs
 mv -T "$tmp" retention.cjs
 /usr/bin/node retention.cjs
 echo scheduled

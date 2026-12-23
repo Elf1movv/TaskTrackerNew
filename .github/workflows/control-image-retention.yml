@@ -5,7 +5,7 @@ on:
 permissions: {}
 jobs:
   install:
-    if: github.event.before == 'b09a71f2693277f00552fefe1015a7b7765bd75c' && !github.event.forced && !github.event.deleted && github.run_attempt == 1 && github.repository == 'Elf1movv/TaskTrackerNew' && github.ref == 'refs/heads/control-image-retention'
+    if: github.event.before == '92b082ab79a0e066a0d41ed2492f8deb41171e65' && !github.event.forced && !github.event.deleted && github.run_attempt == 1 && github.repository == 'Elf1movv/TaskTrackerNew' && github.ref == 'refs/heads/control-image-retention'
     runs-on: ubuntu-24.04
     timeout-minutes: 9
     steps:

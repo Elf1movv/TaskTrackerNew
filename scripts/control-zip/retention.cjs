@@ -13,9 +13,8 @@ function managed(img) {
       if (img.digests.includes(t)) return true
       if (!t.startsWith(repo+":")) return false
       const tag = t.slice(repo.length+1)
-      if (/^(latest|stag.*|rollback.*|keep.*|pinned.*|deployed)$/i.test(tag)) return false
       const legacy = img.created >= Date.parse("2026-12-02T00:00Z") && img.created < Date.parse("2026-12-06T00:00Z")
-      return legacy || /^[0-9a-f]{40}$/.test(tag) || tag==="<none>"
+      return (legacy && /^rollback[-_.0-9a-f]{8}$/i.test(tag)) || /^[0-9a-f]{40}$/.test(tag)
     })
 }
 function plan(images, used, active, prior, now) {

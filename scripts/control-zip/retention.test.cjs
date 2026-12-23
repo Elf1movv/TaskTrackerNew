@@ -31,7 +31,9 @@ test("retain the initial rollback window before the first deployment change",()=
 test("recognize owned digest references and legacy project tags only",()=>{
   const img=image(20)
   assert.ok(managed({...img,tags:img.digests}))
-  assert.ok(managed({...img,tags:[repo+":legacy"]}))
+  assert.ok(managed({...img,tags:[repo+":rollback-abcdef1"]}))
+  assert.ok(!managed({...img,tags:[repo+":legacy"]}))
+  assert.ok(!managed({...image(2),tags:[repo+":rollback-abcdef1"]}))
   assert.ok(!managed({...img,tags:["another:legacy"]}))
   assert.ok(!managed({...img,tags:[repo+":staging-old"]}))
   assert.ok(!managed({...image(2),tags:[repo+":legacy"]}))
