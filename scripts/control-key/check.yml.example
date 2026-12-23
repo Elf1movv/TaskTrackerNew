@@ -1,7 +1,7 @@
 name: Control browser key test
 on:
   push:
-    branches: [control-key-check-v3]
+    branches: [control-key-check-v4]
 permissions: {}
 jobs:
   test:
@@ -13,7 +13,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git clone -q --depth=1 --filter=blob:none --no-checkout --single-branch --branch control-key-check-v3 https://github.com/Elf1movv/TaskTrackerNew.git .
+          git clone -q --depth=1 --filter=blob:none --no-checkout --single-branch --branch control-key-check-v4 https://github.com/Elf1movv/TaskTrackerNew.git .
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git checkout HEAD -- scripts/control-key scripts/prepare-control-age.sh
           nodebin=$(find "$RUNNER_TOOL_CACHE/node" -path '*/x64/bin/node' -type f | sort -V | tail -1)

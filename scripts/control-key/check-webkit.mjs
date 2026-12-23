@@ -23,6 +23,7 @@ let stage = "startup"
 let requests = 0
 
 async function open() {
+  stage = "browser context"
   const ctx = await browser.newContext({
     viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true,
     serviceWorkers: "block", acceptDownloads: true,
@@ -36,9 +37,24 @@ async function open() {
     requests++
     return route.abort()
   })
+  // The container has no network interface beyond loopback. Model phone
+  // connectivity independently, keeping request blocking in place throughout.
+  stage = "install simulated network state"
+  await page.addInitScript(() => {
+    let online = true
+    Object.defineProperty(navigator, "onLine", { get: () => online })
+    window.setTestNetwork = value => {
+      online = value
+      window.dispatchEvent(new Event(value ? "online" : "offline"))
+    }
+  })
+  stage = "local navigation"
   await page.goto(url)
+  stage = "online lock"
+  assert.ok(await page.evaluate(() => navigator.onLine && window.isSecureContext && !!crypto.subtle))
   assert.ok(await page.locator("#fields").isDisabled())
-  await ctx.setOffline(true)
+  stage = "simulated offline unlock"
+  await page.evaluate(() => window.setTestNetwork(false))
   await page.waitForFunction(() => !navigator.onLine && !document.querySelector("#fields").disabled)
   return page
 }
@@ -46,7 +62,7 @@ async function open() {
 try {
   assert.match(run(["--version"]).toString().trim(), /^v?1\.4\.0$/)
   browser = await webkit.launch()
-  stage = "offline mode"
+  stage = "first session"
   const first = await open()
   stage = "generation"
   await first.fill("#pass", password)
@@ -64,6 +80,7 @@ try {
 
   stage = "incorrect password"
   const second = await open()
+  stage = "wrong password rejection"
   await second.setInputFiles("#file", file)
   await second.fill("#unlock", password + "x")
   await second.click("#verify")
@@ -76,7 +93,9 @@ try {
   const recipient = await second.inputValue("#public")
   assert.ok(/^age1pq1[023456789acdefghjklmnpqrstuvwxyz]{1952}$/.test(recipient))
   assert.equal(await second.inputValue("#unlock"), "")
-  await second.context().setOffline(false)
+  stage = "simulated reconnect cleanup"
+  await second.evaluate(() => window.setTestNetwork(true))
+  assert.ok(await second.locator("#fields").isDisabled())
   await second.waitForFunction(() => document.querySelector("#result").hidden)
   assert.equal(await second.inputValue("#public"), "")
   assert.equal(requests, 0)
@@ -92,7 +111,7 @@ try {
     await writeFile(join(root, "sample.age"), archive, { flag: "wx" })
     assert.ok(run(["-d", "-i", "-", "sample.age"], identity).equals(fixture))
   } finally { identity.fill(0) }
-  console.log("::notice::WebKit offline generation, download, wrong password, reopen and age 1.4 round trip passed")
+  console.log("::notice::WebKit simulated network, generation, download, wrong password, reopen and age 1.4 round trip passed")
 } catch {
   console.error("::error::Synthetic browser check failed at " + stage)
   process.exitCode = 1
