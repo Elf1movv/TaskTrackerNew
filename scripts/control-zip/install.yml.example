@@ -1,0 +1,41 @@
+name: Install Control ZIP and send one synthetic test
+on:
+  push:
+    branches: [control-zip-install-once]
+permissions: {}
+jobs:
+  install:
+    if: github.event.created && !github.event.deleted && github.run_attempt == 1 && github.repository == 'Elf1movv/TaskTrackerNew' && github.ref == 'refs/heads/control-zip-install-once'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - name: Fetch exact reviewed revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone -q --depth=1 --filter=blob:none --no-checkout --single-branch --branch control-zip-install-once https://github.com/Elf1movv/TaskTrackerNew.git .
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git checkout HEAD -- scripts/telegram-backup.mjs scripts/control-zip/{index.mjs,package.json,package-lock.json,install-remote.sh,install-vps.sh,zip.test.mjs}
+          bash -n scripts/control-zip/install-remote.sh
+          bash -n scripts/control-zip/install-vps.sh
+      - name: Build and verify package without secrets
+        shell: bash
+        working-directory: scripts
+        run: |
+          set -euo pipefail
+          (cd control-zip && npm ci --ignore-scripts --no-fund --no-audit)
+          node --test control-zip/zip.test.mjs
+          test -z "$(find control-zip/node_modules ! -type d ! -type f -print -quit)"
+          tar -cf "$RUNNER_TEMP/control.tar" telegram-backup.mjs control-zip/index.mjs control-zip/node_modules
+      - name: Install into unused private directory
+        env:
+          DEPLOY_KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+          LOGIN: ${{ secrets.VPS_USER }}
+        run: bash scripts/control-zip/install-remote.sh install
+      - name: Send one SELECT 1 ZIP with saved settings
+        env:
+          DEPLOY_KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+          LOGIN: ${{ secrets.VPS_USER }}
+        run: bash scripts/control-zip/install-remote.sh test
