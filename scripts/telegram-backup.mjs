@@ -45,7 +45,7 @@ async function telegram(token, method, fields) {
 }
 
 async function identify(call) {
-  check(process.stdin.isTTY && process.stdout.isTTY, "Run --identify in a private interactive terminal.")
+  check(!process.env.CI && !process.env.GITHUB_ACTIONS && process.stdin.isTTY && process.stdout.isTTY, "Run --identify in a private interactive terminal.")
   const code = "/start " + randomBytes(16).toString("hex")
   const rl = createInterface({ input: process.stdin, output: process.stdout })
   try {
@@ -135,14 +135,46 @@ export async function deliver(options, data, filename, call, seal = encrypt, tim
   )
 }
 
+function sample() {
+  return gzipSync("-- PostgreSQL database dump\nSELECT 1;\n-- PostgreSQL database dump complete\n")
+}
+
+// For a single synthetic delivery only. Never persist the recipient or load VPS settings.
+export async function probeZip({ code, zipPassword }, call, now = Date.now()) {
+  check(typeof code === "string" && /^[A-Za-z0-9_-]{24,64}$/.test(code), "Invalid pairing code.")
+  check(typeof zipPassword === "string" && zipPassword.trim().length >= 16 &&
+    zipPassword.length <= 256 && zipPassword !== code, "Invalid test password.")
+  const updates = await call("getUpdates", { limit: "100", timeout: "0" })
+  const matches = updates.map(update => update?.message).filter(m =>
+    m?.text === "/start " + code && !m.forward_origin && !m.via_bot &&
+    m.chat?.type === "private" && Number.isSafeInteger(m.chat.id) && m.chat.id > 0 &&
+    m.chat.id === m.from?.id && m.from.is_bot === false &&
+    Number.isSafeInteger(m.date) && m.date * 1000 <= now && now - m.date * 1000 < 600000)
+  check(matches.length === 1, "Expected one recent private pairing message.")
+  await deliver({ chatId: matches[0].chat.id, format: "zip", zipPassword },
+    sample(), "mytracker-test.sql.gz", call)
+}
+
 async function main() {
-  const options = config()
   const [mode, path] = process.argv.slice(2)
+  if (mode === "--probe-zip") {
+    check(process.argv.length === 3 && !process.stdin.isTTY, "Expected private input.")
+    let input = ""
+    for await (const chunk of process.stdin.setEncoding("utf8")) {
+      input += chunk
+      check(input.length <= 4096, "Invalid probe input.")
+    }
+    const { token, code, zipPassword } = JSON.parse(input)
+    check(typeof token === "string" && /^\d+:[\w-]{25,}$/.test(token), "Invalid bot configuration.")
+    await probeZip({ code, zipPassword }, (method, fields) => telegram(token, method, fields))
+    console.log("MyTracker: test ZIP delivered.")
+    return
+  }
+  const options = config()
   const call = (method, values) => telegram(options.token, method, values)
   if (mode === "--identify") return identify(call)
   if (mode === "--test") {
-    const sample = gzipSync("-- PostgreSQL database dump\nSELECT 1;\n-- PostgreSQL database dump complete\n")
-    await deliver(options, sample, "mytracker-test.sql.gz", call)
+    await deliver(options, sample(), "mytracker-test.sql.gz", call)
   } else {
     check(mode === "--send" && path && options.enabled === true, "Daily transfer disabled. Use --test first.")
     if (options.format === "zip") check(options.zipEnabled === true, "Daily ZIP disabled.")

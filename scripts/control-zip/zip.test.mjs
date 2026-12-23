@@ -1,9 +1,9 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { randomBytes } from "node:crypto"
-import { gzipSync } from "node:zlib"
+import { gzipSync, gunzipSync } from "node:zlib"
 import { ZipReader, Uint8ArrayReader, Uint8ArrayWriter } from "@zip.js/zip.js"
-import { deliver } from "../telegram-backup.mjs"
+import { deliver, probeZip } from "../telegram-backup.mjs"
 import { summary } from "./index.mjs"
 
 const time = new Date("2026-12-23T03:00:00Z")
@@ -76,4 +76,38 @@ test("test delivery and unknown schema have distinct captions without invented c
     })
     assert.equal(calls, 1)
   }
+})
+
+test("private probe sends only SELECT 1 and never persists a binding", async () => {
+  const code = randomBytes(16).toString("hex")
+  const message = { text: "/start " + code, chat, from: { id: chat.id, is_bot: false }, date: time.getTime()/1000 }
+  const settings = { code, zipPassword: opts.zipPassword }
+  for (const messages of [[], [message,message], ...[
+    {date: message.date - 600}, {date: message.date + 1}, {text: "/start"},
+    {chat: {...chat, type: "group"}}, {from: {id: 456, is_bot: false}},
+    {from: {id: chat.id, is_bot: true}}, {forward_origin: {}},
+  ].map(change => [{...message, ...change}])]) {
+    const calls = []
+    await assert.rejects(probeZip(settings, async method => {
+      calls.push(method)
+      return messages.map(message => ({message}))
+    }, +time))
+    assert.deepEqual(calls, ["getUpdates"])
+  }
+  const calls = []
+  await probeZip(settings, async (method, fields) => {
+    calls.push(method)
+    if (method === "getUpdates") return [{message}]
+    if (method === "getChat") return chat
+    assert.match(fields.caption, /Тест SELECT 1/)
+    assert.ok(!fields.caption.includes(code))
+    assert.match(fields.document.name, /^MyTracker_TEST_/)
+    const reader = new ZipReader(new Uint8ArrayReader(new Uint8Array(await fields.document.arrayBuffer())), { useWebWorkers: false })
+    const [backup] = await reader.getEntries()
+    const content = await backup.getData(new Uint8ArrayWriter(), {password: settings.zipPassword, checkSignature: true})
+    assert.equal(gunzipSync(content).toString(), "-- PostgreSQL database dump\nSELECT 1;\n-- PostgreSQL database dump complete\n")
+    await reader.close()
+    return {chat, document: {file_size: fields.document.size}}
+  }, +time)
+  assert.deepEqual(calls, ["getUpdates", "getChat", "sendDocument"])
 })
