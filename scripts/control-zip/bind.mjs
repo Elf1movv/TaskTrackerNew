@@ -3,10 +3,16 @@ import { resolvePrivateChat, telegram } from "../telegram-backup.mjs"
 import { pathToFileURL } from "node:url"
 
 export async function binding({ token, zipPassword, code }, call, report = () => {}) {
-  report("credentials format")
-  if (!/^\d+:[\w-]{25,}$/.test(token ?? "") || token === zipPassword || !/^[a-f0-9]{32}$/i.test(code ?? "")) {
-    throw Error("Invalid settings")
-  }
+  report("bot token format")
+  token = token?.trim()
+  if (!/^\d+:[\w-]{25,}$/.test(token ?? "")) throw Error("Invalid token")
+  report("pairing code format")
+  code = code?.trim()
+  if (!/^[a-z0-9]{32}$/i.test(code ?? "")) throw Error("Invalid code")
+  report("ZIP password format")
+  if (typeof zipPassword !== "string" || zipPassword.trim().length < 16 || zipPassword.length > 256 ||
+      zipPassword.trim() === token || zipPassword.trim() === code) throw Error("Invalid password")
+  call ??= (method, fields) => telegram(token, method, fields)
   report("private command")
   const chatId = await resolvePrivateChat({ code, zipPassword }, call)
   report("private chat verification")
@@ -20,7 +26,7 @@ async function main() {
   const { CONTROL_TOKEN: token, CONTROL_CODE: code, CONTROL_ZIP_PASSWORD: zipPassword } = process.env
   if (process.env.GITHUB_ACTIONS !== "true" || process.env.GITHUB_REF !== "refs/heads/control-bind-once") throw Error()
   const config = await binding({ token, code, zipPassword },
-    (method, fields) => telegram(token, method, fields), value => { stage = value })
+    undefined, value => { stage = value })
   stage = "deployment credentials"
   const { DEPLOY_KEY, HOST, LOGIN, RUNNER_TEMP } = process.env
   if (!DEPLOY_KEY || !HOST || !LOGIN || !RUNNER_TEMP) throw Error()
