@@ -1,25 +1,26 @@
 name: Control browser key test
 on:
   push:
-    branches: [control-key-check]
+    branches: [control-key-check-v2]
 permissions: {}
 jobs:
   test:
     if: github.event.created && !github.event.deleted && github.run_attempt == 1 && github.repository == 'Elf1movv/TaskTrackerNew'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 22
     steps:
       - name: Fetch exact public revision
         shell: bash
         run: |
           set -euo pipefail
-          git clone -q --depth=1 --filter=blob:none --no-checkout --single-branch --branch control-key-check https://github.com/Elf1movv/TaskTrackerNew.git .
+          git clone -q --depth=1 --filter=blob:none --no-checkout --single-branch --branch control-key-check-v2 https://github.com/Elf1movv/TaskTrackerNew.git .
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git checkout HEAD -- scripts/control-key scripts/prepare-control-age.sh
           nodebin=$(find "$RUNNER_TOOL_CACHE/node" -path '*/x64/bin/node' -type f | sort -V | tail -1)
           test -x "$nodebin"
           dirname "$nodebin" >> "$GITHUB_PATH"
-      - name: Verify age and install temporary testing tools
+      - name: Verify age release
+        timeout-minutes: 4
         shell: bash
         run: |
           set -euo pipefail
@@ -28,10 +29,21 @@ jobs:
           bins=("$RUNNER_TEMP"/age-check/control-age.*/age)
           test "${#bins[@]}" = 1
           echo "AGE_BINARY=${bins[0]}" >> "$GITHUB_ENV"
-          cd scripts/control-key
+      - name: Install page dependencies
+        timeout-minutes: 2
+        working-directory: scripts/control-key
+        shell: bash
+        run: |
+          set -euo pipefail
           npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install Playwright and TypeScript
+        timeout-minutes: 2
+        working-directory: scripts/control-key
+        shell: bash
+        run: |
+          set -euo pipefail
           npm install --prefix . --ignore-scripts --no-save --no-audit --no-fund playwright@1.56.1 typescript@5.6.3
-          ./node_modules/.bin/playwright install --with-deps webkit
+          test -x ./node_modules/.bin/playwright
           cp node_modules/typescript/lib/typescript.js compiler.cjs
       - name: Build and verify exact offline page
         working-directory: scripts/control-key
@@ -41,6 +53,15 @@ jobs:
           node build.mjs --isolated
           node verify.mjs
           echo "15878be6715f7267a61a99cc0cce5c60b04863aecde12bb214caa184bedcec9e  control-key.html" | sha256sum --check
+      - name: Install WebKit system libraries
+        timeout-minutes: 4
+        working-directory: scripts/control-key
+        run: ./node_modules/.bin/playwright install-deps webkit
+      - name: Download WebKit
+        timeout-minutes: 3
+        working-directory: scripts/control-key
+        run: ./node_modules/.bin/playwright install webkit
       - name: Exercise browser and CLI on disposable data only
+        timeout-minutes: 3
         working-directory: scripts/control-key
         run: node check-webkit.mjs
