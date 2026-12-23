@@ -8,21 +8,21 @@ cd "$HOME"
 mode=$(stat -c %a .)
 (( (8#$mode & 0022) == 0 ))
 target=mytracker-image-retention-v1
-test -x /usr/bin/flock
-systemctl is-active --quiet cron
-original=$(crontab -l)
-[[ $original == *mytracker-control-zip-v1/control-zip/daily.mjs* && $original != *mytracker-image-retention* ]]
-[[ $1 =~ ^[0-9a-f]{64}$ && ! -e $target && ! -L $target ]]
-mkdir -m 700 "$target"
+[[ $1 =~ ^[0-9a-f]{64}$ && -d $target && ! -L $target && -O $target ]]
 cd "$target"
-cat > retention.cjs
-printf '%s  retention.cjs\n' "$1" | sha256sum --check --status
-chmod 500 retention.cjs
-/usr/bin/flock -n maintenance.lock /usr/bin/node retention.cjs
-line="17 * * * * /usr/bin/flock -n /home/deploy/$target/maintenance.lock /usr/bin/node /home/deploy/$target/retention.cjs > /home/deploy/$target/status.log 2>&1"
-[[ $(crontab -l) == "$original" ]]
-printf '%s\n%s\n' "$original" "$line" | crontab -
-[[ $(crontab -l) == "$original"$'\n'"$line" ]]
+[[ $(pwd -P) == /home/deploy/$target && $(stat -c %a .) == 700 ]]
+[[ -f retention.cjs && ! -L retention.cjs && -O retention.cjs ]]
+crontab -l | grep -Fq "/home/deploy/$target/retention.cjs"
+exec 9>maintenance.lock
+/usr/bin/flock -w 60 9
+tmp=$(mktemp .update.XXXXXXXX)
+trap 'rm -f -- "$tmp"' EXIT
+cat > "$tmp"
+printf '%s  %s\n' "$1" "$tmp" | sha256sum --check --status
+chmod 500 "$tmp"
+ln retention.cjs retention-v1.cjs
+mv -T "$tmp" retention.cjs
+/usr/bin/node retention.cjs
 echo scheduled
-sleep 5
+sleep 8
 echo "free=$(df -BM --output=avail . | tail -1 | tr -dc '0-9')"

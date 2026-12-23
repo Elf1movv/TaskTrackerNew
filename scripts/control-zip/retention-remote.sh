@@ -27,7 +27,7 @@ case "$1" in
     [[ $digest =~ ^[0-9a-f]{64}$ ]]
     status=$(remote "-c \"\$(printf %s '$script' | base64 -d)\" install $digest" < "$package")
     result=$(printf '%s' "$status" | tr '\n' ' ')
-    [[ $result =~ ^before=[0-9]+\ candidates=[0-9]+\ removed=[0-9]+\ kept=[0-9]+\ after=[0-9]+\ scheduled\ free=[0-9]+$ ]]
+    [[ $result =~ ^before=[0-9]+\ candidates=[0-9]+\ removed=[0-9]+\ kept=[0-9]+\ aliases=[0-9]+\ after=[0-9]+\ scheduled\ free=[0-9]+$ ]]
     echo "::notice::Retention $result"
     ;;
   *) exit 1 ;;

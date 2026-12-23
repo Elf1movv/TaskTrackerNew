@@ -9,7 +9,14 @@ function check(ok) { if (!ok) throw Error("Guard failed") }
 function managed(img) {
   return id.test(img.id) && img.digests.length > 0 &&
     img.digests.every(d => d.startsWith(repo+"@") && id.test(d.slice(repo.length+1))) &&
-    img.tags.every(t => t.startsWith(repo+":") && /^[0-9a-f]{40}$/.test(t.slice(repo.length+1)))
+    img.tags.every(t => {
+      if (img.digests.includes(t)) return true
+      if (!t.startsWith(repo+":")) return false
+      const tag = t.slice(repo.length+1)
+      if (/^(latest|stag.*|rollback.*|keep.*|pinned.*|deployed)$/i.test(tag)) return false
+      const legacy = img.created >= Date.parse("2026-12-02T00:00Z") && img.created < Date.parse("2026-12-06T00:00Z")
+      return legacy || /^[0-9a-f]{40}$/.test(tag) || tag==="<none>"
+    })
 }
 function plan(images, used, active, prior, now) {
   const running = images.find(i=>i.id===active)
@@ -74,6 +81,7 @@ function main() {
   const used = usedImages()
   const candidates = plan(images,used,active,prior,Date.now())
   const protectedIds = images.filter(i=>!candidates.includes(i)).map(i=>i.id)
+  const aliases = images.filter(i=>i.tags.some(t=>i.digests.includes(t))).length
   let removed = 0
   for (const candidate of candidates) {
     check(activeImage()===active)
@@ -89,7 +97,7 @@ function main() {
   const tmp = file+"."+process.pid
   fs.writeFileSync(tmp,JSON.stringify({current:active,previous:prior}),{flag:"wx",mode:0o600})
   fs.renameSync(tmp,file)
-  console.log("before="+before+" candidates="+candidates.length+" removed="+removed+" kept="+protectedIds.length+" after="+available())
+  console.log("before="+before+" candidates="+candidates.length+" removed="+removed+" kept="+protectedIds.length+" aliases="+aliases+" after="+available())
 }
 if (require.main===module) {
   try {main()} catch { console.error("Image maintenance stopped");process.exitCode=1 }

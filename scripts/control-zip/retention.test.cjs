@@ -28,3 +28,11 @@ test("retain the initial rollback window before the first deployment change",()=
   near.created=Date.parse("2026-12-22T11:33Z")
   assert.equal(plan([...list,near],new Set([hash(0)]),hash(0),null,now+day).includes(near),false)
 })
+test("recognize owned digest references and legacy project tags only",()=>{
+  const img=image(20)
+  assert.ok(managed({...img,tags:img.digests}))
+  assert.ok(managed({...img,tags:[repo+":legacy"]}))
+  assert.ok(!managed({...img,tags:["another:legacy"]}))
+  assert.ok(!managed({...img,tags:[repo+":staging-old"]}))
+  assert.ok(!managed({...image(2),tags:[repo+":legacy"]}))
+})
