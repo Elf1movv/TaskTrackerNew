@@ -1,0 +1,35 @@
+name: Control private ZIP probe
+on:
+  push:
+    branches: [control-zip-probe]
+permissions: {}
+jobs:
+  probe:
+    if: github.repository == 'Elf1movv/TaskTrackerNew' && github.event.created && !github.event.deleted && github.run_attempt == 1
+    environment: control-zip-probe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch exact public revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone -q --depth=1 --filter=blob:none --no-checkout --single-branch --branch control-zip-probe https://github.com/Elf1movv/TaskTrackerNew.git .
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git checkout HEAD -- scripts/telegram-backup.mjs scripts/control-zip/index.mjs scripts/control-zip/package.json scripts/control-zip/package-lock.json
+          nodebin=$(find "$RUNNER_TOOL_CACHE/node" -path '*/x64/bin/node' -type f | sort -V | tail -1)
+          test -x "$nodebin"
+          dirname "$nodebin" >> "$GITHUB_PATH"
+      - name: Install locked ZIP dependency
+        working-directory: scripts/control-zip
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Send one synthetic ZIP to verified private chat
+        shell: bash
+        env:
+          CONTROL_TOKEN: ${{ secrets.CONTROL_TOKEN }}
+          CONTROL_CODE: ${{ secrets.CONTROL_CODE }}
+          CONTROL_TEST_PASSWORD: ${{ secrets.CONTROL_TEST_PASSWORD }}
+        run: |
+          set -euo pipefail
+          node -e 'const {CONTROL_TOKEN:token,CONTROL_CODE:code,CONTROL_TEST_PASSWORD:zipPassword}=process.env;process.stdout.write(JSON.stringify({token,code,zipPassword}))' |
+            env -u CONTROL_TOKEN -u CONTROL_CODE -u CONTROL_TEST_PASSWORD node scripts/telegram-backup.mjs --probe-zip
