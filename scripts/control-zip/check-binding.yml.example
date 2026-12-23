@@ -1,0 +1,25 @@
+name: Inspect Control settings metadata
+on:
+  push:
+    branches: [control-bind-inspect]
+permissions: {}
+jobs:
+  bind:
+    if: github.event.created && !github.event.deleted && github.run_attempt == 1 && github.repository == 'Elf1movv/TaskTrackerNew' && github.ref == 'refs/heads/control-bind-inspect'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch exact reviewed revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone -q --depth=1 --filter=blob:none --no-checkout --single-branch --branch control-bind-inspect https://github.com/Elf1movv/TaskTrackerNew.git .
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git checkout HEAD -- scripts/control-zip/check-binding.sh
+          bash -n scripts/control-zip/check-binding.sh
+      - name: Inspect metadata only
+        env:
+          DEPLOY_KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+          LOGIN: ${{ secrets.VPS_USER }}
+        run: bash scripts/control-zip/check-binding.sh
