@@ -18,7 +18,7 @@ test("binding only reads Telegram and excludes the code", async () => {
   }
   const stages = []
   assert.deepEqual(await binding(input, call, stage => stages.push(stage)), cfg)
-  assert.deepEqual(stages, ["credentials format", "private command", "private chat verification"])
+  assert.deepEqual(stages, ["bot token format", "pairing code format", "ZIP password format", "private command", "private chat verification"])
   assert.deepEqual(calls, ["getUpdates", "getChat"])
   await assert.rejects(binding(input, method => method === "getChat" ? {...chat,id:102} : call(method)))
   await assert.rejects(binding({...input, zipPassword: input.code}, call))
@@ -65,4 +65,21 @@ test("reject enabled settings, wrong owner, links and writable directories", () 
     assert.throws(() => save("/fixture", 1, JSON.stringify(cfg), io))
   }
   assert.equal(files.size, 0)
+})
+
+test("trim pasted token and code only, preserve ZIP password exactly", async () => {
+  const code = "Z" + hex().slice(1)
+  const zipPassword = " " + hex() + " "
+  const settings = { token: input.token + "\r\n", code: " " + code + "\n", zipPassword }
+  const value = await binding(settings, method => method === "getUpdates" ?
+    [{ message: {...msg, text: "/start " + code} }] : chat)
+  assert.deepEqual(value, {...cfg, zipPassword})
+})
+test("identify invalid field before any API call", async () => {
+  for (const [field, expected] of [["token","bot token format"], ["code","pairing code format"], ["zipPassword","ZIP password format"]]) {
+    let stage, calls = 0
+    await assert.rejects(binding({...input,[field]:""}, () => calls++, s => { stage = s }))
+    assert.equal(stage, expected)
+    assert.equal(calls, 0)
+  }
 })
