@@ -1,0 +1,31 @@
+name: Bind private Control chat with delivery disabled
+on:
+  push:
+    branches: [control-bind-once]
+permissions: {}
+jobs:
+  bind:
+    if: github.event.created && !github.event.deleted && github.run_attempt == 1 && github.repository == 'Elf1movv/TaskTrackerNew' && github.ref == 'refs/heads/control-bind-once'
+    environment: control-bind-once
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch exact reviewed revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone -q --depth=1 --filter=blob:none --no-checkout --single-branch --branch control-bind-once https://github.com/Elf1movv/TaskTrackerNew.git .
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git checkout HEAD -- scripts/telegram-backup.mjs scripts/control-zip/{bind.mjs,bind-remote.sh,save-config.cjs}
+          node --check scripts/control-zip/bind.mjs
+          node --check scripts/control-zip/save-config.cjs
+          bash -n scripts/control-zip/bind-remote.sh
+      - name: Verify private command and create disabled settings
+        env:
+          CONTROL_TOKEN: ${{ secrets.CONTROL_TOKEN }}
+          CONTROL_CODE: ${{ secrets.CONTROL_CODE }}
+          CONTROL_ZIP_PASSWORD: ${{ secrets.CONTROL_ZIP_PASSWORD }}
+          DEPLOY_KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+          LOGIN: ${{ secrets.VPS_USER }}
+        run: node scripts/control-zip/bind.mjs

@@ -29,7 +29,7 @@ function config() {
   return data
 }
 
-async function telegram(token, method, fields) {
+export async function telegram(token, method, fields) {
   const body = new FormData()
   for (const [name, value] of Object.entries(fields)) body.append(name, value)
   const res = await fetch("https://api.telegram.org/bot" + token + "/" + method, {
@@ -139,11 +139,10 @@ function sample() {
   return gzipSync("-- PostgreSQL database dump\nSELECT 1;\n-- PostgreSQL database dump complete\n")
 }
 
-// For a single synthetic delivery only. Never persist the recipient or load VPS settings.
-export async function probeZip({ code, zipPassword }, call, now = Date.now()) {
+export async function resolvePrivateChat({ code, zipPassword }, call, now = Date.now()) {
   check(typeof code === "string" && /^[A-Za-z0-9_-]{24,64}$/.test(code), "Invalid pairing code.")
   check(typeof zipPassword === "string" && zipPassword.trim().length >= 16 &&
-    zipPassword.length <= 256 && zipPassword !== code, "Invalid test password.")
+    zipPassword.length <= 256 && zipPassword !== code, "Invalid ZIP password.")
   const updates = await call("getUpdates", { limit: "100", timeout: "0" })
   check(updates.length > 0, "Pairing: no pending updates.")
   const candidates = updates.map(update => update?.message).filter(m =>
@@ -155,7 +154,12 @@ export async function probeZip({ code, zipPassword }, call, now = Date.now()) {
   const matches = candidates.filter(m => Number.isSafeInteger(m.date) && m.date * 1000 <= now && now - m.date * 1000 < 600000)
   check(matches.length > 0, "Pairing: command outside time window.")
   check(matches.length === 1, "Pairing: duplicate recent commands.")
-  await deliver({ chatId: matches[0].chat.id, format: "zip", zipPassword },
+  return matches[0].chat.id
+}
+
+export async function probeZip({ code, zipPassword }, call, now = Date.now()) {
+  const chatId = await resolvePrivateChat({ code, zipPassword }, call, now)
+  await deliver({ chatId, format: "zip", zipPassword },
     sample(), "mytracker-test.sql.gz", call)
 }
 
