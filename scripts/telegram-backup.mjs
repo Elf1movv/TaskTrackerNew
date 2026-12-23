@@ -92,10 +92,13 @@ function encrypt(data, recipient) {
   return result.stdout
 }
 
-export async function deliver({ chatId, recipient }, data, filename, call, seal = encrypt) {
+export async function deliver(options, data, filename, call, seal = encrypt, time = new Date()) {
+  const { chatId, recipient, format, zipPassword } = options
+  const zip = format === "zip"
+  check(zip || (format === undefined && zipPassword === undefined), "Unexpected backup format.")
   check(Number.isSafeInteger(chatId) && chatId > 0, "A fixed private chat ID is required.")
   check(
-    typeof recipient === "string" && recipientPattern.test(recipient),
+    zip || (typeof recipient === "string" && recipientPattern.test(recipient)),
     "Missing or invalid age public key.",
   )
   check(data.length > 0 && data.length <= limit, "Invalid backup size.")
@@ -105,19 +108,24 @@ export async function deliver({ chatId, recipient }, data, filename, call, seal 
       sql.subarray(-512).includes("PostgreSQL database dump complete"),
     "Incomplete SQL dump.",
   )
-  const ciphertext = seal(data, recipient)
+  const packed = zip
+    ? await (await import("./control-zip/index.mjs")).makeZip(sql, data, zipPassword, time, filename === "mytracker-test.sql.gz")
+    : null
+  const ciphertext = zip ? packed.bytes : seal(data, recipient)
   check(
-    ciphertext.length <= limit && ciphertext.subarray(0, 22).toString() === "age-encryption.org/v1\n",
+    ciphertext.length > 0 && ciphertext.length <= limit &&
+      (zip ? Buffer.from(ciphertext.subarray(0, 4)).equals(Buffer.from("PK\x03\x04")) :
+        ciphertext.subarray(0, 22).toString() === "age-encryption.org/v1\n"),
     "Invalid or oversized encrypted file.",
   )
   const chat = await call("getChat", { chat_id: String(chatId) })
   check(chat.type === "private" && chat.id === chatId, "Unexpected recipient.")
-  const document = new File([ciphertext], filename + ".age")
+  const document = new File([ciphertext], zip ? packed.name : filename + ".age")
   const digest = createHash("sha256").update(ciphertext).digest("hex")
   const sent = await call("sendDocument", {
     chat_id: String(chatId),
     document,
-    caption: "MyTracker · " + filename + "\nSHA-256 " + digest,
+    caption: zip ? packed.caption : "MyTracker · " + filename + "\nSHA-256 " + digest,
   })
   check(
     sent.chat?.id === chatId &&
@@ -137,7 +145,9 @@ async function main() {
     await deliver(options, sample, "mytracker-test.sql.gz", call)
   } else {
     check(mode === "--send" && path && options.enabled === true, "Daily transfer disabled. Use --test first.")
-    await deliver(options, readArchive(path), basename(path), call)
+    if (options.format === "zip") check(options.zipEnabled === true, "Daily ZIP disabled.")
+    const data = readArchive(path)
+    await deliver(options, data, basename(path), call, encrypt, lstatSync(path).mtime)
   }
   console.log("MyTracker: encrypted file delivered.")
 }
