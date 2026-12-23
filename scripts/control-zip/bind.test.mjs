@@ -16,7 +16,9 @@ test("binding only reads Telegram and excludes the code", async () => {
     calls.push(method)
     return method === "getUpdates" ? [{message: msg}] : chat
   }
-  assert.deepEqual(await binding(input, call), cfg)
+  const stages = []
+  assert.deepEqual(await binding(input, call, stage => stages.push(stage)), cfg)
+  assert.deepEqual(stages, ["credentials format", "private command", "private chat verification"])
   assert.deepEqual(calls, ["getUpdates", "getChat"])
   await assert.rejects(binding(input, method => method === "getChat" ? {...chat,id:102} : call(method)))
   await assert.rejects(binding({...input, zipPassword: input.code}, call))

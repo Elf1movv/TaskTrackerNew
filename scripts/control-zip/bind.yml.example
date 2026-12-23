@@ -5,7 +5,7 @@ on:
 permissions: {}
 jobs:
   bind:
-    if: github.event.created && !github.event.deleted && github.run_attempt == 1 && github.repository == 'Elf1movv/TaskTrackerNew' && github.ref == 'refs/heads/control-bind-once'
+    if: github.event.before == '6a7327ca330ed3364cd83d5763e73d8651c780b7' && !github.event.forced && !github.event.deleted && github.run_attempt == 1 && github.repository == 'Elf1movv/TaskTrackerNew' && github.ref == 'refs/heads/control-bind-once'
     environment: control-bind-once
     runs-on: ubuntu-24.04
     timeout-minutes: 5
