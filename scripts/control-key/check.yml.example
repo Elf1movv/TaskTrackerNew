@@ -1,7 +1,7 @@
 name: Control browser key test
 on:
   push:
-    branches: [control-key-check-v2]
+    branches: [control-key-check-v3]
 permissions: {}
 jobs:
   test:
@@ -13,7 +13,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git clone -q --depth=1 --filter=blob:none --no-checkout --single-branch --branch control-key-check-v2 https://github.com/Elf1movv/TaskTrackerNew.git .
+          git clone -q --depth=1 --filter=blob:none --no-checkout --single-branch --branch control-key-check-v3 https://github.com/Elf1movv/TaskTrackerNew.git .
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git checkout HEAD -- scripts/control-key scripts/prepare-control-age.sh
           nodebin=$(find "$RUNNER_TOOL_CACHE/node" -path '*/x64/bin/node' -type f | sort -V | tail -1)
@@ -53,15 +53,23 @@ jobs:
           node build.mjs --isolated
           node verify.mjs
           echo "15878be6715f7267a61a99cc0cce5c60b04863aecde12bb214caa184bedcec9e  control-key.html" | sha256sum --check
-      - name: Install WebKit system libraries
-        timeout-minutes: 4
-        working-directory: scripts/control-key
-        run: ./node_modules/.bin/playwright install-deps webkit
-      - name: Download WebKit
-        timeout-minutes: 3
-        working-directory: scripts/control-key
-        run: ./node_modules/.bin/playwright install webkit
+      - name: Pull Playwright 1.56.1 Noble with bundled WebKit
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          set -euo pipefail
+          image=mcr.microsoft.com/playwright@sha256:42f02d323c310069b4d54c94bd91a608966a486c3492c48ae0b1cea747ec5ca2
+          docker pull "$image"
+          echo "BROWSER_IMAGE=$image" >> "$GITHUB_ENV"
       - name: Exercise browser and CLI on disposable data only
         timeout-minutes: 3
         working-directory: scripts/control-key
-        run: node check-webkit.mjs
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --pull=never --network=none --cap-drop=ALL --security-opt=no-new-privileges \
+            --user "$(id -u):$(id -g)" --shm-size=1g \
+            --mount "type=bind,src=$PWD,dst=/check,readonly" \
+            --mount "type=bind,src=$AGE_BINARY,dst=/age,readonly" \
+            -e HOME=/tmp -e RUNNER_TEMP=/tmp -e GITHUB_ACTIONS=true -e AGE_BINARY=/age \
+            -w /check "$BROWSER_IMAGE" node check-webkit.mjs
