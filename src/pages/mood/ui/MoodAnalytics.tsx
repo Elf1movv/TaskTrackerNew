@@ -1,3 +1,4 @@
+import { InfoPopover } from "@/shared/ui/offline-info"
 import { useAnalyticsPeriod } from "@/shared/ui/use-analytics-period"
 import { useMemo, type ReactNode } from "react"
 import { eachDayOfInterval } from "date-fns"
@@ -80,10 +81,15 @@ export function MoodAnalytics({ entries, onSelect: choose, history }: Props) {
       "Здесь учитывается каждая отметка, в том числе без факторов.",
       "All check-ins count, including those without factors.",
     ),
-    t(
-      "Под датой указана средняя оценка. Пропуск обозначен прочерком.",
-      "The average appears below the date. A dash indicates a gap.",
-    ),
+    year
+      ? t(
+          "Каждая ячейка показывает среднее за месяц. Дни без записей пропускаются.",
+          "Each cell shows a monthly average. Days without entries are excluded.",
+        )
+      : t(
+          "Число под датой — средняя оценка за день, цвет соответствует округлённой оценке. Прочерк означает, что записей нет. Нажмите на день, чтобы увидеть отметки.",
+          "Each date shows the daily average. Colour reflects the rounded rating. A dash means no entries. Select a day to see its check-ins.",
+        ),
     t(
       "Одна отметка может иметь несколько факторов. Среднее по отметкам не объясняет причину настроения.",
       "One check-in can include several factors. Average ratings do not explain the cause of a mood.",
@@ -98,7 +104,15 @@ export function MoodAnalytics({ entries, onSelect: choose, history }: Props) {
             <AnalyticsHeader
               compactHeader
               state={state}
-              heading={t("Статистика настроения", "Mood statistics")}
+              heading={
+                <span className="inline-flex items-center">
+                  {t("Статистика настроения", "Mood statistics")}
+                  <InfoPopover label={t("Как читать статистику", "Reading the statistics")}>
+                    {caption[view === 0 ? 0 : 2]}{" "}
+                    {year && t("Выберите месяц для подробностей.", "Select a month for details.")}
+                  </InfoPopover>
+                </span>
+              }
               views={views}
               metrics={metrics}
             />
@@ -155,16 +169,25 @@ export function MoodAnalytics({ entries, onSelect: choose, history }: Props) {
                 />
               )}
             </div>
-            <p className="text-xs text-muted-foreground">
-              {caption[view === 0 ? 0 : 2]}{" "}
-              {year && t("Выберите месяц для подробностей.", "Select a month for details.")}
-            </p>
           </section>
           {history?.(items, scope)}
         </div>
         <div className="min-w-0 space-y-4">
           <section className={panel}>
-            <h2>{t("Факторы", "Factors")}</h2>
+            <div className="flex items-center">
+              <h2>{t("Факторы", "Factors")}</h2>
+              <InfoPopover label={t("Как считаются факторы", "About factors")}>
+                {caption[3]}
+                {tagged > 0 && factors.some(f => f.days < 3) && (
+                  <p className="text-muted-foreground">
+                    {t(
+                      "Для факторов с записями менее чем за три дня сравнивать оценки пока рано.",
+                      "Factors logged on fewer than three days have little data to compare.",
+                    )}
+                  </p>
+                )}
+              </InfoPopover>
+            </div>
             <p className="text-xs text-muted-foreground">
               {t("С факторами", "With factors")} {tagged} / {total} · {t("Без факторов", "Without factors")}{" "}
               {total - tagged}
@@ -204,19 +227,15 @@ export function MoodAnalytics({ entries, onSelect: choose, history }: Props) {
                   </button>
                 )
               })}
-              {tagged > 0 && factors.some(f => f.days < 3) && (
-                <p className="text-muted-foreground">
-                  {t(
-                    "Для факторов с записями менее чем за три дня сравнивать оценки пока рано.",
-                    "Factors logged on fewer than three days have little data to compare.",
-                  )}
-                </p>
-              )}
             </div>
-            <p className="text-xs text-muted-foreground">{caption[3]}</p>
           </section>
           <section className={panel}>
-            <h2>{t("Распределение", "Distribution")}</h2>
+            <div className="flex items-center">
+              <h2>{t("Распределение", "Distribution")}</h2>
+              <InfoPopover label={t("Как читать распределение", "About distribution")}>
+                {caption[1]}
+              </InfoPopover>
+            </div>
             <div className="text-sm">
               {[5, 4, 3, 2, 1].map(score => {
                 const rows = items.filter(e => e.score === score)
@@ -256,7 +275,6 @@ export function MoodAnalytics({ entries, onSelect: choose, history }: Props) {
                 )
               })}
             </div>
-            <p className="text-xs text-muted-foreground">{caption[1]}</p>
           </section>
         </div>
       </div>

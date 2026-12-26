@@ -3,7 +3,7 @@ import { useLocation } from "react-router"
 import { Pencil, Trash2, ChevronDown } from "lucide-react"
 import { type MoodEntry, factorLabel, ratingLabel, useMood } from "@/entities/mood"
 import { useLanguage } from "@/shared/lib/i18n"
-import { OfflineNotice } from "@/shared/ui/offline-info"
+import { OfflineNotice, InfoPopover } from "@/shared/ui/offline-info"
 import { useIsOffline } from "@/shared/lib/pwa"
 import { Button } from "@/shared/ui/button"
 import { Checkbox } from "@/shared/ui/checkbox"
@@ -198,9 +198,16 @@ export function MoodPage() {
               }}
             >
               <DialogContent className="max-h-[90dvh] overflow-y-auto">
-                <DialogTitle>{ru ? "Как вы сейчас?" : "How are you feeling?"}</DialogTitle>
-                <DialogDescription>
-                  {ru ? "Проверьте оценку перед сохранением." : "Check your rating before saving."}
+                <div className="flex items-center">
+                  <DialogTitle>{ru ? "Как вы сейчас?" : "How are you feeling?"}</DialogTitle>
+                  <InfoPopover label={ru ? "Как сохранить оценку" : "Saving a rating"}>
+                    {ru
+                      ? "Проверьте оценку перед сохранением. Можно добавить факторы, время и комментарий."
+                      : "Check the rating before saving. You can add factors, a time and a comment."}
+                  </InfoPopover>
+                </div>
+                <DialogDescription className="sr-only">
+                  {ru ? "Подтверждение оценки" : "Confirm rating"}
                 </DialogDescription>
                 {error && <p role="alert">{error}</p>}
                 <MoodForm

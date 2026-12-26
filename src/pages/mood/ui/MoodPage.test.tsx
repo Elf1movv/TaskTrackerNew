@@ -56,3 +56,20 @@ it("opens the Today preset and keeps the selected rating when expanding the form
   expect(dialog.getByLabelText("Rating 5/5").getAttribute("aria-pressed")).toBe("true")
   expect(create).not.toHaveBeenCalled()
 })
+it("explains the calendar on demand and updates the tint before saving", async () => {
+  show()
+  fireEvent.click(screen.getByText("Calendar"))
+  expect(screen.queryByText(/Each date shows/)).toBeNull()
+  const help = screen.getByRole("button", { name: "Reading the statistics" })
+  fireEvent.click(help)
+  expect(await screen.findByText(/Each date shows/)).toBeTruthy()
+  fireEvent.click(help)
+  fireEvent.click(screen.getByLabelText("Rating 1/5"))
+  const dialog = within(screen.getByRole("dialog"))
+  const card = dialog.getByText(/1\/5/).closest("[style]") as HTMLElement
+  const tint = card.style.backgroundImage
+  expect(tint).toContain("gradient")
+  fireEvent.click(dialog.getByLabelText("Rating 5/5"))
+  expect(card.style.backgroundImage).not.toBe(tint)
+  expect(create).not.toHaveBeenCalled()
+})

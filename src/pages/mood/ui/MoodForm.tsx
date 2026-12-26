@@ -1,3 +1,5 @@
+import { InfoPopover } from "@/shared/ui/offline-info"
+import { moodWash } from "./moodWash"
 import { useRef, useState, type FormEvent } from "react"
 import { format } from "date-fns"
 import {
@@ -98,7 +100,10 @@ export function MoodForm({ entry, quick, initialScore, disabled, onSave }: Props
         }
         disabled={disabled}
       >
-        <div className={entry || quick ? "space-y-2" : "contents"}>
+        <div
+          style={entry || quick ? moodWash(score) : undefined}
+          className={entry || quick ? "space-y-2 rounded-xl p-3" : "contents"}
+        >
           <div>
             {!entry && !quick && <h2>{ru ? "Как вы сейчас?" : "How are you feeling?"}</h2>}
             <p className="text-sm text-muted-foreground" aria-live="polite">
@@ -134,11 +139,11 @@ export function MoodForm({ entry, quick, initialScore, disabled, onSave }: Props
         {details && (
           <>
             <div className="col-span-full space-y-2">
-              <div className="flex flex-wrap items-baseline gap-x-2">
+              <div className="flex items-center">
                 <strong className="text-sm">{factorTitle}</strong>
-                <span className="text-sm text-muted-foreground">
+                <InfoPopover label={ru ? "Как выбрать факторы" : "Choosing factors"}>
                   {ru ? "Можно выбрать несколько или пропустить" : "Choose any or skip"}
-                </span>
+                </InfoPopover>
               </div>
               <ToggleGroup
                 aria-label={factorTitle}

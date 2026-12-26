@@ -11,7 +11,7 @@ export function AnalyticsHeader({
   compactHeader = false,
 }: {
   state: State
-  heading: string
+  heading: React.ReactNode
   views: string[]
   compactHeader?: boolean
   metrics: (string | number)[][]

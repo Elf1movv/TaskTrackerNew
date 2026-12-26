@@ -5,7 +5,7 @@ import { Button } from "@/shared/ui/button"
 import { RatingPicker } from "@/shared/ui/rating-face"
 import "./mood-hero.css"
 
-const washes = ["#f5dfe8", "#f8e6d6", "#e5e9f4", "#dbefef", "#d0eee4"]
+import { moodWash } from "./moodWash"
 
 export function Mip({ score }: { score: number }) {
   const { language } = useLanguage()
@@ -73,10 +73,7 @@ export function MoodHero({
   const ru = language === "ru"
   const score = entry?.score ?? 3
   return (
-    <section
-      className="mood-hero"
-      style={{ backgroundImage: `linear-gradient(112deg,transparent 25%,${washes[score - 1]}99)` }}
-    >
+    <section className="mood-hero" style={moodWash(entry?.score)}>
       <div className="min-w-0 space-y-3">
         <div className="text-sm text-muted-foreground">
           {entry ? date : ru ? "Первая отметка" : "First check-in"}
