@@ -56,6 +56,11 @@ it("keeps the original filter on failure and follows a successful change of wake
       <SleepPage />
     </MemoryRouter>,
   )
+  const sun = screen.getByRole("button", { name: "Light up the sun" })
+  expect(screen.getByText("12:00 → 12:30")).toBeTruthy()
+  fireEvent.click(sun)
+  expect(sun.querySelector(".sky-sparks")).toBeTruthy()
+  expect(update).not.toHaveBeenCalled()
   const heading = screen.getByText("Sleep history")
   heading.closest("section")!.scrollIntoView = vi.fn()
   fireEvent.click(screen.getByRole("button", { name: /Collapse/ }))

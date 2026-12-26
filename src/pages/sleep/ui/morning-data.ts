@@ -26,16 +26,23 @@ function meanClock(times: string[]) {
 export function morningData(entries: SleepEntry[], today: string, selected: string) {
   const first = format(subDays(parseISO(today), 6), "yyyy-MM-dd")
   const grouped = new Map<string, SleepEntry[]>()
+  let last: SleepEntry | undefined
+  let lastDay = today
   for (const entry of entries) {
-    if (!entry.endAt || entry.kind !== "main") continue
+    if (!entry.endAt) continue
     const key = new Date(entry.endAt).toLocaleDateString("sv-SE", { timeZone: entry.endZone })
+    if ((!selected || key === selected) && (!last || Date.parse(entry.endAt) > Date.parse(last.endAt!))) {
+      last = entry
+      lastDay = key
+    }
+    if (entry.kind !== "main") continue
     const list = grouped.get(key) ?? []
     list.push(entry)
     grouped.set(key, list)
   }
   const days = byDay(entries)
   const keys = [...grouped.keys()].sort()
-  const date = selected || keys[keys.length - 1] || today
+  const date = selected || lastDay
   const nights = keys.filter(key => key >= first && key <= today)
   const goals = nights.filter(key => days.get(key)?.goal != null)
   const hits = goals.filter(key => days.get(key)!.main >= days.get(key)!.goal!).length
@@ -55,7 +62,16 @@ export function morningData(entries: SleepEntry[], today: string, selected: stri
   return {
     date,
     night: days.get(date),
-    times: bounds(date),
+    napMinutes: last?.kind === "nap" ? (Date.parse(last.endAt!) - Date.parse(last.startAt)) / 60000 : null,
+    times:
+      last?.kind === "nap"
+        ? {
+            start: clock(last.startAt, last.startZone),
+            end: clock(last.endAt!, last.endZone),
+            count: 1,
+            score: last.quality,
+          }
+        : bounds(date),
     meanStart: meanClock(week.map(n => n.start)),
     meanEnd: meanClock(week.map(n => n.end)),
     hits,

@@ -25,13 +25,35 @@ it("averages around midnight and compares only nights with a saved goal in the l
     { ...night("2025-01-08T12:00Z", "2025-01-08T13:00Z"), kind: "nap" as const },
   ]
   expect(morningData(entries, "2025-01-08", "")).toMatchObject({
-    date: "2025-01-07",
+    date: "2025-01-08",
+    napMinutes: 60,
     meanStart: "00:00",
     meanEnd: "08:00",
     goals: 2,
     hits: 1,
   })
-  expect(morningData(entries, "2025-01-08", "2025-01-08").times).toBeNull()
+  expect(morningData(entries, "2025-01-08", "2025-01-07").napMinutes).toBeNull()
+})
+
+it("chooses the latest completed nap by instant, with its own rating and wake zone", () => {
+  const entries = [
+    {
+      ...night("2025-01-01T22:00Z", "2025-01-01T22:45Z"),
+      kind: "nap" as const,
+      quality: 5,
+      endZone: "Europe/Moscow",
+    },
+    night("2025-01-01T03:00Z", "2025-01-01T10:00Z"),
+    { ...night("2025-01-02T18:00Z", "2025-01-02T19:00Z"), endAt: null },
+    { ...night("2025-01-01T21:00Z", "2025-01-01T21:30Z"), kind: "nap" as const, endZone: "Europe/Moscow" },
+  ]
+  expect(morningData(entries, "2025-01-02", "")).toMatchObject({
+    date: "2025-01-02",
+    napMinutes: 45,
+    times: { score: 5, end: "01:45" },
+    goals: 1,
+  })
+  expect(morningData(entries, "2025-01-02", "2024-12-30").times).toBeNull()
 })
 
 it("totals split sleep without counting the gap or changing the date to the current day", () => {
