@@ -23,7 +23,8 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
 } from "@/shared/ui/alert-dialog"
-import { SleepAnalytics } from "@/widgets/sleep-analytics"
+import { byDay, SleepAnalytics } from "@/widgets/sleep-analytics"
+import { useLocalDay } from "@/shared/lib/date"
 
 const panel = "rounded-xl border border-border bg-card p-4 md:p-5 space-y-4"
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -79,7 +80,7 @@ function EditSleep({
 }: {
   entry?: SleepEntry
   active: boolean
-  close: () => void
+  close: (savedDay?: string) => void
   sleep: ReturnType<typeof useSleep>
 }) {
   const t = useCopy()
@@ -107,6 +108,8 @@ function EditSleep({
     !(a.getTime() <= now) ||
     local(a) !== start ||
     (!active && (!(minutes > 0) || b.getTime() > now || local(b) !== end))
+  const endZone = entry && b.getTime() === Date.parse(entry.endAt ?? "") ? entry.endZone : zone()
+  const wakeDay = !active && !invalid ? b.toLocaleDateString("sv-SE", { timeZone: endZone }) : undefined
   async function save() {
     if (invalid || busy || offline) return
     const startAt = a.toISOString()
@@ -118,9 +121,9 @@ function EditSleep({
       quality,
       comment: comment.trim(),
       startZone: entry && startAt === entry.startAt ? entry.startZone : zone(),
-      endZone: entry && endAt === entry.endAt ? entry.endZone : zone(),
+      endZone,
     }
-    if (await (entry ? update(entry, data) : create(data))) close()
+    if (await (entry ? update(entry, data) : create(data))) close(wakeDay)
     else setFailed(true)
   }
   return (
@@ -163,7 +166,7 @@ function EditSleep({
             ))}
           </div>
           <TrackerMoment
-            label={t("Начало", "Start")}
+            label={t("Когда уснули", "Fell asleep")}
             value={start}
             onChange={next => {
               setStart(next)
@@ -173,7 +176,7 @@ function EditSleep({
           {!active && (
             <>
               <TrackerMoment
-                label={t("Пробуждение", "End")}
+                label={t("Пробуждение · день в истории", "Wake up · history date")}
                 value={end}
                 onChange={next => {
                   setEnd(next)
@@ -181,8 +184,17 @@ function EditSleep({
                 }}
               />
               {!invalid && (
-                <p>
+                <p aria-live="polite" className="rounded-lg bg-muted p-3 text-sm">
                   {t("Продолжительность", "Duration")} · {duration(minutes)}
+                  <br />
+                  {t("В истории за", "In history for")}{" "}
+                  {b.toLocaleDateString(t("ru-RU", "en-GB"), {
+                    timeZone: endZone,
+                    weekday: "short",
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                  })}
                 </p>
               )}
               <RatingPicker
@@ -221,6 +233,9 @@ export function SleepPage() {
   const [editor, setEditor] = useState<{ entry?: SleepEntry; active: boolean } | null>(null)
   const [deleting, setDeleting] = useState<SleepEntry | null>(null)
   const [day, setDay] = useState("")
+  const today = useLocalDay()
+  const summaryDay = day || today
+  const night = byDay(entries).get(summaryDay)
   const [limit, setLimit] = useState(10)
   const history = useRef<HTMLElement>(null)
   const offline = useIsOffline()
@@ -364,6 +379,21 @@ export function SleepPage() {
             <h2>
               {t("История сна", "Sleep history")} {day}
             </h2>
+            {night && (
+              <div className="flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-muted p-3 text-sm tabular-nums">
+                <strong>{day ? t("За день", "Day total") : t("Сегодня", "Today")}</strong>
+                <span>{t("Основной", "Main")} · {duration(Math.round(night.main))}</span>
+                {night.goal != null && (
+                  <span>
+                    {night.main >= night.goal
+                      ? t("Цель выполнена", "Goal met")
+                      : t("До цели", "To goal") + " · " + duration(Math.ceil(night.goal - night.main))}
+                  </span>
+                )}
+                <span>{t("Дневной", "Nap")} · {duration(Math.round(night.nap))}</span>
+                <span>{t("Всего", "Total")} · {duration(Math.round(night.main + night.nap))}</span>
+              </div>
+            )}
             {day && (
               <Button variant="outline" onClick={() => setDay("")}>
                 {t("Все дни", "All days")}
@@ -404,7 +434,11 @@ export function SleepPage() {
           key={modal.entry?.id ?? "new"}
           sleep={sleep}
           {...modal}
-          close={() => {
+          close={savedDay => {
+            if (day && savedDay && savedDay !== day) {
+              setDay(savedDay)
+              setLimit(10)
+            }
             setEditor(null)
             if (action) setParams({}, { replace: true })
           }}
