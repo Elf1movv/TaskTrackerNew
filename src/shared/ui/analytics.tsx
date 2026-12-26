@@ -1,3 +1,4 @@
+import { useId } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select"
 import { formatDateKey } from "@/shared/lib/date"
@@ -194,13 +195,19 @@ export function AnalyticsPlot({
   points,
   column,
   axis = 5,
+  palette,
+  highlighted,
   children,
 }: {
   points: { key: string; quality: number | null; min?: number; max?: number }[]
   column: number
   axis?: number
+  palette?: readonly string[]
+  highlighted?: string
   children: React.ReactNode
 }) {
+  const gradient = useId()
+  const paint = palette ? `url(#${gradient})` : "currentColor"
   return (
     <div className="flex pt-2">
       <div className="relative h-40 w-7 shrink-0 text-muted-foreground">
@@ -215,6 +222,15 @@ export function AnalyticsPlot({
           aria-hidden="true"
           className="pointer-events-none absolute top-0 left-0 h-40 w-full overflow-visible"
         >
+          {palette && (
+            <defs>
+              <linearGradient id={gradient} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="100%" y2="0%">
+                {palette.map((color, i) => (
+                  <stop key={i} offset={(i + 1) / axis} stopColor={color} />
+                ))}
+              </linearGradient>
+            </defs>
+          )}
           {[0, 1, 2, 3, 4, 5].map(i => (
             <line key={i} x1="0" x2="100%" y1={20 * i + "%"} y2={20 * i + "%"} stroke="var(--border)" />
           ))}
@@ -242,11 +258,20 @@ export function AnalyticsPlot({
                     x2={x}
                     y1={100 - prev * 20 + "%"}
                     y2={y}
-                    stroke="currentColor"
-                    strokeWidth="2"
+                    stroke={paint}
+                    strokeWidth={palette ? 3 : 2}
+                    strokeLinecap="round"
                   />
                 )}
-                <circle cx={x} cy={y} r={column < 12 ? 2 : 4} fill="currentColor" />
+                {highlighted === p.key && <circle cx={x} cy={y} r="14" opacity=".24" fill={paint} />}
+                <circle
+                  cx={x}
+                  cy={y}
+                  r={highlighted === p.key ? 7 : column < 12 ? 2 : 4}
+                  fill={paint}
+                  stroke={highlighted === p.key ? "var(--card)" : undefined}
+                  strokeWidth="2"
+                />
               </g>
             )
           })}

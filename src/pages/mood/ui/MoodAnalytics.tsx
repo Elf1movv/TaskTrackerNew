@@ -1,6 +1,6 @@
 import { InfoPopover } from "@/shared/ui/offline-info"
 import { useAnalyticsPeriod } from "@/shared/ui/use-analytics-period"
-import { useMemo, type ReactNode } from "react"
+import { useState, useMemo, type ReactNode } from "react"
 import { eachDayOfInterval } from "date-fns"
 import { formatDateKey } from "@/shared/lib/date"
 import { AnalyticsHeader, AnalyticsCalendar, AnalyticsPicker, AnalyticsPlot } from "@/shared/ui/analytics"
@@ -17,6 +17,7 @@ interface Props {
 const colors = ["", "bg-rose-500/25", "bg-orange-500/25", "bg-muted", "bg-teal-500/25", "bg-emerald-500/35"]
 
 export function MoodAnalytics({ entries, onSelect: choose, history }: Props) {
+  const [highlighted, highlight] = useState<string>()
   const state = useAnalyticsPeriod()
   const { t, ru, language, year, period, view, width, plot, range, today, openMonth, dateTitle } = state
   const scope = period + formatDateKey(range.start) + formatDateKey(range.end)
@@ -124,13 +125,23 @@ export function MoodAnalytics({ entries, onSelect: choose, history }: Props) {
               )}
               {view === 0 && points.length > 0 && (
                 <>
-                  <AnalyticsPlot column={col} points={points}>
+                  <AnalyticsPlot
+                    column={col}
+                    points={points}
+                    palette={["#eb466e", "#f58c32", "#7292db", "#12adc0", "#0bb678"]}
+                    highlighted={highlighted}
+                  >
                     {points.map((p, i) => (
                       <button
                         type="button"
                         key={p.key}
                         onClick={() => select(p.key)}
                         disabled={p.key.slice(0, 10) > today}
+                        onPointerEnter={() => highlight(p.key)}
+                        onPointerDown={() => highlight(p.key)}
+                        onPointerLeave={() => highlight(undefined)}
+                        onFocus={() => highlight(p.key)}
+                        onBlur={() => highlight(undefined)}
                         title={tip(p)}
                         aria-label={tip(p)}
                         className="relative flex min-w-0 flex-1 flex-col items-center rounded-md hover:bg-primary/5 disabled:opacity-40"
