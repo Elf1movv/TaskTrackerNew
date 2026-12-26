@@ -8,22 +8,32 @@ export function AnalyticsHeader({
   heading,
   views,
   metrics,
+  compactHeader = false,
 }: {
   state: State
   heading: string
   views: string[]
+  compactHeader?: boolean
   metrics: (string | number)[][]
 }) {
   const { period, setPeriod, shift, title, t, ru, today, range, view, setView } = state
   const tabs = (labels: string[], active: number, change: (i: number) => void) => (
-    <div className="flex flex-wrap gap-1 rounded-xl bg-muted p-1">
+    <div
+      className={
+        compactHeader
+          ? "grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 min-[480px]:grid-cols-4"
+          : "flex flex-wrap gap-1 rounded-xl bg-muted p-1"
+      }
+    >
       {labels.map((label, i) => (
         <button
           type="button"
           key={label}
           aria-pressed={i === active}
           className={
-            "min-h-9 flex-auto rounded-lg px-2 text-xs font-medium " +
+            (compactHeader
+              ? "min-h-9 rounded-lg px-1 text-xs font-semibold transition-colors "
+              : "min-h-9 flex-auto rounded-lg px-2 text-xs font-medium ") +
             (i === active
               ? "bg-card text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground")
@@ -37,7 +47,13 @@ export function AnalyticsHeader({
   )
   return (
     <>
-      <div className="grid items-center gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,1.25fr)]">
+      <div
+        className={
+          compactHeader
+            ? "grid items-center gap-3 lg:grid-cols-[minmax(15rem,1fr)_minmax(26rem,1.4fr)]"
+            : "grid items-center gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,1.25fr)]"
+        }
+      >
         <h2 className="font-semibold">{heading}</h2>
         {tabs(
           ru ? ["День", "Неделя", "Месяц", "Год"] : ["Day", "Week", "Month", "Year"],
@@ -66,11 +82,15 @@ export function AnalyticsHeader({
         </div>
         {tabs(views, view, setView)}
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className={compactHeader ? "flex flex-wrap gap-2" : "grid grid-cols-2 gap-2"}>
         {metrics.map(([name, value]) => (
           <div
             key={name}
-            className="flex flex-wrap items-center justify-between gap-x-2 rounded-xl bg-muted/50 px-3 py-2"
+            className={
+              compactHeader
+                ? "flex flex-wrap items-center gap-x-2 rounded-lg bg-muted/50 px-3 py-2 text-sm"
+                : "flex flex-wrap items-center justify-between gap-x-2 rounded-xl bg-muted/50 px-3 py-2"
+            }
           >
             <div className="text-xs text-muted-foreground">{name}</div>
             <strong className="tabular-nums">{value}</strong>

@@ -20,7 +20,16 @@ const entry = {
 vi.mock("@/entities/sleep", () => ({
   useSleep: () => ({
     loaded: true,
-    entries: [entry, { ...entry, id: "nap", kind: "nap", startAt: local("2025-01-02T12:00"), endAt: local("2025-01-02T12:30") }],
+    entries: [
+      entry,
+      {
+        ...entry,
+        id: "nap",
+        kind: "nap",
+        startAt: local("2025-01-02T12:00"),
+        endAt: local("2025-01-02T12:30"),
+      },
+    ],
     update,
   }),
 }))
@@ -34,15 +43,23 @@ vi.mock("@/widgets/sleep-analytics", async original => ({
 }))
 vi.mock("@/shared/ui/tracker-moment", () => ({
   TrackerMoment: ({ label, onChange }: { label: string; onChange: (value: string) => void }) => (
-    <button type="button" onClick={() => onChange("2025-01-01T23:50")}>{label}</button>
+    <button type="button" onClick={() => onChange("2025-01-01T23:50")}>
+      {label}
+    </button>
   ),
 }))
 afterEach(cleanup)
 
 it("keeps the original filter on failure and follows a successful change of wake date", async () => {
-  render(<MemoryRouter><SleepPage /></MemoryRouter>)
+  render(
+    <MemoryRouter>
+      <SleepPage />
+    </MemoryRouter>,
+  )
   const heading = screen.getByText("Sleep history")
-  heading.parentElement!.scrollIntoView = vi.fn()
+  heading.closest("section")!.scrollIntoView = vi.fn()
+  fireEvent.click(screen.getByRole("button", { name: /Collapse/ }))
+  expect(screen.getByRole("button", { name: /Expand/ }).getAttribute("aria-expanded")).toBe("false")
   fireEvent.click(screen.getByText("Jan 2"))
   expect(screen.getByText("To goal · 5:50")).toBeTruthy()
   expect(screen.getByText("Total · 2:40")).toBeTruthy()

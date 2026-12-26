@@ -67,11 +67,12 @@ it("saves a manual nap with its score, then renders the refreshed history", asyn
   await screen.findByText("Sleep statistics")
   fireEvent.click(screen.getByRole("button", { name: "Add sleep" }))
   const dialog = within(await screen.findByRole("dialog"))
-  expect(document.querySelectorAll("[data-schedule-date]")).toHaveLength(2)
+  expect(document.querySelectorAll("[data-schedule-date]")).toHaveLength(1)
   expect(document.querySelectorAll("[data-schedule-time]")).toHaveLength(2)
   expect(document.querySelector('input[type="datetime-local"]')).toBeNull()
   expect(dialog.getByRole("button", { name: "Rating 4/5" }).querySelector("svg")).toBeTruthy()
   fireEvent.click(dialog.getByRole("button", { name: "Nap" }))
+  expect(document.querySelectorAll("[data-schedule-date]")).toHaveLength(2)
   fireEvent.click(dialog.getByRole("button", { name: "Rating 4/5" }))
   fireEvent.change(dialog.getByRole("textbox"), { target: { value: "Afternoon rest" } })
   const saved = {
@@ -97,6 +98,36 @@ it("saves a manual nap with its score, then renders the refreshed history", asyn
       method: "POST",
       body: expect.stringContaining('"kind":"nap","quality":4,"comment":"Afternoon rest"'),
     }),
+  )
+})
+
+it("anchors both times to the chosen wake day across New Year", async () => {
+  const api = show()
+  await screen.findByText("Sleep statistics")
+  fireEvent.click(screen.getByRole("button", { name: "Add sleep" }))
+  const dialog = within(await screen.findByRole("dialog"))
+  function choose(field: string, index: number, value: string) {
+    fireEvent.click(document.querySelectorAll("[data-schedule-" + field + "]")[index])
+    const input = document.querySelector("[data-schedule-" + field + "-input]")!
+    fireEvent.change(input, { target: { value } })
+    fireEvent.keyDown(input, { key: "Enter" })
+  }
+  choose("date", 0, "2025-01-01")
+  choose("time", 0, "23:30")
+  choose("time", 1, "06:45")
+  expect(dialog.getByText(/1 January 2025/).textContent).toContain("7:15")
+  choose("time", 0, "00:30")
+  expect(dialog.getByText(/1 January 2025/).textContent).toContain("6:15")
+  choose("time", 0, "23:30")
+  fireEvent.click(dialog.getByRole("button", { name: "Save" }))
+  await waitFor(() =>
+    expect(api).toHaveBeenNthCalledWith(
+      2,
+      expect.any(String),
+      expect.objectContaining({
+        body: expect.stringContaining(new Date("2024-12-31T23:30").toISOString()),
+      }),
+    ),
   )
 })
 

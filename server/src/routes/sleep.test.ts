@@ -41,6 +41,10 @@ it("protects sleep history and limits Today to local wake dates without comments
   })
   expect((await a.get(url + "?today=2025-01-31")).body.entries).toEqual([])
   expect((await a.get(url + "?today=2025-02-01")).body.entries).toEqual([{ ...body, comment: "" }])
+  expect((await a.get(url + "?today=2025-02-07&week=1")).body.entries).toEqual([{ ...body, comment: "" }])
+  expect((await a.get(url + "?today=2025-02-08&week=1")).body.entries).toEqual([])
+  expect((await a.get(url + "?today=2025-01-31&week=1")).body.entries).toEqual([])
+  await a.get(url + "?week=1").expect(400)
   expect((await b.get(url)).body).toEqual({ entries: [], goalMinutes: null })
   await b
     .delete(url + "/" + body.id)
