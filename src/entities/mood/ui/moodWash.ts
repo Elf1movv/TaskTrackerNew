@@ -14,7 +14,7 @@ export function moodWash(score?: number | null) {
   if (!color) return undefined
   return {
     backgroundColor: "var(--card)",
-    backgroundImage: `linear-gradient(var(--mood-angle, 68deg), color-mix(in srgb, ${color} var(--mood-strength, 100%), var(--card)), ${color}55 52%, ${color}0d)`,
+    backgroundImage: `linear-gradient(var(--mood-angle, 68deg), var(--mood-stops-${score}, ${color}, ${color}55 52%, ${color}0d))`,
     color: "var(--foreground)",
     "--muted-foreground": "var(--mood-caption, #314962)",
   }
