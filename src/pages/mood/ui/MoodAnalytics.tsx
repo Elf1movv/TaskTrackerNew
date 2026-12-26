@@ -5,10 +5,8 @@ import { eachDayOfInterval } from "date-fns"
 import { formatDateKey } from "@/shared/lib/date"
 import { AnalyticsHeader, AnalyticsCalendar, AnalyticsPicker, AnalyticsPlot } from "@/shared/ui/analytics"
 import { RatingFace } from "@/shared/ui/rating-face"
-import { factorLabel, ratingLabel, type MoodEntry } from "@/entities/mood"
+import { factorLabel, ratingLabel, type MoodEntry, moodColors, moodColor, moodWash } from "@/entities/mood"
 import { indexDays, summarize, factorsFor } from "../lib/summary"
-
-import { moodColors, moodColor, moodWash } from "./moodWash"
 
 interface Props {
   entries: MoodEntry[]

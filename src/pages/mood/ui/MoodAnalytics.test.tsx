@@ -1,8 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
-import type { MoodEntry } from "@/entities/mood"
+import { moodColors, type MoodEntry } from "@/entities/mood"
 import { factorsFor, indexDays, summarize } from "../lib/summary"
-import { moodColors } from "./moodWash"
 import { MoodAnalytics } from "./MoodAnalytics"
 vi.mock("@/shared/lib/i18n", () => ({ useLanguage: () => ({ language: "en" }) }))
 vi.mock("@/shared/lib/date", async importOriginal => ({

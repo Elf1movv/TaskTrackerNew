@@ -15,8 +15,3 @@
  .mood-hero .mood-mip {grid-row:1}
  .mood-hero .mood-mip svg {max-height:8rem;filter:drop-shadow(0 4px 0 #30295c40)}
 }
-@media(prefers-reduced-motion:no-preference){
- .mood-mip svg {animation:mip-hop .48s steps(6);transition:translate .2s}
- .mood-mip:hover svg {translate:0 -4px}
- @keyframes mip-hop {25%{transform:translateY(-9%)} 64%{transform:translateY(2%) scale(1.05,.94)}}
-}

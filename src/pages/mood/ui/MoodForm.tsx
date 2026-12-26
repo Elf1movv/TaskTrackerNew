@@ -1,8 +1,8 @@
 import { InfoPopover } from "@/shared/ui/offline-info"
-import { moodWash } from "./moodWash"
 import { useRef, useState, type FormEvent } from "react"
 import { format } from "date-fns"
 import {
+  moodWash,
   type MoodEntry,
   type MoodFactor,
   type MoodInput,

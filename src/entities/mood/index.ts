@@ -8,3 +8,5 @@ export {
   type MoodInput,
   type MoodFactor,
 } from "./model/mood"
+export { Mip } from "./ui/Mip"
+export { moodColors, moodColor, moodWash } from "./ui/moodWash"
