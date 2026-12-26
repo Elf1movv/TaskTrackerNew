@@ -9,4 +9,4 @@ export {
   type MoodFactor,
 } from "./model/mood"
 export { Mip } from "./ui/Mip"
-export { moodColors, moodColor, moodWash } from "./ui/moodWash"
+export { moodColors, moodColor, moodCell, moodWash } from "./ui/moodWash"

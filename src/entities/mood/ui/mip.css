@@ -1,3 +1,4 @@
+.dark { --mood-strength: 34%; --mood-caption: #eef2f5; }
 .today-mood .mood-mip {width:96px;height:76px;padding:0;background:transparent;touch-action:manipulation}
 .today-mood .mood-mip svg {width:100%;height:100%;filter:drop-shadow(0 3px 0 #30295c40)}
 @media(prefers-reduced-motion:no-preference){

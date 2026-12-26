@@ -67,11 +67,10 @@ it("explains the calendar on demand and updates the tint before saving", async (
   fireEvent.click(screen.getByLabelText("Rating 1/5"))
   const dialog = within(screen.getByRole("dialog"))
   const card = dialog.getByText(/1\/5/).closest("[style]") as HTMLElement
-  const tint = card.style.backgroundColor
-  expect(tint).toBeTruthy()
-  expect(card.style.backgroundImage).toBe("")
+  const tint = card.style.backgroundImage
+  expect(tint).toContain("linear-gradient")
   fireEvent.click(dialog.getByLabelText("Rating 5/5"))
-  expect(card.style.backgroundColor).not.toBe(tint)
-  expect(card.style.backgroundImage).toBe("")
+  expect(card.style.backgroundImage).not.toBe(tint)
+  expect(card.style.backgroundImage).toContain("linear-gradient")
   expect(create).not.toHaveBeenCalled()
 })

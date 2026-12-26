@@ -48,14 +48,12 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
   )
   const descriptionOpen = draftOrder !== null || layout.descriptionOpen
   const { boardRef, pageSize } = useNotebookCapacity(descriptionOpen, order)
-  const isWide = (block: DesktopTodayBlock) => block === "habits" || block === "sleep" || block === "mood"
-  const summaryOrder = order.filter(block => !isWide(block))
-  const wide = order.filter(isWide)
-  const visibleOrder = descriptionOpen
-    ? order
-    : isWide(order[0])
-      ? [wide[0], ...summaryOrder, ...wide.slice(1)]
-      : [...summaryOrder, ...wide]
+  const isTracker = (block: DesktopTodayBlock) => block === "habits" || block === "sleep" || block === "mood"
+  const summaryOrder = order.filter(block => !isTracker(block))
+  const trackers = order.filter(isTracker)
+  const top = descriptionOpen ? order.slice(0, 3) : summaryOrder
+  const leading = !descriptionOpen && isTracker(order[0]) ? trackers.slice(0, 1) : []
+  const lower = descriptionOpen ? order.slice(3) : trackers.slice(leading.length)
 
   const titles = {
     mood: t("nav.mood"),
@@ -69,9 +67,7 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
     t("today.desktop.slotLeft"),
     t("today.desktop.slotTopRight"),
     t("today.desktop.slotBottomRight"),
-    t("today.desktop.slotBottom"),
-    ...(order.length >= 5 ? [language === "ru" ? "Внизу, второй ряд" : "Bottom, second row"] : []),
-    ...(order.length >= 6 ? [language === "ru" ? "Внизу, третий ряд" : "Bottom, third row"] : []),
+    ...order.slice(3).map((_, i) => t("today.desktop.slotBottom") + " · " + (i + 1)),
   ]
 
   function save(next: DesktopTodayLayout) {
@@ -146,6 +142,20 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
     habits: <HabitTrackerGrid habits={habits} desktop />,
   }
 
+  const card = (block: DesktopTodayBlock) => (
+    <DesktopTodayCard
+      key={block}
+      block={block}
+      title={titles[block]}
+      slot={order.indexOf(block)}
+      slots={slots}
+      arranging={draftOrder !== null}
+      onMove={move}
+    >
+      {blocks[block]}
+    </DesktopTodayCard>
+  )
+
   return (
     <div className={styles.workspace + " min-w-0 px-4 pt-3 pb-8 min-[1100px]:px-8"} data-desktop-today>
       <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
@@ -205,19 +215,9 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
         data-leading={order[0]}
         data-note-column={summaryOrder.indexOf("notes")}
       >
-        {visibleOrder.map(block => (
-          <DesktopTodayCard
-            key={block}
-            block={block}
-            title={titles[block]}
-            slot={order.indexOf(block)}
-            slots={slots}
-            arranging={draftOrder !== null}
-            onMove={move}
-          >
-            {blocks[block]}
-          </DesktopTodayCard>
-        ))}
+        {leading.length > 0 && <div className={styles.lower}>{leading.map(card)}</div>}
+        {top.map(card)}
+        {lower.length > 0 && <div className={styles.lower}>{lower.map(card)}</div>}
       </div>
     </div>
   )

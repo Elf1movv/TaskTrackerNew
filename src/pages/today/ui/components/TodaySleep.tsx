@@ -39,8 +39,10 @@ export function TodaySleep({ sleep, desktop }: { sleep: ReturnType<typeof useSle
   const total = week[6].minutes
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
   return (
-    <section className={desktop ? "rounded-xl border border-card-border bg-card p-4 shadow-card" : "p-3"}>
-      <div className="grid items-center gap-4 md:grid-cols-[minmax(0,1fr)_minmax(16rem,1fr)]">
+    <section
+      className={desktop ? "@container rounded-xl border border-card-border bg-card p-4 shadow-card" : "p-3"}
+    >
+      <div className="grid min-w-0 grid-cols-1 items-center gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Link className="flex items-center gap-2 font-semibold text-primary" to="/sleep">
@@ -129,7 +131,10 @@ export function TodaySleep({ sleep, desktop }: { sleep: ReturnType<typeof useSle
         </div>
         <Link
           to="/sleep"
-          className="grid grid-cols-7 gap-1 rounded-xl bg-muted/50 px-1 py-3 text-center text-[11px] tabular-nums"
+          className={
+            "grid grid-cols-7 rounded-xl bg-muted/50 px-1 text-center tabular-nums " +
+            (desktop ? "gap-0.5 py-2 text-[10px] @min-[270px]:text-[11px]" : "gap-1 py-3 text-[11px]")
+          }
           aria-label={
             (ru ? "Сон за семь дней. " : "Seven days of sleep. ") +
             week.map(d => d.date.toLocaleDateString(language) + " " + d.value).join(", ")
@@ -137,14 +142,18 @@ export function TodaySleep({ sleep, desktop }: { sleep: ReturnType<typeof useSle
         >
           {week.map(({ date, minutes, value, met }, i) => (
             <span key={formatDateKey(date)} className="flex min-w-0 flex-col items-center gap-1">
-              <span className="flex h-20 w-full flex-col items-center justify-end gap-1">
+              <span
+                className={
+                  "flex w-full flex-col items-center justify-end gap-1 " + (desktop ? "h-16" : "h-20")
+                }
+              >
                 {value}
                 <span
                   className={
                     "w-2/3 max-w-7 rounded-md " +
                     (!minutes ? "bg-border" : i === 6 ? "bg-primary" : met ? "bg-teal-500" : "bg-primary/40")
                   }
-                  style={{ height: Math.max(2, (58 * minutes) / peak) }}
+                  style={{ height: Math.max(2, ((desktop ? 44 : 58) * minutes) / peak) }}
                 />
               </span>
               <span className={i === 6 ? "font-bold" : "text-muted-foreground"}>

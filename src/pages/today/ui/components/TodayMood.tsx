@@ -63,7 +63,7 @@ export function TodayMood({ mood, desktop }: { mood: ReturnType<typeof useMood>;
       )}
       {mood.loading && <p>{ru ? "Загрузка…" : "Loading…"}</p>}
       {mood.loaded && !offline && (
-        <div className="max-w-sm [&_fieldset>div]:mt-1 [&_fieldset>div]:rounded-xl [&_fieldset>div]:bg-white/45 [&_fieldset>div]:px-1">
+        <div className="max-w-sm [&_fieldset>div]:mt-1 [&_fieldset>div]:rounded-xl [&_fieldset>div]:bg-card/50 [&_fieldset>div]:px-1">
           <RatingPicker
             value={null}
             label={

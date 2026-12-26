@@ -5,7 +5,7 @@ import { eachDayOfInterval } from "date-fns"
 import { formatDateKey } from "@/shared/lib/date"
 import { AnalyticsHeader, AnalyticsCalendar, AnalyticsPicker, AnalyticsPlot } from "@/shared/ui/analytics"
 import { RatingFace } from "@/shared/ui/rating-face"
-import { factorLabel, ratingLabel, type MoodEntry, moodColors, moodColor, moodWash } from "@/entities/mood"
+import { factorLabel, ratingLabel, type MoodEntry, moodColors, moodColor, moodCell } from "@/entities/mood"
 import { indexDays, summarize, factorsFor } from "../lib/summary"
 
 interface Props {
@@ -169,7 +169,7 @@ export function MoodAnalytics({ entries, onSelect: choose, history }: Props) {
                   select={select}
                   tip={tip}
                   color={p => (p.quality == null ? "!border-border" : "")}
-                  cellStyle={p => moodWash(p.quality)}
+                  cellStyle={p => moodCell(p.quality)}
                   value={p => fmt(p.quality)}
                 />
               )}

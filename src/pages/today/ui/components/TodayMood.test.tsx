@@ -51,6 +51,7 @@ it.each([true, false])(
       </MemoryRouter>,
     )
     expect(await screen.findByText("4/5")).toBeTruthy()
+    expect(screen.getByText("4/5").closest("section")?.style.backgroundImage).toContain("linear-gradient")
     expect(screen.getByRole("time").getAttribute("datetime")).toBe("2026-12-26T14:15:00Z")
     expect(screen.getByRole("time").textContent).toMatch(/02:15\s*PM/i)
     expect(screen.queryByText("private note")).toBeNull()
