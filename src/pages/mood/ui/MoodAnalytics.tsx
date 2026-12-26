@@ -8,13 +8,13 @@ import { RatingFace } from "@/shared/ui/rating-face"
 import { factorLabel, ratingLabel, type MoodEntry } from "@/entities/mood"
 import { indexDays, summarize, factorsFor } from "../lib/summary"
 
+import { moodColors, moodColor, moodWash } from "./moodWash"
+
 interface Props {
   entries: MoodEntry[]
   history?: (items: MoodEntry[], period: string) => ReactNode
   onSelect: (entries: MoodEntry[], title: string, scope: string) => void
 }
-
-const colors = ["", "bg-rose-500/25", "bg-orange-500/25", "bg-muted", "bg-teal-500/25", "bg-emerald-500/35"]
 
 export function MoodAnalytics({ entries, onSelect: choose, history }: Props) {
   const [highlighted, highlight] = useState<string>()
@@ -75,8 +75,8 @@ export function MoodAnalytics({ entries, onSelect: choose, history }: Props) {
     day
       ? t("Каждая точка — отдельная отметка по времени внесения.", "Each point is a check-in in time order.")
       : t(
-          "Точка — среднее, бирюзовая полоса — диапазон оценок. Дни имеют одинаковый вес, пропуски не учитываются.",
-          "Dots show averages and teal bars show ranges. Recorded days have equal weight. Gaps are excluded.",
+          "Точка — среднее, вертикальная полоса — диапазон оценок. Дни имеют одинаковый вес, пропуски не учитываются.",
+          "Dots show averages and vertical bars show ranges. Recorded days have equal weight. Gaps are excluded.",
         ),
     t(
       "Здесь учитывается каждая отметка, в том числе без факторов.",
@@ -92,8 +92,8 @@ export function MoodAnalytics({ entries, onSelect: choose, history }: Props) {
           "Each date shows the daily average. Colour reflects the rounded rating. A dash means no entries. Select a day to see its check-ins.",
         ),
     t(
-      "Одна отметка может иметь несколько факторов. Среднее по отметкам не объясняет причину настроения.",
-      "One check-in can include several factors. Average ratings do not explain the cause of a mood.",
+      "Цвет полосы показывает округлённую среднюю оценку, длина — долю отметок с фактором. В одной отметке может быть несколько факторов. Среднее по отметкам не объясняет причину настроения.",
+      "Bar colour indicates the rounded average rating. Length shows the share of check-ins with the factor. A check-in can include several factors. Average ratings do not explain the cause of a mood.",
     ),
   ]
   const panel = "min-w-0 space-y-3 rounded-2xl border border-border bg-card p-4"
@@ -125,12 +125,7 @@ export function MoodAnalytics({ entries, onSelect: choose, history }: Props) {
               )}
               {view === 0 && points.length > 0 && (
                 <>
-                  <AnalyticsPlot
-                    column={col}
-                    points={points}
-                    palette={["#eb466e", "#f58c32", "#7292db", "#12adc0", "#0bb678"]}
-                    highlighted={highlighted}
-                  >
+                  <AnalyticsPlot column={col} points={points} palette={moodColors} highlighted={highlighted}>
                     {points.map((p, i) => (
                       <button
                         type="button"
@@ -175,7 +170,8 @@ export function MoodAnalytics({ entries, onSelect: choose, history }: Props) {
                   points={calendar}
                   select={select}
                   tip={tip}
-                  color={p => (p.quality == null ? "!border-border" : colors[Math.round(p.quality)])}
+                  color={p => (p.quality == null ? "!border-border" : "")}
+                  cellStyle={p => moodWash(p.quality)}
                   value={p => fmt(p.quality)}
                 />
               )}
@@ -227,8 +223,11 @@ export function MoodAnalytics({ entries, onSelect: choose, history }: Props) {
                     <span className="flex items-center gap-2">
                       <span className="h-2 min-w-0 flex-1 rounded-full bg-muted">
                         <span
-                          className="block h-full rounded-full bg-teal-500"
-                          style={{ width: (100 * rows.length) / total + "%" }}
+                          className="block h-full rounded-full"
+                          style={{
+                            backgroundColor: moodColor(mean),
+                            width: (100 * rows.length) / total + "%",
+                          }}
                         />
                       </span>
                       <span>
@@ -265,18 +264,11 @@ export function MoodAnalytics({ entries, onSelect: choose, history }: Props) {
                     </span>
                     <span className="h-2 rounded-full bg-muted">
                       <span
-                        className={
-                          "block h-full rounded-full " +
-                          [
-                            "",
-                            "bg-rose-400",
-                            "bg-orange-400",
-                            "bg-slate-400",
-                            "bg-teal-500",
-                            "bg-emerald-600",
-                          ][score]
-                        }
-                        style={{ width: (100 * rows.length) / (total || 1) + "%" }}
+                        className="block h-full rounded-full"
+                        style={{
+                          backgroundColor: moodColor(score),
+                          width: (100 * rows.length) / (total || 1) + "%",
+                        }}
                       />
                     </span>
                     <span>

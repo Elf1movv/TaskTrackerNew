@@ -108,6 +108,7 @@ export function AnalyticsCalendar<P extends State["points"][number]>({
   tip,
   select,
   color,
+  cellStyle,
   value,
 }: {
   state: State
@@ -115,6 +116,7 @@ export function AnalyticsCalendar<P extends State["points"][number]>({
   tip: (p: P) => string
   select: (key: string) => void
   color: (p: P) => string
+  cellStyle?: (p: P) => React.CSSProperties | undefined
   value: (p: P) => string
 }) {
   const { period, year, ru, today, width } = state
@@ -140,7 +142,10 @@ export function AnalyticsCalendar<P extends State["points"][number]>({
           aria-label={tip(p)}
           disabled={p.key > today}
           onClick={() => select(p.key)}
-          style={!i && period === "months" ? { gridColumnStart: ((p.date.getDay() + 6) % 7) + 1 } : undefined}
+          style={{
+            ...cellStyle?.(p),
+            gridColumnStart: !i && period === "months" ? ((p.date.getDay() + 6) % 7) + 1 : undefined,
+          }}
           className={
             "min-h-10 min-w-0 rounded-lg border border-transparent hover:border-primary disabled:opacity-40 " +
             color(p)
@@ -249,7 +254,8 @@ export function AnalyticsPlot({
                     y2={100 - p.max * 20 + "%"}
                     strokeWidth={Math.min(7, Math.max(1, column * 0.55))}
                     strokeLinecap="round"
-                    className="stroke-teal-500/70"
+                    className={palette ? undefined : "stroke-teal-500/70"}
+                    stroke={palette ? paint : undefined}
                   />
                 )}
                 {prev != null && (
