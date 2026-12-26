@@ -46,6 +46,7 @@ async function checkInterval(
   const { startAt, endAt, id } = entry
   const now = new Date()
   if (startAt > now || (endAt && (endAt <= startAt || endAt > now))) fail(400, "Invalid interval")
+  if (endAt && endAt.getTime() - startAt.getTime() > 20 * 60 * 60 * 1000) fail(400, "Sleep exceeds 20 hours")
   const overlap = await tx.sleepEntry.findFirst({
     where: {
       userId,

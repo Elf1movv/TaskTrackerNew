@@ -16,6 +16,21 @@ const entry = () => ({
   comment: "private",
 })
 
+it("allows exactly 20 hours and rejects one extra millisecond on create and update", async () => {
+  const a = await createAuthenticatedAgent(app)
+  const record = { ...entry(), endAt: "2025-02-01T11:00:00.000Z" }
+  const endAt = "2025-02-01T11:00:00.001Z"
+  await a
+    .post(url)
+    .send({ ...record, kind: "nap", endAt })
+    .expect(400)
+  const { body } = await a.post(url).send(record).expect(201)
+  await a
+    .patch(url + "/" + record.id)
+    .send({ expectedUpdatedAt: body.updatedAt, patch: { endAt } })
+    .expect(400)
+})
+
 it("protects sleep history and limits Today to local wake dates without comments", async () => {
   await request(app).get(url).expect(401)
   const a = await createAuthenticatedAgent(app)

@@ -95,6 +95,7 @@ function EditSleep({
   const [entry] = useState(initialEntry)
   const { create, update, busy, goalMinutes, error } = sleep
   const offline = useIsOffline()
+  const defaultMinutes = Math.min(goalMinutes ?? 480, 20 * 60)
   const [initialEnd] = useState(() => {
     if (entry?.endAt) return local(new Date(entry.endAt))
     const now = local(new Date())
@@ -103,7 +104,7 @@ function EditSleep({
     return day + "T" + (day < now.slice(0, 10) || now.slice(11) > "07:00" ? "07:00" : now.slice(11))
   })
   const [start, setStart] = useState(() =>
-    local(entry ? new Date(entry.startAt) : new Date(Date.parse(initialEnd) - (goalMinutes ?? 480) * 60000)),
+    local(entry ? new Date(entry.startAt) : new Date(Date.parse(initialEnd) - defaultMinutes * 60000)),
   )
   const [end, setEnd] = useState(initialEnd)
   const drafts = useRef<Partial<Record<SleepInput["kind"], { start: string; end: string }>>>({})
@@ -130,7 +131,9 @@ function EditSleep({
   const a = instant(start, entry?.startAt)
   const b = instant(end, entry?.endAt)
   const minutes = Math.round((b.getTime() - a.getTime()) / 60000)
+  const tooLong = !active && b.getTime() - a.getTime() > 20 * 60 * 60 * 1000
   const invalid =
+    tooLong ||
     !(a.getTime() <= now) ||
     local(a) !== start ||
     (!active && (!(minutes > 0) || b.getTime() > now || local(b) !== end))
@@ -204,7 +207,7 @@ function EditSleep({
                         : day + initialEnd.slice(10)
                     setEnd(finish)
                     setStart(
-                      local(new Date(Date.parse(finish) - (k === "nap" ? 30 : (goalMinutes ?? 480)) * 60000)),
+                      local(new Date(Date.parse(finish) - (k === "nap" ? 30 : defaultMinutes) * 60000)),
                     )
                   }
                   setKind(k)
@@ -315,7 +318,15 @@ function EditSleep({
             {t("Комментарий", "Comment")}
             <Textarea maxLength={2000} value={comment} onChange={e => setComment(e.target.value)} />
           </label>
-          {invalid && (
+          {tooLong && (
+            <p role="alert">
+              {t(
+                "Сон не может длиться больше 20 часов. Проверьте даты и время.",
+                "Sleep cannot exceed 20 hours. Check the dates and times.",
+              )}
+            </p>
+          )}
+          {invalid && !tooLong && (
             <p role="alert">
               {t(
                 "Проверьте даты. Пробуждение должно быть позже начала. Будущее время недоступно.",
