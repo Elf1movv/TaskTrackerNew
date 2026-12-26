@@ -29,6 +29,10 @@
 
 ## Текущее состояние
 
+26.12.2026. На тесте 6f0355d — [Сегодня](https://test.mytracker.space/today) и [Настроение](https://test.mytracker.space/mood) с Мипом. [GitHub Actions 51981949292](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/51981949292) завершён успешно для 6f0355d392b7f30dc19c01e874513ab8cf7426a3. Страницы и /api/health вернули HTTP 200. Обе страницы используют index-C8E_y-CZ.js. Проверены признаки виджета в index-B_-A4c8l.js, Мипа в moodWash-Cb6jBuUE.js и статистики в index-8oMiyMqf.js. Ручная приёмка с авторизацией на устройствах открыта. В main не отправляли.
+
+### Предыдущие проверки
+
 26.12.2026. На [стенде](https://test.mytracker.space/sleep) версия 0fe6f01. [GitHub Actions 51963235379](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/51963235379) подтвердил проверки, сборку и деплой. /sleep и /api/health вернули 200. Главный модуль сменился на index-roZBM_tc.js, в index-OPxX_1GO.js проверены эффект нажатия и подпись солнца. Ручная приёмка на ПК и телефоне открыта. Main не изменялась.
 
 23.12.2026. [Очистка MyTracker](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/51313684998) завершена. За два прохода удалено 17 устаревших образов, доступно 8454 МиБ вместо 153 МиБ. Сохранены рабочие версии и откаты, оба API вернули HTTP 200. Автоматическая проверка каждый час в :17. Приложение не перевыкладывалось.
