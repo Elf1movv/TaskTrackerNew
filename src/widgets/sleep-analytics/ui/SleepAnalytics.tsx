@@ -12,7 +12,7 @@ export function SleepAnalytics({
   entries: SleepEntry[]
   onSelect: (day: string) => void
 }) {
-  const state = useAnalyticsPeriod()
+  const state = useAnalyticsPeriod(true)
   const { today, period, view, language, ru, t, range, year, dateTitle, plot, width, month } = state
   const days = useMemo(() => byDay(entries), [entries])
   const getDays = (span: typeof range) =>
@@ -128,12 +128,12 @@ export function SleepAnalytics({
     ),
   ]
   return (
-    <section className="min-w-0 space-y-4 rounded-2xl border border-card-border bg-card p-4 shadow-card">
+    <section className="@container min-w-0 space-y-4 rounded-2xl border border-card-border bg-card p-4 shadow-card">
       <AnalyticsHeader
         state={state}
         views={views}
         compactHeader
-        metrics={single ? [] : metrics}
+        metrics={single || view === 0 ? [] : metrics}
         heading={t("Статистика сна", "Sleep statistics")}
       />
       {!stats.count && (
@@ -163,6 +163,39 @@ export function SleepAnalytics({
               {dateTitle(points[0].date)} · {t("К истории", "View history")} →
             </span>
           </button>
+        ) : period === "weeks" && view === 0 ? (
+          <div className="grid grid-cols-7 gap-1">
+            {points.map(p => (
+              <button
+                type="button"
+                className="grid min-w-0 justify-items-center gap-2 rounded-lg py-2 hover:bg-muted"
+                key={p.key}
+                title={tip(p)}
+                aria-label={tip(p)}
+                onClick={() => select(p.key)}
+              >
+                <span className="text-[11px] font-semibold">
+                  {p.total === null
+                    ? "—"
+                    : Math.floor(Math.round(p.total) / 60) +
+                      ":" +
+                      String(Math.round(p.total) % 60).padStart(2, "0")}
+                </span>
+                <span className="flex h-32 w-full max-w-9 flex-col justify-end rounded-lg bg-muted/40">
+                  <span
+                    className={
+                      "rounded-md " +
+                      (p.key === today ? "bg-primary" : p.hits ? "bg-teal-500" : "bg-primary/45")
+                    }
+                    style={{ height: (100 * (p.total ?? 0)) / peak + "%" }}
+                  />
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {p.date.toLocaleDateString(language, { weekday: "short" })} {p.date.getDate()}
+                </span>
+              </button>
+            ))}
+          </div>
         ) : view === 3 ? (
           <AnalyticsCalendar
             state={state}
@@ -319,9 +352,20 @@ export function SleepAnalytics({
       {!single && view !== 3 && (month || compact) && (
         <AnalyticsPicker state={state} points={points} select={select} tip={tip} />
       )}
+      {!single && view === 0 && (
+        <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-3 text-sm">
+          <span>{t("Среднее за период", "Period average")}</span>
+          <strong>{duration(stats.total)}</strong>
+        </div>
+      )}
       {!single && (
         <p className="text-xs text-muted-foreground">
-          {captions[view]}{" "}
+          {period === "weeks" && view === 0
+            ? t(
+                "Всего за день. Тёмный столбец — сегодня, бирюзовый — цель выполнена.",
+                "Daily total. Today is highlighted, teal marks goal met.",
+              )
+            : captions[view]}{" "}
           {year &&
             [
               t(

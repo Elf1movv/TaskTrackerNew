@@ -21,7 +21,7 @@ export function AnalyticsHeader({
     <div
       className={
         compactHeader
-          ? "grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 min-[480px]:grid-cols-4"
+          ? "grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 @min-[420px]:grid-cols-4"
           : "flex flex-wrap gap-1 rounded-xl bg-muted p-1"
       }
     >
@@ -50,7 +50,7 @@ export function AnalyticsHeader({
       <div
         className={
           compactHeader
-            ? "grid items-center gap-3 lg:grid-cols-[minmax(15rem,1fr)_minmax(26rem,1.4fr)]"
+            ? "grid items-center gap-3 @min-[700px]:grid-cols-[minmax(13rem,1fr)_minmax(25rem,1.4fr)]"
             : "grid items-center gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,1.25fr)]"
         }
       >
@@ -125,9 +125,9 @@ export function AnalyticsCalendar<P extends State["points"][number]>({
     >
       {!year &&
         period !== "days" &&
-        daysOfWeek(ru).map(label => (
+        daysOfWeek(ru).map((label, index, labels) => (
           <span key={label} className="text-center text-muted-foreground">
-            {label}
+            {period === "weeks" ? labels[(state.range.start.getDay() + 6 + index) % 7] : label}
           </span>
         ))}
       {points.map((p, i) => (

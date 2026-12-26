@@ -13,8 +13,9 @@ import { RatingFace, RatingPicker } from "@/shared/ui/rating-face"
 import { Checkbox } from "@/shared/ui/checkbox"
 import { Textarea } from "@/shared/ui/textarea"
 import { NumberStepper } from "@/shared/ui/number-stepper"
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/shared/ui/accordion"
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/shared/ui/dialog"
+import { morningData } from "./morning-data"
+import { MorningOverview, WeeklySummary } from "./MorningOverview"
+import { Dialog, DialogTrigger, DialogContent, DialogTitle, DialogDescription } from "@/shared/ui/dialog"
 import {
   AlertDialog,
   AlertDialogContent,
@@ -24,7 +25,7 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
 } from "@/shared/ui/alert-dialog"
-import { byDay, SleepAnalytics } from "@/widgets/sleep-analytics"
+import { SleepAnalytics } from "@/widgets/sleep-analytics"
 import { useLocalDay } from "@/shared/lib/date"
 
 const panel = "rounded-2xl border border-card-border bg-card p-4 shadow-card"
@@ -357,7 +358,8 @@ export function SleepPage() {
   const [day, setDay] = useState("")
   const today = useLocalDay()
   const summaryDay = day || today
-  const night = byDay(entries).get(summaryDay)
+  const morning = morningData(entries, today, day)
+  const night = morning.days.get(summaryDay)
   const [expanded, setExpanded] = useState(true)
   const [limit, setLimit] = useState(10)
   const history = useRef<HTMLElement>(null)
@@ -414,12 +416,70 @@ export function SleepPage() {
   }
   return (
     <div className="mx-auto max-w-7xl space-y-3 px-4 pt-3 pb-10 md:px-6 md:pt-0">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1>{t("Сон", "Sleep")}</h1>
-        <Button disabled={disabled} variant="outline" onClick={() => setEditor({ active: false })}>
-          <Plus />
-          {t("Добавить сон", "Add sleep")}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button
+                disabled={disabled}
+                variant="outline"
+                aria-label={t("Цель и отображение", "Goal and display")}
+              >
+                {t("Цель", "Goal")} · {goalMinutes ? duration(goalMinutes) : "—"}
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-sm max-h-[90dvh] overflow-y-auto">
+              <DialogTitle>{t("Цель и отображение", "Goal and display")}</DialogTitle>
+              <DialogDescription>{t("Длительность основного сна", "Main sleep duration")}</DialogDescription>
+              <GoalForm key={goalMinutes} sleep={sleep} disabled={disabled} />
+              <p className="mb-3 text-sm text-muted-foreground">
+                {t("0 ч 0 мин отключает цель основного сна.", "0 h 0 min disables the main sleep goal.")}
+              </p>
+              <label className="flex min-h-8 items-center gap-2 text-sm">
+                <Checkbox checked={showToday} onCheckedChange={value => setShowToday(value === true)} />
+                {t("Показывать на «Сегодня»", "Show on Today")}
+              </label>
+            </DialogContent>
+          </Dialog>
+          <Button disabled={disabled} variant="outline" onClick={() => setEditor({ active: false })}>
+            <Plus />
+            {t("Добавить сон", "Add sleep")}
+          </Button>
+          {running ? (
+            <>
+              <div>
+                <strong>{t("Сон начат", "Sleep started")}</strong>
+                <p>{timestamp(running.startAt, running.startZone)}</p>
+              </div>
+              {controls(running)}
+              <Button disabled={disabled} onClick={() => setEditor({ entry: running, active: false })}>
+                <Sunrise />
+                {t("Проснулся", "Wake up")}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                disabled={disabled}
+                onClick={() =>
+                  void create({
+                    startAt: new Date().toISOString(),
+                    endAt: null,
+                    startZone: zone(),
+                    endZone: zone(),
+                    kind: "main",
+                    quality: null,
+                    comment: "",
+                  })
+                }
+              >
+                <Moon />
+                {t("Ложусь спать", "Start sleep")}
+              </Button>
+            </>
+          )}
+        </div>
       </div>
       {offline && error ? (
         <OfflineNotice>{error}</OfflineNotice>
@@ -435,105 +495,19 @@ export function SleepPage() {
         <p>{t("Загрузка…", "Loading…")}</p>
       ) : (
         <>
-          <div className="grid gap-3 lg:grid-cols-[minmax(19rem,22rem)_1fr] lg:items-start">
-            <section className={panel}>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                {running ? (
-                  <>
-                    <div>
-                      <strong>{t("Сон начат", "Sleep started")}</strong>
-                      <p>{timestamp(running.startAt, running.startZone)}</p>
-                    </div>
-                    {controls(running)}
-                    <Button disabled={disabled} onClick={() => setEditor({ entry: running, active: false })}>
-                      <Sunrise />
-                      {t("Проснулся", "Wake up")}
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <Button
-                      disabled={disabled}
-                      onClick={() =>
-                        void create({
-                          startAt: new Date().toISOString(),
-                          endAt: null,
-                          startZone: zone(),
-                          endZone: zone(),
-                          kind: "main",
-                          quality: null,
-                          comment: "",
-                        })
-                      }
-                    >
-                      <Moon />
-                      {t("Ложусь спать", "Start sleep")}
-                    </Button>
-                    <span>
-                      {t("Цель", "Goal")} · {goalMinutes ? duration(goalMinutes) : t("не задана", "not set")}
-                    </span>
-                  </>
-                )}
-              </div>
-              <Accordion type="single" collapsible className="mt-2 border-t border-border">
-                <AccordionItem value="goal">
-                  <AccordionTrigger className="py-2 text-muted-foreground">
-                    {t("Цель и отображение", "Goal and display")}
-                  </AccordionTrigger>
-                  <AccordionContent>
-                    <GoalForm key={goalMinutes} sleep={sleep} disabled={disabled} />
-                    <p className="mb-3 text-sm text-muted-foreground">
-                      {t(
-                        "0 ч 0 мин отключает цель основного сна.",
-                        "0 h 0 min disables the main sleep goal.",
-                      )}
-                    </p>
-                    <label className="flex min-h-8 items-center gap-2 text-sm">
-                      <Checkbox checked={showToday} onCheckedChange={value => setShowToday(value === true)} />
-                      {t("Показывать на «Сегодня»", "Show on Today")}
-                    </label>
-                  </AccordionContent>
-                </AccordionItem>
-              </Accordion>
-            </section>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:min-h-28">
-              {[
-                [t("Основной", "Main"), night?.main ? duration(Math.round(night.main)) : "—"],
-                [
-                  t("До цели", "To goal"),
-                  night?.goal ? duration(Math.max(0, Math.ceil(night.goal - night.main))) : "—",
-                ],
-                [
-                  t("Качество", "Quality"),
-                  night?.ratings.length
-                    ? (night.ratings.reduce((a, b) => a + b, 0) / night.ratings.length).toLocaleString(
-                        t("ru", "en"),
-                        { maximumFractionDigits: 1 },
-                      ) + " / 5"
-                    : "—",
-                ],
-              ].map(([label, value]) => (
-                <div
-                  key={label}
-                  className={panel + " flex flex-col justify-center last:col-span-2 sm:last:col-span-1"}
-                >
-                  <span className="text-xs text-muted-foreground">
-                    {day || t("Сегодня", "Today")} · {label}
-                  </span>
-                  <strong className="mt-1 text-xl tabular-nums">{value}</strong>
-                </div>
-              ))}
-            </div>
+          <MorningOverview data={morning} today={today} />
+          <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.9fr)_minmax(16rem,1fr)]">
+            <SleepAnalytics
+              entries={entries}
+              onSelect={value => {
+                setExpanded(true)
+                setDay(value)
+                setLimit(10)
+                history.current?.scrollIntoView({ block: "start" })
+              }}
+            />
+            <WeeklySummary data={morning} />
           </div>
-          <SleepAnalytics
-            entries={entries}
-            onSelect={value => {
-              setExpanded(true)
-              setDay(value)
-              setLimit(10)
-              history.current?.scrollIntoView({ block: "start" })
-            }}
-          />
           <section className={panel + " scroll-mt-20"} ref={history}>
             <div className="flex items-center justify-between gap-2">
               <h2>
