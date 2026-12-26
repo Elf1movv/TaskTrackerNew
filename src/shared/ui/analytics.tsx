@@ -21,7 +21,8 @@ export function AnalyticsHeader({
     <div
       className={
         compactHeader
-          ? "grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 @min-[420px]:grid-cols-4"
+          ? "grid grid-cols-2 gap-1 rounded-xl bg-muted p-1" +
+            (labels.length === 4 ? " @min-[420px]:grid-cols-4" : "")
           : "flex flex-wrap gap-1 rounded-xl bg-muted p-1"
       }
     >
