@@ -46,6 +46,7 @@ async function checkInterval(
   const { startAt, endAt, id } = entry
   const now = new Date()
   if (startAt > now || (endAt && (endAt <= startAt || endAt > now))) fail(400, "Invalid interval")
+  if (endAt && endAt.getTime() - startAt.getTime() > 20 * 60 * 60 * 1000) fail(400, "Sleep exceeds 20 hours")
   const overlap = await tx.sleepEntry.findFirst({
     where: {
       userId,
@@ -75,16 +76,21 @@ sleepRouter.use((req, res, next) => {
 })
 
 sleepRouter.get("/", async (req, res) => {
-  const parsed = z.strictObject({ today: z.iso.date().optional() }).safeParse(req.query)
+  const parsed = z
+    .strictObject({ today: z.iso.date().optional(), week: z.literal("1").optional() })
+    .safeParse(req.query)
   if (!parsed.success) fail(400, "Invalid date")
-  const { today } = parsed.data
+  const { today, week } = parsed.data
+  if (week && !today) fail(400, "Missing date")
   const userId = req.userId
   const day = today ? Date.parse(today) : 0
+  const since = day - (week ? 6 : 0) * 86400000
+  const first = new Date(since).toISOString().slice(0, 10)
   const entries = await db.sleepEntry.findMany({
     where: {
       userId,
       ...(today && {
-        OR: [{ endAt: null }, { endAt: { gte: new Date(day - 86400000), lt: new Date(day + 172800000) } }],
+        OR: [{ endAt: null }, { endAt: { gte: new Date(since - 86400000), lt: new Date(day + 172800000) } }],
       }),
     },
     orderBy: { startAt: "desc" },
@@ -92,10 +98,11 @@ sleepRouter.get("/", async (req, res) => {
   const settings = await db.sleepGoal.findUnique({ where: { userId } })
   const visible = today
     ? entries
-        .filter(
-          e =>
-            !e.endAt || new Intl.DateTimeFormat("sv-SE", { timeZone: e.endZone }).format(e.endAt) === today,
-        )
+        .filter(e => {
+          if (!e.endAt) return true
+          const wake = new Intl.DateTimeFormat("sv-SE", { timeZone: e.endZone }).format(e.endAt)
+          return wake >= first && wake <= today
+        })
         .map(e => ({ ...client(e), comment: "" }))
     : entries.map(client)
   res.json({ entries: visible, goalMinutes: settings?.goalMinutes ?? null })

@@ -1,3 +1,4 @@
+import { useId } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select"
 import { formatDateKey } from "@/shared/lib/date"
@@ -8,22 +9,33 @@ export function AnalyticsHeader({
   heading,
   views,
   metrics,
+  compactHeader = false,
 }: {
   state: State
-  heading: string
+  heading: React.ReactNode
   views: string[]
+  compactHeader?: boolean
   metrics: (string | number)[][]
 }) {
   const { period, setPeriod, shift, title, t, ru, today, range, view, setView } = state
   const tabs = (labels: string[], active: number, change: (i: number) => void) => (
-    <div className="flex flex-wrap gap-1 rounded-xl bg-muted p-1">
+    <div
+      className={
+        compactHeader
+          ? "grid grid-cols-2 gap-1 rounded-xl bg-muted p-1" +
+            (labels.length === 4 ? " @min-[420px]:grid-cols-4" : "")
+          : "flex flex-wrap gap-1 rounded-xl bg-muted p-1"
+      }
+    >
       {labels.map((label, i) => (
         <button
           type="button"
           key={label}
           aria-pressed={i === active}
           className={
-            "min-h-9 flex-auto rounded-lg px-2 text-xs font-medium " +
+            (compactHeader
+              ? "min-h-9 rounded-lg px-1 text-xs font-semibold transition-colors "
+              : "min-h-9 flex-auto rounded-lg px-2 text-xs font-medium ") +
             (i === active
               ? "bg-card text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground")
@@ -37,7 +49,13 @@ export function AnalyticsHeader({
   )
   return (
     <>
-      <div className="grid items-center gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,1.25fr)]">
+      <div
+        className={
+          compactHeader
+            ? "grid items-center gap-3 @min-[700px]:grid-cols-[minmax(13rem,1fr)_minmax(25rem,1.4fr)]"
+            : "grid items-center gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,1.25fr)]"
+        }
+      >
         <h2 className="font-semibold">{heading}</h2>
         {tabs(
           ru ? ["День", "Неделя", "Месяц", "Год"] : ["Day", "Week", "Month", "Year"],
@@ -66,11 +84,15 @@ export function AnalyticsHeader({
         </div>
         {tabs(views, view, setView)}
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className={compactHeader ? "flex flex-wrap gap-2" : "grid grid-cols-2 gap-2"}>
         {metrics.map(([name, value]) => (
           <div
             key={name}
-            className="flex flex-wrap items-center justify-between gap-x-2 rounded-xl bg-muted/50 px-3 py-2"
+            className={
+              compactHeader
+                ? "flex flex-wrap items-center gap-x-2 rounded-lg bg-muted/50 px-3 py-2 text-sm"
+                : "flex flex-wrap items-center justify-between gap-x-2 rounded-xl bg-muted/50 px-3 py-2"
+            }
           >
             <div className="text-xs text-muted-foreground">{name}</div>
             <strong className="tabular-nums">{value}</strong>
@@ -86,6 +108,7 @@ export function AnalyticsCalendar<P extends State["points"][number]>({
   tip,
   select,
   color,
+  cellStyle,
   value,
 }: {
   state: State
@@ -93,6 +116,7 @@ export function AnalyticsCalendar<P extends State["points"][number]>({
   tip: (p: P) => string
   select: (key: string) => void
   color: (p: P) => string
+  cellStyle?: (p: P) => React.CSSProperties | undefined
   value: (p: P) => string
 }) {
   const { period, year, ru, today, width } = state
@@ -105,9 +129,9 @@ export function AnalyticsCalendar<P extends State["points"][number]>({
     >
       {!year &&
         period !== "days" &&
-        daysOfWeek(ru).map(label => (
+        daysOfWeek(ru).map((label, index, labels) => (
           <span key={label} className="text-center text-muted-foreground">
-            {label}
+            {period === "weeks" ? labels[(state.range.start.getDay() + 6 + index) % 7] : label}
           </span>
         ))}
       {points.map((p, i) => (
@@ -118,7 +142,10 @@ export function AnalyticsCalendar<P extends State["points"][number]>({
           aria-label={tip(p)}
           disabled={p.key > today}
           onClick={() => select(p.key)}
-          style={!i && period === "months" ? { gridColumnStart: ((p.date.getDay() + 6) % 7) + 1 } : undefined}
+          style={{
+            ...cellStyle?.(p),
+            gridColumnStart: !i && period === "months" ? ((p.date.getDay() + 6) % 7) + 1 : undefined,
+          }}
           className={
             "min-h-10 min-w-0 rounded-lg border border-transparent hover:border-primary disabled:opacity-40 " +
             color(p)
@@ -173,13 +200,19 @@ export function AnalyticsPlot({
   points,
   column,
   axis = 5,
+  palette,
+  highlighted,
   children,
 }: {
   points: { key: string; quality: number | null; min?: number; max?: number }[]
   column: number
   axis?: number
+  palette?: readonly string[]
+  highlighted?: string
   children: React.ReactNode
 }) {
+  const gradient = useId()
+  const paint = palette ? `url(#${gradient})` : "currentColor"
   return (
     <div className="flex pt-2">
       <div className="relative h-40 w-7 shrink-0 text-muted-foreground">
@@ -194,6 +227,15 @@ export function AnalyticsPlot({
           aria-hidden="true"
           className="pointer-events-none absolute top-0 left-0 h-40 w-full overflow-visible"
         >
+          {palette && (
+            <defs>
+              <linearGradient id={gradient} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="100%" y2="0%">
+                {palette.map((color, i) => (
+                  <stop key={i} offset={(i + 1) / axis} stopColor={color} />
+                ))}
+              </linearGradient>
+            </defs>
+          )}
           {[0, 1, 2, 3, 4, 5].map(i => (
             <line key={i} x1="0" x2="100%" y1={20 * i + "%"} y2={20 * i + "%"} stroke="var(--border)" />
           ))}
@@ -212,7 +254,8 @@ export function AnalyticsPlot({
                     y2={100 - p.max * 20 + "%"}
                     strokeWidth={Math.min(7, Math.max(1, column * 0.55))}
                     strokeLinecap="round"
-                    className="stroke-teal-500/70"
+                    className={palette ? undefined : "stroke-teal-500/70"}
+                    stroke={palette ? paint : undefined}
                   />
                 )}
                 {prev != null && (
@@ -221,11 +264,20 @@ export function AnalyticsPlot({
                     x2={x}
                     y1={100 - prev * 20 + "%"}
                     y2={y}
-                    stroke="currentColor"
-                    strokeWidth="2"
+                    stroke={paint}
+                    strokeWidth={palette ? 3 : 2}
+                    strokeLinecap="round"
                   />
                 )}
-                <circle cx={x} cy={y} r={column < 12 ? 2 : 4} fill="currentColor" />
+                {highlighted === p.key && <circle cx={x} cy={y} r="14" opacity=".24" fill={paint} />}
+                <circle
+                  cx={x}
+                  cy={y}
+                  r={highlighted === p.key ? 7 : column < 12 ? 2 : 4}
+                  fill={paint}
+                  stroke={highlighted === p.key ? "var(--card)" : undefined}
+                  strokeWidth="2"
+                />
               </g>
             )
           })}

@@ -43,5 +43,9 @@ it.each([238, 740, 1060])("keeps every data point selectable on a %i px chart", 
     expect(buttons()).toHaveLength(7)
     choose("Day")
     expect(buttons()).toHaveLength(1)
+    expect(buttons()[0].textContent).toContain("View history")
+    expect(container.querySelector(".h-40")).toBeNull()
+    fireEvent.click(buttons()[0])
+    expect(select).toHaveBeenLastCalledWith("2026-12-01")
   }
 })

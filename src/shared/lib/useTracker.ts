@@ -12,7 +12,7 @@ function visible(key: string) {
   }
 }
 
-// Today requests only its local day. Never persist personal records in browser storage.
+// Today requests one local day, or seven for the sleep chart. Never persist personal records in browser storage.
 export function useTracker<Snapshot>(tracker: "sleep" | "mood" | "matrix", today?: string) {
   const url = import.meta.env.VITE_API_URL + "/" + tracker
   const header = { sleep: "X-Sleep-Owner", mood: "X-Mood-Owner", matrix: "X-Matrix-Owner" }[tracker]
@@ -46,11 +46,14 @@ export function useTracker<Snapshot>(tracker: "sleep" | "mood" | "matrix", today
     if (!enabled || !owner || offline || writing.current) return false
     const id = ++sequence.current
     try {
-      const response = await fetch(url + (today ? "?today=" + today : ""), {
-        headers: { [header]: owner },
-        cache: "no-store",
-        signal: AbortSignal.timeout(10000),
-      })
+      const response = await fetch(
+        url + (today ? "?today=" + today + (tracker === "sleep" ? "&week=1" : "") : ""),
+        {
+          headers: { [header]: owner },
+          cache: "no-store",
+          signal: AbortSignal.timeout(10000),
+        },
+      )
       if (!response.ok) throw new Error("Could not load tracker entries")
       const next: Snapshot = await response.json()
       if (sequence.current === id) {
@@ -63,7 +66,7 @@ export function useTracker<Snapshot>(tracker: "sleep" | "mood" | "matrix", today
       setFailure("load")
       return false
     }
-  }, [enabled, owner, today, offline, header, url])
+  }, [enabled, owner, today, offline, header, url, tracker])
 
   useSyncRefresh(tracker, refresh)
 

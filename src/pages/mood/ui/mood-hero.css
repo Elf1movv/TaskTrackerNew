@@ -1,0 +1,17 @@
+.mood-hero {
+ display:grid;
+ grid-template-columns:minmax(0, 1.4fr) minmax(0,1fr);
+ align-items:center;
+ gap:1rem;
+ background-color:var(--card);
+ border:1px solid var(--border);
+ border-radius:1.25rem;
+ padding:clamp(1rem,3vw,2rem);
+}
+.mood-hero .mood-mip {width:100%;height:auto;padding:0;background:transparent;touch-action:manipulation}
+.mood-hero .mood-mip svg {width:100%;height:auto;max-height:14rem;filter:drop-shadow(0 6px 0 #30295c40)}
+@media(max-width:600px){
+ .mood-hero {grid-template-columns:1fr;gap:0;--mood-angle:0deg}
+ .mood-hero .mood-mip {grid-row:1}
+ .mood-hero .mood-mip svg {max-height:8rem;filter:drop-shadow(0 4px 0 #30295c40)}
+}

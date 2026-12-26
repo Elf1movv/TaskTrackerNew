@@ -5,13 +5,24 @@ import { Popover, PopoverContent, PopoverTrigger } from "./popover"
 
 export function OfflineInfo({ children }: { children: ReactNode }) {
   const { t } = useLanguage()
+  return <InfoPopover label={t("offline.details")}>{children}</InfoPopover>
+}
+
+export function InfoPopover({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Popover>
-      <PopoverTrigger type="button" className="inline-flex size-10 shrink-0 items-center justify-center rounded-full"
-        aria-label={t("offline.details")}>
+      <PopoverTrigger
+        type="button"
+        className="inline-flex size-10 shrink-0 items-center justify-center rounded-full"
+        aria-label={label}
+      >
         <Info size={17} aria-hidden />
       </PopoverTrigger>
-      <PopoverContent collisionPadding={12} className="max-w-[calc(100vw-2rem)] max-h-[60dvh] overflow-auto text-sm break-words">
+      <PopoverContent
+        aria-label={label}
+        collisionPadding={12}
+        className="max-w-[calc(100vw-2rem)] max-h-[60dvh] overflow-auto text-sm break-words"
+      >
         {children}
       </PopoverContent>
     </Popover>

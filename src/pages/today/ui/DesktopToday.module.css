@@ -2,7 +2,8 @@
   container-type: inline-size;
 }
 
-.board {
+.board,
+.lower {
   display: grid;
   gap: var(--spacing-4, 1rem);
   align-items: start;
@@ -15,7 +16,7 @@
     grid-template-rows: min-content auto auto;
   }
 
-  .board[data-description-open="true"]:is([data-leading="goals"], [data-leading="reminders"]) {
+  .board[data-description-open="true"]:is([data-leading="goals"], [data-leading="reminders"], [data-leading="sleep"], [data-leading="mood"]) {
     grid-template-columns: min(43%, 26rem) minmax(0, 1fr);
   }
 
@@ -35,11 +36,7 @@
     grid-area: 2 / 2 / 3 / 3;
   }
 
-  .board[data-description-open="true"] > [data-slot="3"] {
-    grid-area: 3 / 1 / 4 / 3;
-  }
-
-  .board[data-description-open="true"] > :is([data-block="goals"], [data-block="reminders"]) {
+  .board[data-description-open="true"] > :is([data-block="goals"], [data-block="reminders"], [data-block="sleep"], [data-block="mood"]) {
     width: 100%;
     max-width: 26rem;
   }
@@ -65,8 +62,17 @@
     grid-template-columns: var(--summary) var(--summary) minmax(0, 1fr);
   }
 
-  .board[data-description-open="true"] > :is([data-slot="4"], [data-slot="5"]),
-  .board[data-description-open="false"] > :is([data-block="habits"], [data-block="sleep"], [data-block="mood"]) {
+  .lower {
     grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .lower > [data-block] {
+    flex: 0 0 clamp(16rem, var(--summary, 36%), 26rem);
+  }
+
+  .lower > :is([data-block="habits"], [data-block="notes"]) {
+    flex-basis: 100%;
   }
 }

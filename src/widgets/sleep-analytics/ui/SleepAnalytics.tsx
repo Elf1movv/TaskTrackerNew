@@ -12,7 +12,7 @@ export function SleepAnalytics({
   entries: SleepEntry[]
   onSelect: (day: string) => void
 }) {
-  const state = useAnalyticsPeriod()
+  const state = useAnalyticsPeriod(true)
   const { today, period, view, language, ru, t, range, year, dateTitle, plot, width, month } = state
   const days = useMemo(() => byDay(entries), [entries])
   const getDays = (span: typeof range) =>
@@ -53,6 +53,45 @@ export function SleepAnalytics({
   const stride = Math.max(1, Math.ceil((year ? 38 : 22) / Math.max(1, column)))
   const perColumn = Math.ceil(points.length / columns)
   const pos = (n: number) => (100 * (n - from)) / (to - from) + "%"
+  const single = period === "days"
+  const clock = (iso: string, timeZone: string) =>
+    new Date(iso).toLocaleTimeString(language, {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZone,
+    })
+  const intervals =
+    single && view === 1
+      ? entries
+          .filter(
+            e =>
+              e.kind === "main" &&
+              e.endAt &&
+              new Date(e.endAt).toLocaleDateString("sv-SE", { timeZone: e.endZone }) === points[0].key,
+          )
+          .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt))
+      : []
+  const detail = [
+    [
+      [t("Основной", "Main"), duration(stats.main)],
+      [t("Дневной", "Nap"), duration(stats.nap)],
+      [t("Всего", "Total"), duration(stats.total)],
+    ],
+    intervals.map((entry, i) => [
+      t("Сон ", "Sleep ") + (i + 1),
+      clock(entry.startAt, entry.startZone) + " → " + clock(entry.endAt!, entry.endZone),
+    ]),
+    [
+      [t("Качество сна", "Sleep quality"), score(stats.quality)],
+      [t("Оценок", "Ratings"), stats.ratings],
+    ],
+    [
+      [t("Всего", "Total"), duration(stats.total)],
+      [t("Цель", "Goal"), duration(stats.goal)],
+      [t("Основной", "Main"), duration(stats.main)],
+    ],
+  ][view]
   const metrics = [
     [
       [t("Основной · среднее", "Main · average"), duration(stats.main)],
@@ -75,8 +114,8 @@ export function SleepAnalytics({
     (year ? p.label : dateTitle(p.date)) + " · " + duration(p.total) + " · " + score(p.quality)
   const captions = [
     t(
-      "Часы. Основной сон — синий, дневной — бирюзовый. Черта показывает цель основного сна.",
-      "Hours. Blue is main sleep, teal is a nap. The mark shows the main sleep goal.",
+      "Часы. Основной сон — цвет темы, дневной — бирюзовый. Черта показывает цель основного сна.",
+      "Hours. The theme color marks main sleep, teal is a nap. The mark shows the main sleep goal.",
     ),
     t(
       "Основной сон по дате пробуждения. Вертикальная линия — полночь.",
@@ -89,11 +128,12 @@ export function SleepAnalytics({
     ),
   ]
   return (
-    <section className="min-w-0 space-y-2 rounded-2xl border border-border bg-card p-3 sm:px-4">
+    <section className="@container min-w-0 space-y-4 rounded-2xl border border-card-border bg-card p-4 shadow-card">
       <AnalyticsHeader
         state={state}
         views={views}
-        metrics={metrics}
+        compactHeader
+        metrics={single || view === 0 ? [] : metrics}
         heading={t("Статистика сна", "Sleep statistics")}
       />
       {!stats.count && (
@@ -102,7 +142,61 @@ export function SleepAnalytics({
         </p>
       )}
       <div ref={plot} className="min-w-0 text-xs tabular-nums">
-        {view === 3 ? (
+        {single ? (
+          <button
+            type="button"
+            className="mx-auto flex w-full max-w-lg flex-wrap items-center justify-center gap-3 rounded-xl bg-muted/60 p-4 text-left hover:bg-muted"
+            title={tip(points[0])}
+            onClick={() => select(points[0].key)}
+          >
+            {detail.map(([label, value]) => (
+              <span key={label} className="flex flex-1 flex-col gap-1">
+                <span className="text-muted-foreground">{label}</span>
+                <strong className="whitespace-nowrap text-base">{value}</strong>
+              </span>
+            ))}
+            {view === 1 && !detail.length && t("Нет основного сна", "No main sleep")}
+            {view === 3 && stats.goals > 0 && (
+              <strong>{stats.hits ? t("Цель выполнена", "Goal met") : t("Ниже цели", "Below goal")}</strong>
+            )}
+            <span className="w-full text-center font-medium text-primary">
+              {dateTitle(points[0].date)} · {t("К истории", "View history")} →
+            </span>
+          </button>
+        ) : period === "weeks" && view === 0 ? (
+          <div className="grid grid-cols-7 gap-1">
+            {points.map(p => (
+              <button
+                type="button"
+                className="grid min-w-0 justify-items-center gap-2 rounded-lg py-2 hover:bg-muted"
+                key={p.key}
+                title={tip(p)}
+                aria-label={tip(p)}
+                onClick={() => select(p.key)}
+              >
+                <span className="text-[11px] font-semibold">
+                  {p.total === null
+                    ? "—"
+                    : Math.floor(Math.round(p.total) / 60) +
+                      ":" +
+                      String(Math.round(p.total) % 60).padStart(2, "0")}
+                </span>
+                <span className="flex h-32 w-full max-w-9 flex-col justify-end rounded-lg bg-muted/40">
+                  <span
+                    className={
+                      "rounded-md " +
+                      (p.key === today ? "bg-primary" : p.hits ? "bg-teal-500" : "bg-primary/45")
+                    }
+                    style={{ height: (100 * (p.total ?? 0)) / peak + "%" }}
+                  />
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {p.date.toLocaleDateString(language, { weekday: "short" })} {p.date.getDate()}
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : view === 3 ? (
           <AnalyticsCalendar
             state={state}
             points={points}
@@ -183,7 +277,7 @@ export function SleepAnalytics({
                           <span
                             key={i}
                             className={
-                              "absolute inset-y-0.5 rounded-md bg-blue-500 " + (year ? "opacity-20" : "")
+                              "absolute inset-y-0.5 rounded-md bg-primary " + (year ? "opacity-20" : "")
                             }
                             style={{ left: pos(v.from), width: (100 * (v.to - v.from)) / (to - from) + "%" }}
                           />
@@ -218,11 +312,11 @@ export function SleepAnalytics({
                   {!quality && (
                     <>
                       <span
-                        className="rounded-sm bg-blue-500"
+                        className="rounded-t-md bg-primary"
                         style={{ height: (100 * ((p.total ?? 0) - (p.nap ?? 0))) / peak + "%" }}
                       />
                       <span
-                        className="rounded-sm bg-teal-500"
+                        className="rounded-t-md bg-teal-500"
                         style={{ height: (100 * (p.nap ?? 0)) / peak + "%" }}
                       />
                       {p.goal != null && (
@@ -255,25 +349,38 @@ export function SleepAnalytics({
           </AnalyticsPlot>
         )}
       </div>
-      {view !== 3 && (month || compact) && (
+      {!single && view !== 3 && (month || compact) && (
         <AnalyticsPicker state={state} points={points} select={select} tip={tip} />
       )}
-      <p className="text-xs text-muted-foreground">
-        {captions[view]}{" "}
-        {year &&
-          [
-            t(
-              "Средние по месяцам. Нажмите месяц для деталей.",
-              "Monthly averages. Select a month for details.",
-            ),
-            t(
-              "Чем темнее полоса, тем чаще в это время вы спали.",
-              "Overlapping intervals show recurring sleep times.",
-            ),
-            "",
-            t("Дни достижения цели из дней с целью.", "Days meeting goal out of days with a goal."),
-          ][view]}
-      </p>
+      {!single && view === 0 && (
+        <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-3 text-sm">
+          <span>{t("Среднее за период", "Period average")}</span>
+          <strong>{duration(stats.total)}</strong>
+        </div>
+      )}
+      {!single && (
+        <p className="text-xs text-muted-foreground">
+          {period === "weeks" && view === 0
+            ? t(
+                "Всего за день. Тёмный столбец — сегодня, бирюзовый — цель выполнена.",
+                "Daily total. Today is highlighted, teal marks goal met.",
+              )
+            : captions[view]}{" "}
+          {year &&
+            [
+              t(
+                "Средние по месяцам. Нажмите месяц для деталей.",
+                "Monthly averages. Select a month for details.",
+              ),
+              t(
+                "Чем темнее полоса, тем чаще в это время вы спали.",
+                "Overlapping intervals show recurring sleep times.",
+              ),
+              "",
+              t("Дни достижения цели из дней с целью.", "Days meeting goal out of days with a goal."),
+            ][view]}
+        </p>
+      )}
     </section>
   )
 }

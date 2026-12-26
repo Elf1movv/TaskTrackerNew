@@ -30,7 +30,7 @@ function bounds(date: Date, period: Period) {
   }
 }
 
-export function useAnalyticsPeriod() {
+export function useAnalyticsPeriod(rollingWeek = false) {
   const today = useLocalDay()
   const [anchor, setAnchor] = useState<string | null>(null)
   const [period, setPeriod] = useState<Period>("weeks")
@@ -38,7 +38,11 @@ export function useAnalyticsPeriod() {
   const { language } = useLanguage()
   const ru = language === "ru"
   const t = (a: string, b: string) => (ru ? a : b)
-  const range = bounds(parseISO(anchor ?? today), period)
+  const anchorDate = parseISO(anchor ?? today)
+  const rolling = rollingWeek && period === "weeks"
+  const range = rolling
+    ? { start: add(anchorDate, { days: -6 }), end: anchorDate }
+    : bounds(anchorDate, period)
   const year = period === "years"
   const fmt = (date: Date, opts: Intl.DateTimeFormatOptions) => date.toLocaleDateString(language, opts)
   const dateTitle = (date: Date) => fmt(date, { day: "numeric", month: "short", year: "numeric" })
@@ -59,7 +63,7 @@ export function useAnalyticsPeriod() {
     return { key, label, date, span: bounds(date, year ? "months" : "days") }
   })
   function shift(step: number) {
-    const target = formatDateKey(add(range.start, { [period]: step }))
+    const target = formatDateKey(add(rolling ? range.end : range.start, { [period]: step }))
     setAnchor(target >= today ? null : target)
   }
   function openMonth(day: string) {

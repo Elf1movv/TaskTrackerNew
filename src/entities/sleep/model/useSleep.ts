@@ -25,6 +25,7 @@ export function useSleep(today?: string) {
   const { snapshot, write, ...state } = useTracker<Snapshot>("sleep", today)
   return {
     ...state,
+    today,
     entries: snapshot?.entries ?? [],
     goalMinutes: snapshot?.goalMinutes ?? null,
     create: (input: SleepInput) => write("POST", "", { ...input, id: crypto.randomUUID() }),
