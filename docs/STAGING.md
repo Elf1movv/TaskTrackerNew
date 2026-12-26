@@ -29,9 +29,11 @@
 
 ## Текущее состояние
 
-26.12.2026. На [«Сегодня»](https://test.mytracker.space/today) и [«Настроении»](https://test.mytracker.space/mood) версия 5cc5de4. [Actions 52004653223](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52004653223) успешно завершил проверки, сборку и деплой. Обе страницы и /api/health вернули HTTP 200. Основной модуль index-fjkemDE4.js, компактная сетка index-C8604omz.css, градиент moodWash-Ci2MYTTn.js и moodWash-B0I7HgbJ.css. Осмотр в обеих темах и проверка перетаскивания мышью открыты. В main не отправляли.
+26.12.2026. На тесте c1439c3. [Actions 52006941512](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52006941512) завершился успешно. /today, /mood и /api/health вернули HTTP 200. Основной модуль index-CboMMHiJ.js, новые градиенты в moodWash-1bHbaQHM.css и moodWash-ClqsaEjb.js. Ручная приёмка на устройствах открыта. Продакшен без изменений.
 
 ### Предыдущие проверки
+
+26.12.2026. На [«Сегодня»](https://test.mytracker.space/today) и [«Настроении»](https://test.mytracker.space/mood) версия 5cc5de4. [Actions 52004653223](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52004653223) успешно завершил проверки, сборку и деплой. Обе страницы и /api/health вернули HTTP 200. Основной модуль index-fjkemDE4.js, компактная сетка index-C8604omz.css, градиент moodWash-Ci2MYTTn.js и moodWash-B0I7HgbJ.css. Осмотр в обеих темах и проверка перетаскивания мышью открыты. В main не отправляли.
 
 26.12.2026. На тесте 6f0355d — [Сегодня](https://test.mytracker.space/today) и [Настроение](https://test.mytracker.space/mood) с Мипом. [GitHub Actions 51981949292](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/51981949292) завершён успешно для 6f0355d392b7f30dc19c01e874513ab8cf7426a3. Страницы и /api/health вернули HTTP 200. Обе страницы используют index-C8E_y-CZ.js. Проверены признаки виджета в index-B_-A4c8l.js, Мипа в moodWash-Cb6jBuUE.js и статистики в index-8oMiyMqf.js. Ручная приёмка с авторизацией на устройствах открыта. В main не отправляли.
 
