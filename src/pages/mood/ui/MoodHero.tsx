@@ -22,7 +22,9 @@ export function Mip({ score }: { score: number }) {
         <g transform="scale(10)">
           <path
             fill="#ad9df6"
-            d="M5 5h2v1h2v2h4V6h2V5h2v13h-4v-2H9v2H5z M16 14h3v-2h1v-2h2v4h-1v1h-2v1h-3z"
+            stroke="#40396e"
+            strokeWidth=".55"
+            d="M5 5h2v1h2v2h4V6h2V5h2v9h2v-2h1v-2h2v4h-1v1h-2v1h-2v2h-4v-2H9v2H5z"
           />
           <g fill="#1c3049">
             {[-1, 1].map(s => (

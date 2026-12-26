@@ -1,7 +1,6 @@
-const colors = ["#fc668b", "#ff9d42", "#8ba6e9", "#2bc7d3", "#28d994"]
+const colors = ["#ffacbb", "#ffca92", "#b8dcf5", "#89e1e4", "#86e4b7"]
 
 export function moodWash(score?: number | null) {
   if (!score) return undefined
-  const color = colors[score - 1]
-  return { backgroundImage: `linear-gradient(112deg, ${color}14, ${color}45 48%, ${color}99)` }
+  return { backgroundColor: colors[score - 1], color: "#1c3049", "--muted-foreground": "#314962" }
 }
