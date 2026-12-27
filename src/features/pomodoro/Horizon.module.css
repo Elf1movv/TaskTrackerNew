@@ -1,0 +1,63 @@
+.time {
+  display: inline-flex;
+  overflow: hidden;
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+.sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  background: linear-gradient(165deg, #badbfa, #e5effc 50%, #ffdbb0);
+}
+:global(.dark) .sky {
+  background: linear-gradient(160deg, #17223b, #303f69 65%, #805d7d);
+}
+.sun {
+  position: absolute;
+  width: 9%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  background: #ffdf91;
+  box-shadow: 0 0 0 8px #fff3, 0 0 28px 8px #ffcd7799;
+}
+:global(.dark) .sun {
+  background: #fff3dc;
+  box-shadow: 0 0 0 7px #fff1, 0 0 28px #ffe3c480;
+}
+:global(.dark) .stars {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 16% 28%, #fff9 1px, transparent 1.5px),
+    radial-gradient(circle at 9% 42%, #fff8 1px, transparent 1.5px),
+    radial-gradient(circle at 83% 18%, #fff9 1px, transparent 1.5px),
+    radial-gradient(circle at 91% 38%, #fff8 1px, transparent 1.5px);
+}
+.sky svg {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: 44%;
+  fill: #699ad4;
+}
+:global(.dark) .sky svg { fill: #101c38 }
+.sky path:first-child { opacity: .38 }
+.sky path:nth-child(2) { opacity: .55 }
+.sky path:last-child { opacity: .78 }
+@media (prefers-reduced-motion: no-preference) {
+  .time > span { animation: roll 320ms cubic-bezier(.2,.8,.2,1) }
+  .sun { transition: left 1s linear, bottom 1s linear }
+  .sky path { animation: wave 9s ease-in-out infinite alternate }
+  .sky path:nth-child(2) { animation-duration: 7s; animation-direction: alternate-reverse }
+  .sky path:last-child { animation-duration: 5s }
+  .sky[data-paused="true"] path { animation-play-state: paused }
+}
+@keyframes roll {
+  from { transform: translateY(-55%); opacity: 0 }
+}
+@keyframes wave {
+  from { transform: translate(-8%, 2%) }
+  to { transform: translate(8%, -6%) }
+}

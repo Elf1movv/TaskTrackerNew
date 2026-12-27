@@ -185,6 +185,7 @@ it("syncs commands without browser writes and plays distinct cues", async () => 
   app.rerender(view("/today"))
   await click(/Pomodoro ·/)
   expect(screen.getByText("Read")).toBeTruthy()
+  expect(screen.getAllByRole("timer").length).toBeGreaterThan(0)
   await click("Pause")
   expect(tone).toHaveBeenCalledTimes(3)
   await click("Resume")
@@ -200,7 +201,10 @@ it("restores a break after reload, tests sound and saves mute", async () => {
   await screen.findByRole("button", { name: /Pomodoro ·/ })
   fireEvent.pointerDown(window)
   await click(/Pomodoro ·/)
+  expect(screen.queryByText(breakMessage("a", "en"))).toBeNull()
+  await click("Pomodoro details")
   expect(screen.getByText(breakMessage("a", "en"))).toBeTruthy()
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" })
   await click("Test sound")
   expect(tone).toHaveBeenCalledTimes(3)
   await click("Timer sound")
@@ -252,6 +256,9 @@ it("refreshes on focus and shows synced statistics", async () => {
   expect(screen.getByText("Today")).toBeTruthy()
   await click("Week")
   await click("Month")
+  expect(screen.queryByText(/History syncs/)).toBeNull()
+  await click("Pomodoro details")
+  expect(screen.getByText(/History syncs/)).toBeTruthy()
 })
 
 it("draws a continuous full ring and reserves settings for saved scenarios", async () => {

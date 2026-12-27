@@ -905,6 +905,8 @@ Gotchas:
 
 ## Помодоро (18.12.2026)
 
+27.12.2026. Horizon и RollingTime используют уже рассчитанный остаток интервала. Положение светила зависит от доли прошедшего времени, цифры и волны анимируются в CSS с учётом prefers-reduced-motion. Новых часов, хранилищ и серверных команд нет.
+
 RootLayout монтирует Pomodoro с ключом пользователя. Миграция
 20261218110000_pomodoro добавляет PomodoroState (userId, version, data JSONB)
 и PomodoroSession (ключ userId + id, индекс userId + day). Каскадное удаление

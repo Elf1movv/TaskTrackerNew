@@ -97,6 +97,7 @@ export const ru: Record<keyof typeof en, string> = {
   "pomo.configure": "Настроить сценарий",
   "pomo.create": "Создать сценарий",
   "pomo.cycle": "Цикл {cycle} из {count}",
+  "pomo.details": "Подробнее о Помодоро",
   "pomo.schedule": "Фокус {work} мин · Отдых {rest} мин",
   "pomo.close": "Закрыть сессию",
   "pomo.complete": "Все циклы завершены",

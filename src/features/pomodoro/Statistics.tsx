@@ -172,7 +172,6 @@ export function Statistics({
       ) : (
         !unavailable && <p className="py-6 text-center text-sm text-muted-foreground">{t("pomo.empty")}</p>
       )}
-      <p className="border-t pt-3 text-xs text-muted-foreground">{t("pomo.historyNote")}</p>
     </div>
   )
 }

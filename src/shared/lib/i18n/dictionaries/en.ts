@@ -95,6 +95,7 @@ export const en = {
   "pomo.configure": "Configure scenario",
   "pomo.create": "Create scenario",
   "pomo.cycle": "Cycle {cycle} of {count}",
+  "pomo.details": "Pomodoro details",
   "pomo.schedule": "Focus {work} min · Break {rest} min",
   "pomo.close": "Close session",
   "pomo.complete": "All cycles completed",
