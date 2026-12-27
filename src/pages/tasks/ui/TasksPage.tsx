@@ -169,7 +169,7 @@ function DesktopTasksPage() {
 }
 
 const Preview =
-  import.meta.env.DEV || import.meta.env.VITE_APP_ENV === "staging"
+  import.meta.env.MODE === "development" || import.meta.env.VITE_APP_ENV === "staging"
     ? lazy(() => import("./TasksPreview"))
     : null
 
