@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react"
-import { useSearchParams } from "react-router"
+import { lazy, Suspense, useEffect, useRef, useState } from "react"
+import { Link, useSearchParams } from "react-router"
 import { useCategories, type Category } from "@/entities/category"
 import { useTasks } from "@/entities/task"
 import { TaskForm } from "@/features/task-form"
@@ -147,11 +147,13 @@ function DesktopTasksPage() {
       </Dialog>
       {dueOnly && (
         <div className="px-6 pt-3">
-          <DueFilterNotice onClear={() => {
-            const next = new URLSearchParams(params)
-            next.delete("due")
-            setParams(next, { replace: true })
-          }} />
+          <DueFilterNotice
+            onClear={() => {
+              const next = new URLSearchParams(params)
+              next.delete("due")
+              setParams(next, { replace: true })
+            }}
+          />
         </div>
       )}
       <TasksProvider categoryName={category?.name ?? null} dueOnly={dueOnly}>
@@ -166,6 +168,29 @@ function DesktopTasksPage() {
   )
 }
 
+const Preview =
+  import.meta.env.DEV || import.meta.env.VITE_APP_ENV === "staging"
+    ? lazy(() => import("./TasksPreview"))
+    : null
+
 export function TasksPage() {
-  return useIsMobile() ? <MobileTasksPage /> : <DesktopTasksPage />
+  const mobile = useIsMobile()
+  const [params, setParams] = useSearchParams()
+  if (Preview && params.get("preview") === "27") {
+    return (
+      <Suspense fallback={<div role="status">…</div>}>
+        <Preview exit={() => setParams({}, { replace: true })} />
+      </Suspense>
+    )
+  }
+  return (
+    <>
+      {Preview && (
+        <Link className="block px-4 py-2 text-sm text-primary hover:underline" to="?preview=27">
+          Открыть макет 27 · Демо-данные
+        </Link>
+      )}
+      {mobile ? <MobileTasksPage /> : <DesktopTasksPage />}
+    </>
+  )
 }
