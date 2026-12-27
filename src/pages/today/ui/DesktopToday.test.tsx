@@ -4,6 +4,7 @@ import { LanguageProvider } from "@/shared/lib/i18n"
 import { DesktopToday } from "./DesktopToday"
 
 vi.mock("../connectors", () => ({ useTodayContext: () => ({}) }))
+vi.mock("@/widgets/matrix-summary", () => ({ MatrixSummary: () => null }))
 vi.mock("@/entities/mood", () => ({ useMood: () => ({ showToday: true }) }))
 vi.mock("@/entities/sleep", () => ({ useSleep: () => ({ showToday: true }) }))
 vi.mock("@/features/goal-form", () => ({ GoalForm: () => null }))
@@ -37,7 +38,10 @@ it.each([true, false])(
     const first = show()
     expect(card("sleep").parentElement).toBe(card("mood").parentElement)
     arrange()
-    expect(document.querySelectorAll("[data-today-drag-handle]")).toHaveLength(6)
+    expect(document.querySelectorAll("[data-today-drag-handle]")).toHaveLength(7)
+    move("matrix", 1)
+    expect(card("matrix").dataset.slot).toBe("1")
+    move("matrix", 6)
     move("mood", 1)
     expect(card("reminders").dataset.slot).toBe("5")
     fireEvent.click(screen.getByText("Cancel"))

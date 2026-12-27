@@ -160,6 +160,7 @@ it.each(["touch", "mouse"])("moves using %s and cancels without writing", kind =
   try {
     pointer("pointerdown", 10)
     pointer("pointermove", 51)
+    expect(document.querySelectorAll('[aria-hidden="true"] > [data-matrix-zone]')).toHaveLength(5)
     pointer("pointercancel", 51)
     expect(state.write).not.toHaveBeenCalled()
     pointer("pointerdown", 10)
@@ -179,7 +180,7 @@ it("animates the quadrant and task independently and respects reduced motion", (
   page()
   const label = screen.getByText("План поездки")
   const row = label.closest<HTMLElement>("[data-matrix-row]")!
-  const panel = row.closest<HTMLElement>("[data-zone]")!
+  const panel = row.closest<HTMLElement>("[data-matrix-zone]")!
   const bounds = () => ({ left: 0, top: 0, width: 200, height: 100 }) as DOMRect
   row.getBoundingClientRect = bounds
   panel.getBoundingClientRect = bounds
@@ -200,4 +201,11 @@ it("animates the quadrant and task independently and respects reduced motion", (
   hover(label, 70)
   expect(panel.dataset.light).toBeUndefined()
   expect(row.dataset.light).toBeUndefined()
+})
+
+it("opens the quadrant requested by Today without changing the board", () => {
+  page({ matrixZone: 1 })
+  expect(screen.getByText("В фокусе")).toBeTruthy()
+  expect(screen.getAllByText("План поездки")).toHaveLength(2)
+  expect(state.write).not.toHaveBeenCalled()
 })

@@ -1,3 +1,4 @@
+import { light, trackLight } from "@/widgets/matrix-summary"
 import { useEffect, useRef, useState, type PointerEvent } from "react"
 import { createPortal } from "react-dom"
 import type { Entry } from "@/entities/matrix"
@@ -101,7 +102,7 @@ export function useMatrixDrag(
             {names.map((name, i) => (
               <div
                 key={i}
-                data-zone={i}
+                data-matrix-zone={i}
                 data-matrix-drop={i}
                 data-over={over === i}
                 className={styles.choice}
@@ -115,28 +116,4 @@ export function useMatrixDrag(
       document.body,
     ),
   }
-}
-
-function trackLight(e: PointerEvent<HTMLElement>) {
-  const el = e.currentTarget
-  if (
-    e.pointerType !== "mouse" ||
-    e.buttons ||
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-  ) {
-    el.removeAttribute("data-light")
-    return
-  }
-  const b = el.getBoundingClientRect()
-  if (!b.width || !b.height) return
-  const x = (e.clientX - b.left) / b.width - 0.5
-  const y = (e.clientY - b.top) / b.height - 0.5
-  el.style.setProperty("--angle", 112 + 36 * x - 40 * y + "deg")
-  el.style.setProperty("--center", 50 + 68 * x + 20 * y + "%")
-  el.dataset.light = "true"
-}
-export const light = {
-  onPointerMove: trackLight,
-  onPointerLeave: (e: PointerEvent<HTMLElement>) => e.currentTarget.removeAttribute("data-light"),
-  onPointerDown: (e: PointerEvent<HTMLElement>) => e.currentTarget.removeAttribute("data-light"),
 }

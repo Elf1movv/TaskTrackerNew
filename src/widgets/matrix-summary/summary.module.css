@@ -1,0 +1,59 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  container-type: inline-size;
+}
+.cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  min-width: 0;
+  min-height: 58px;
+  border-radius: 13px;
+  border: 1px solid color-mix(in srgb, var(--wash) 55%, var(--card));
+  padding: 9px;
+  font-size: 13px;
+  line-height: 1.25;
+  font-weight: 600;
+  color: var(--tone);
+  background: linear-gradient(
+    112deg,
+    color-mix(in srgb, var(--wash) var(--left, 38%), var(--card)),
+    color-mix(in srgb, var(--wash) var(--right, 12%), var(--card))
+  );
+}
+.cell span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.cell strong {
+  font-size: 20px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.cell:focus-visible {
+  outline: 2px solid var(--tone);
+  outline-offset: 1px;
+}
+:global(.dark) .cell {
+  border-color: color-mix(in srgb, var(--tone) 24%, transparent);
+}
+@container (max-width:335px) {
+  .cell {
+    flex-direction: column;
+    align-items: flex-start;
+    font-size: 12px;
+    padding: 8px;
+  }
+}
+@container (max-width:222px) {
+  .cell {
+    grid-column: 1/-1;
+    min-height: 44px;
+    flex-direction: row;
+    align-items: center;
+  }
+}

@@ -1,0 +1,82 @@
+[data-matrix-zone="0"] {
+  --tone: #982332;
+  --wash: #ff9388;
+  --night: #ff9d90;
+}
+[data-matrix-zone="1"] {
+  --tone: #005d49;
+  --wash: #43e6b3;
+  --night: #76dbbf;
+}
+[data-matrix-zone="2"] {
+  --tone: #754000;
+  --wash: #ffbd3c;
+  --night: #f4c679;
+}
+[data-matrix-zone="3"] {
+  --tone: #4c30a4;
+  --wash: #ad97ff;
+  --night: #b5abfc;
+}
+[data-matrix-zone="4"] {
+  --tone: var(--primary);
+  --wash: var(--primary);
+  --night: var(--primary);
+}
+
+.dark [data-matrix-zone] {
+  --tone: var(--night);
+  --wash: var(--night);
+  --left: 15%;
+  --right: 3%;
+  --peak: 34%;
+}
+@property --matrix-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 112deg;
+}
+@property --matrix-center {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 50%;
+}
+@media (prefers-reduced-motion: no-preference) and (any-hover: hover) {
+  :is([data-matrix-zone], [data-matrix-row]) {
+    position: relative;
+    isolation: isolate;
+  }
+  :is([data-matrix-zone], [data-matrix-row])::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    z-index: -1;
+    --matrix-angle: var(--angle, 112deg);
+    --matrix-center: var(--center, 50%);
+    background: linear-gradient(
+      var(--matrix-angle),
+      transparent -15%,
+      var(--wash) var(--matrix-center),
+      transparent 115%
+    );
+    opacity: 0;
+    transition:
+      opacity 0.28s ease-out,
+      --matrix-angle 0.14s ease-out,
+      --matrix-center 0.14s ease-out;
+  }
+  :is([data-matrix-zone], [data-matrix-row])[data-light="true"]::before {
+    opacity: 0.34;
+  }
+  [data-matrix-row][data-light="true"]::before {
+    opacity: 0.26;
+  }
+  .dark :is([data-matrix-zone], [data-matrix-row])[data-light="true"]::before {
+    opacity: 0.22;
+  }
+  .dark [data-matrix-row][data-light="true"]::before {
+    opacity: 0.16;
+  }
+}

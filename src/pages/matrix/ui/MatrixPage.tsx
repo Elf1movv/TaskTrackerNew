@@ -22,11 +22,11 @@ import { useTracker } from "@/shared/lib/useTracker"
 import { OfflineNotice } from "@/shared/ui/offline-info"
 import { useIsOffline } from "@/shared/lib/pwa"
 import { openPomodoro } from "@/features/pomodoro"
-import { useMatrixDrag, light } from "./useMatrixDrag"
+import { useMatrixDrag } from "./useMatrixDrag"
 import { Button } from "@/shared/ui/button"
 import { Checkbox } from "@/shared/ui/checkbox"
 import { key, type Entry } from "@/entities/matrix"
-import { catalog, labels, type Card } from "../lib/catalog"
+import { catalog, groupCards, light, labels, type Card } from "@/widgets/matrix-summary"
 import { Placement, type PlacementRequest, type Change } from "./Placement"
 import { Details } from "./Details"
 import styles from "./matrix.module.css"
@@ -49,11 +49,7 @@ export function MatrixPage() {
   const ready = !!snapshot && tasks.isLoaded && goals.isLoaded
   const failed = tasks.loadFailed || goals.loadFailed
   const disabled = !ready || failed || offline || busy
-  const groups: Card[][] = names.map(() => [])
-  for (const card of cards) {
-    const entry = entries.get(key(card))
-    if (entry && (!card.completed || completed)) groups[entry.zone].push(card)
-  }
+  const groups = groupCards(cards, entries, completed)
 
   const source = location.state
   const linked =
@@ -78,7 +74,9 @@ export function MatrixPage() {
     }
   }
 
-  const [focus, setFocus] = useState<number>()
+  const [focus, setFocus] = useState<number | undefined>(() =>
+    quadrants.includes(source?.matrixZone) ? source.matrixZone : undefined,
+  )
   const [picked, pick] = useState<string>()
   const [folded, fold] = useState(false)
   const drag = useMatrixDrag(
@@ -174,7 +172,7 @@ export function MatrixPage() {
       <section
         key={q}
         className={styles.zone}
-        data-zone={q}
+        data-matrix-zone={q}
         {...light}
         data-matrix-drop={q}
         data-over={drag.over === q}
@@ -242,7 +240,7 @@ export function MatrixPage() {
               variant="ghost"
               key={q}
               className={styles.mini}
-              data-zone={q}
+              data-matrix-zone={q}
               {...light}
               data-matrix-drop={q}
               data-over={drag.over === q}
@@ -257,7 +255,7 @@ export function MatrixPage() {
           {featured && (
             <section
               className={styles.hero}
-              data-zone={focus}
+              data-matrix-zone={focus}
               {...light}
               data-matrix-drop={focus}
               data-over={drag.over === focus}

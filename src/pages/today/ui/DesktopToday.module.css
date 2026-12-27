@@ -16,7 +16,7 @@
     grid-template-rows: min-content auto auto;
   }
 
-  .board[data-description-open="true"]:is([data-leading="goals"], [data-leading="reminders"], [data-leading="sleep"], [data-leading="mood"]) {
+  .board[data-description-open="true"]:is([data-leading="goals"], [data-leading="reminders"], [data-leading="sleep"], [data-leading="mood"], [data-leading="matrix"]) {
     grid-template-columns: min(43%, 26rem) minmax(0, 1fr);
   }
 
@@ -36,7 +36,7 @@
     grid-area: 2 / 2 / 3 / 3;
   }
 
-  .board[data-description-open="true"] > :is([data-block="goals"], [data-block="reminders"], [data-block="sleep"], [data-block="mood"]) {
+  .board[data-description-open="true"] > :is([data-block="goals"], [data-block="reminders"], [data-block="sleep"], [data-block="mood"], [data-block="matrix"]) {
     width: 100%;
     max-width: 26rem;
   }

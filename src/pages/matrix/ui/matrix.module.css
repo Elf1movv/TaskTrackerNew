@@ -1,28 +1,3 @@
-:is(.zone, .mini, .hero, .choice)[data-zone="0"] {
-  --tone: #982332;
-  --wash: #ff9388;
-  --night: #ff9d90;
-}
-:is(.zone, .mini, .hero, .choice)[data-zone="1"] {
-  --tone: #005d49;
-  --wash: #43e6b3;
-  --night: #76dbbf;
-}
-:is(.zone, .mini, .hero, .choice)[data-zone="2"] {
-  --tone: #754000;
-  --wash: #ffbd3c;
-  --night: #f4c679;
-}
-:is(.zone, .mini, .hero, .choice)[data-zone="3"] {
-  --tone: #4c30a4;
-  --wash: #ad97ff;
-  --night: #b5abfc;
-}
-:is(.zone, .mini, .hero, .choice)[data-zone="4"] {
-  --tone: var(--primary);
-  --wash: var(--primary);
-  --night: var(--primary);
-}
 .zone,
 .mini,
 .hero,
@@ -43,17 +18,12 @@
   );
 }
 :global(.dark) :is(.zone, .mini, .hero, .choice) {
-  --tone: var(--night);
-  --wash: var(--night);
-  --left: 15%;
-  --right: 3%;
-  --peak: 34%;
   border-color: color-mix(in srgb, var(--tone) 24%, transparent);
 }
 .zone[data-interactive="true"] {
   cursor: pointer;
 }
-.zone[data-zone="4"] {
+.zone[data-matrix-zone="4"] {
   background: var(--card);
   border-color: var(--card-border);
   padding-block: 8px;
@@ -251,54 +221,5 @@
 @media (max-width: 410px) {
   .choice:not(:where(.dock *)) {
     grid-column: 1/-1;
-  }
-}
-@property --matrix-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 112deg;
-}
-@property --matrix-center {
-  syntax: "<percentage>";
-  inherits: false;
-  initial-value: 50%;
-}
-@media (prefers-reduced-motion: no-preference) and (any-hover: hover) {
-  :is(.zone, .mini, .hero, .card) {
-    position: relative;
-    isolation: isolate;
-  }
-  :is(.zone, .mini, .hero, .card)::before {
-    content: "";
-    pointer-events: none;
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    z-index: -1;
-    --matrix-angle: var(--angle, 112deg);
-    --matrix-center: var(--center, 50%);
-    background: linear-gradient(
-      var(--matrix-angle),
-      transparent -15%,
-      var(--wash) var(--matrix-center),
-      transparent 115%
-    );
-    opacity: 0;
-    transition:
-      opacity 0.28s ease-out,
-      --matrix-angle 0.14s ease-out,
-      --matrix-center 0.14s ease-out;
-  }
-  :is(.zone, .mini, .hero, .card)[data-light="true"]::before {
-    opacity: 0.34;
-  }
-  .card[data-light="true"]::before {
-    opacity: 0.26;
-  }
-  :global(.dark) :is(.zone, .mini, .hero, .card)[data-light="true"]::before {
-    opacity: 0.22;
-  }
-  :global(.dark) .card[data-light="true"]::before {
-    opacity: 0.16;
   }
 }

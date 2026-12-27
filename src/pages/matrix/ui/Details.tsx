@@ -2,7 +2,7 @@ import { Flag, Milestone, SquareCheckBig, Target } from "lucide-react"
 import { GoalProgressBar } from "@/entities/goal"
 import { PriorityDot, TaskDeadline } from "@/entities/task"
 import { useLanguage } from "@/shared/lib/i18n"
-import { labels, type Card } from "../lib/catalog"
+import { labels, type Card } from "@/widgets/matrix-summary"
 
 const icons = { task: SquareCheckBig, goal: Target, subgoal: Flag, milestone: Milestone }
 export function Details({ card, large }: { card: Card; large?: boolean }) {
