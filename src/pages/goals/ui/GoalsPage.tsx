@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Plus } from "lucide-react"
-import { useLocation, useNavigate, useSearchParams } from "react-router"
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
 import { GoalList, MobileGoals } from "@/widgets/goal-list"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
@@ -107,6 +107,11 @@ export function GoalsPage() {
   const dueOnly = params.get("due") === "1"
   return (
     <GoalsProvider dueOnly={dueOnly}>
+      {(import.meta.env.MODE === "development" || import.meta.env.VITE_APP_ENV === "staging") && (
+        <Link className="block px-4 py-2 text-sm text-primary hover:underline" to="/tasks?preview=30#goals-board">
+          Открыть макет 30 · Доска целей
+        </Link>
+      )}
       {dueOnly && (
         <div className="mx-auto mb-2 max-w-3xl px-3 pt-3 md:px-10">
           <DueFilterNotice onClear={() => {

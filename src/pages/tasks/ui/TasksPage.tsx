@@ -173,9 +173,21 @@ const Preview =
     ? lazy(() => import("./TasksPreview"))
     : null
 
+const BoardPreview =
+  import.meta.env.MODE === "development" || import.meta.env.VITE_APP_ENV === "staging"
+    ? lazy(() => import("./BoardPreview"))
+    : null
+
 export function TasksPage() {
   const mobile = useIsMobile()
   const [params, setParams] = useSearchParams()
+  if (BoardPreview && params.get("preview") === "30") {
+    return (
+      <Suspense fallback={<div role="status">…</div>}>
+        <BoardPreview exit={() => setParams({}, { replace: true })} />
+      </Suspense>
+    )
+  }
   if (Preview && params.get("preview") === "27") {
     return (
       <Suspense fallback={<div role="status">…</div>}>
@@ -186,8 +198,8 @@ export function TasksPage() {
   return (
     <>
       {Preview && (
-        <Link className="block px-4 py-2 text-sm text-primary hover:underline" to="?preview=27">
-          Открыть макет 27 · Демо-данные
+        <Link className="block px-4 py-2 text-sm text-primary hover:underline" to="?preview=30">
+          Открыть макет 30 · Демо-данные
         </Link>
       )}
       {mobile ? <MobileTasksPage /> : <DesktopTasksPage />}
