@@ -29,6 +29,9 @@
 
 ## Текущее состояние
 
+27.12.2026. Стенд e97b90b, [Deploy staging 52098307211](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52098307211) завершён успешно. /today, /matrix и /api/health вернули HTTP 200. Основной модуль index-KBI9If17.js, получены index-CZXiNgb2.js и index-B7e5yTZY.js с передачей и чтением matrixZone. Визуальная приёмка на ПК и телефоне открыта. Продакшен acbde1f без изменений.
+
+
 27.12.2026. Стенд 012e0e8, [Deploy staging 52068016112](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52068016112) успешно завершён. /matrix и /api/health ответили HTTP 200. Из index-D_-geQyA.js загружены модуль Матрицы index-CPVBCG7J.js и стили index-DUUZFts0.css. Проверены признаки фокуса, переноса и анимации. Приёмка на ПК и телефоне открыта. Продакшен acbde1f без изменений.
 
 
