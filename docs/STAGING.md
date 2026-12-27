@@ -29,6 +29,9 @@
 
 ## Текущее состояние
 
+27.12.2026. Production acbde1f, [Deploy to VPS 52011478582](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52011478582) завершился успешно. Выпущены сон, настроение и их виджеты на «Сегодня» без скриптов Control и миграций. Стенд остаётся на c1439c3. На mytracker.space /sleep, /mood, /today и /api/health вернули HTTP 200. В index-w8sfZ9hU.js подтверждены оба маршрута, загружены moodWash-DJsDaijw.js и moodWash-1bHbaQHM.css. Браузерный прогон и ручная проверка на устройствах открыты.
+
+
 26.12.2026. На тесте c1439c3. [Actions 52006941512](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52006941512) завершился успешно. /today, /mood и /api/health вернули HTTP 200. Основной модуль index-CboMMHiJ.js, новые градиенты в moodWash-1bHbaQHM.css и moodWash-ClqsaEjb.js. Ручная приёмка на устройствах открыта. Продакшен без изменений.
 
 ### Предыдущие проверки
