@@ -29,6 +29,8 @@
 
 ## Текущее состояние
 
+27.12.2026. Стенд 2c1d708, [Deploy staging 52108376953](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52108376953) успешен. /today, /matrix и /api/health ответили HTTP 200. В index-B7JRGAlW.js подтверждены четыре фона Помодоро, в index-ZYpdHxF7.css — стили анимации и паузы. Плавность на устройствах не проверена. Продакшен acbde1f без изменений.
+
 27.12.2026. Стенд b0974a2, [Deploy staging 52100017903](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52100017903) успешен. /today, /matrix и /api/health вернули HTTP 200. В загруженном index-bUUPfVCQ.css подтверждены три колонки нижней сетки. Визуальная проверка на ПК открыта. Продакшен acbde1f без изменений.
 
 
