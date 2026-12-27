@@ -29,6 +29,8 @@
 
 ## Текущее состояние
 
+27.12.2026. Матрица с виджетом, Помодоро и мобильные окна выпущены. [Стенд 816c51e](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52131604904) и [прод 8a2897a](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52132435034) успешно прошли проверки и выкладку. На обоих сайтах /api/health, /sleep, /today и /matrix вернули 200, совпадает index-Ch9RE-So.css с правилами видимой области и вложенных окон. Проверены маркеры фонов и смещений в JS. На телефоне поведение ещё не проверено. Сервер и схема не менялись.
+
 27.12.2026. Стенд eaad229, [Deploy staging 52109843844](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52109843844) успешен. /today, /matrix, /api/health вернули HTTP 200. Новая фаза подтверждена в index-zJHqS1Ii.js и index-eqDVfYd1.css. Визуальная проверка на устройствах открыта. Продакшен acbde1f без изменений.
 
 27.12.2026. Стенд 2c1d708, [Deploy staging 52108376953](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52108376953) успешен. /today, /matrix и /api/health ответили HTTP 200. В index-B7JRGAlW.js подтверждены четыре фона Помодоро, в index-ZYpdHxF7.css — стили анимации и паузы. Плавность на устройствах не проверена. Продакшен acbde1f без изменений.
