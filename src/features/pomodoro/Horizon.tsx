@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from "react"
+import { type CSSProperties, memo, useEffect, useState } from "react"
 import { Sparkles, Waves, Wind, CircleDot } from "lucide-react"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/shared/ui/select"
@@ -50,6 +50,8 @@ type SceneProps = { scene: Scene; paused: boolean; done: boolean }
 
 export const Horizon = memo(function Horizon({ scene, paused, done }: SceneProps) {
   const { t } = useLanguage()
+  // The scene key changes only on selection, never on a clock tick or tap.
+  const [phase] = useState(() => -2 * Math.random())
   const [hidden, setHidden] = useState(() => document.hidden)
   const [tap, setTap] = useState({ id: 0, x: 0, y: 0 })
   useEffect(() => {
@@ -62,6 +64,7 @@ export const Horizon = memo(function Horizon({ scene, paused, done }: SceneProps
       type="button"
       aria-label={t("pomo.tap")}
       className={styles.sky}
+      style={{ "--scene-phase": phase } as CSSProperties}
       data-scene={scene}
       data-paused={paused || hidden}
       data-done={done}
@@ -82,9 +85,11 @@ export const Horizon = memo(function Horizon({ scene, paused, done }: SceneProps
             </>
           ) : (
             <g fill="none" stroke="currentColor" strokeWidth="1.25">
-              {Array.from({ length: 18 }, (_, i) => (
-                <path key={i} d={`M-60 ${14 + i * 7} C70 ${150 - i * 7} 240 ${i * 9} 420 ${143 - i * 7}`} />
-              ))}
+              {Array.from({ length: 18 }, (_, i) => {
+                const y = 3 + i * 9
+                const bend = 36 + i * 1.5
+                return <path key={i} d={`M-60 ${y} c80 ${bend} 160 ${-bend} 240 0 s160 ${-bend} 240 0`} />
+              })}
             </g>
           )}
         </svg>

@@ -183,12 +183,16 @@ it("changes the backdrop without issuing timer commands and freezes on pause", a
   await click("Animate background")
   const panel = screen.getByRole("button", { name: "Animate background" })
   expect(panel.getAttribute("data-scene")).toBe("flow")
+  const phase = panel.style.getPropertyValue("--scene-phase")
+  expect(parseFloat(phase)).toBeGreaterThan(-2)
+  expect(parseFloat(phase)).toBeLessThanOrEqual(0)
   expect(panel.querySelector("i")).toBeTruthy()
   expect(commands).toHaveLength(1)
   await click("Pause")
   expect(panel.getAttribute("data-paused")).toBe("true")
   await click("Resume")
   expect(panel.getAttribute("data-paused")).toBe("false")
+  expect(panel.style.getPropertyValue("--scene-phase")).toBe(phase)
 })
 
 it("syncs commands without browser writes and plays distinct cues", async () => {
