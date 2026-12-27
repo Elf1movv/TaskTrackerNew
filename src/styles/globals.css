@@ -1,13 +1,54 @@
-
-/* Form-specific dvh limits must also fit the area above the keyboard. */
+/* All mobile layers use the same visible rectangle, including portalled pickers. */
 @media (max-width: 767px), (pointer: coarse) {
-  [data-slot="alert-dialog-content"] { overflow-y: auto; }
-  [data-slot="dialog-content"],
-  [data-slot="alert-dialog-content"],
-  [data-slot="sheet-content"][data-sheet-side="center"] {
-    top: calc(var(--vv-top, 0px) + var(--vv-height, 100dvh) / 2);
-    max-height: min(90dvh, calc(var(--vv-height, 100dvh) - 1rem));
+  :root {
+    --layer-top: calc(var(--vv-top, 0px) + var(--vv-height, 100dvh) / 2);
+    --layer-left: calc(var(--vv-left, 0px) + var(--vv-width, 100vw) / 2);
+    --layer-height: max(0px, calc(var(--vv-height, 100dvh) - 1.5rem));
+    --layer-width: max(0px, calc(var(--vv-width, 100vw) - 1.5rem));
+  }
+
+  :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"],
+      [data-slot="sheet-content"], [data-slot="onboarding-dialog"]) {
+    inset: var(--layer-top) auto auto var(--layer-left);
+    translate: -50% -50%;
+    margin: 0;
+    max-height: min(90dvh, var(--layer-height));
+    max-width: min(32rem, var(--layer-width));
     overscroll-behavior: contain;
-    scroll-padding-block: 0.75rem;
+    scroll-padding-block: .75rem;
+  }
+  :is([data-slot="alert-dialog-content"], [data-slot="sheet-content"], [data-slot="onboarding-dialog"]) {
+    overflow-y: auto;
+  }
+  :is([data-slot="sheet-content"], [data-slot="onboarding-dialog"]) {
+    width: var(--layer-width);
+    border-radius: 1.25rem;
+  }
+
+  /* Radix writes fixed coordinates and transform inline to the Popper wrapper.
+     Leave tooltips and other non-interactive overlays anchored. */
+  [data-radix-popper-content-wrapper]:has(> :is([data-slot="popover-content"], [data-slot="select-content"])) {
+    top: var(--layer-top) !important;
+    left: var(--layer-left) !important;
+    transform: translate(-50%, -50%) !important;
+    min-width: 0 !important;
+    width: max-content;
+    max-width: var(--layer-width);
+  }
+  :is([data-slot="popover-content"], [data-slot="select-content"]) {
+    max-height: var(--layer-height);
+    max-width: var(--layer-width);
+    min-width: min(8rem, var(--layer-width));
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: .75rem;
+    translate: none;
+  }
+  [data-slot="select-content"] [data-radix-select-viewport] {
+    min-width: 0;
+    height: auto;
+  }
+  :is([role="dialog"], [role="alertdialog"]) :is(input, textarea, select) {
+    font-size: max(16px, 1rem);
   }
 }

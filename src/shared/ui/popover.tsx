@@ -31,6 +31,12 @@ function PopoverContent({
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Content
         data-slot="popover-content"
+        onOpenAutoFocus={event => {
+          if (!window.matchMedia?.("(max-width: 767px), (pointer: coarse)").matches) return
+          if (!(event.target instanceof HTMLElement)) return
+          event.preventDefault()
+          event.target.focus({ preventScroll: true })
+        }}
         align={align}
         sideOffset={sideOffset}
         className={cn(

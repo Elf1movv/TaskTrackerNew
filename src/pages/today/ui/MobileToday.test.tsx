@@ -11,6 +11,7 @@ vi.mock("../connectors", () => ({ useTodayContext: () => ({ goals: [], ...state,
 vi.mock("@/widgets/goal-progress-summary", () => ({ GoalProgressSummary: () => null }))
 vi.mock("@/entities/habit", () => ({ useHabits: () => ({ habits: [] }), selectHabitsOnDay: () => [] }))
 vi.mock("@/entities/sleep", () => ({ useSleep: () => ({ showToday: false }) }))
+vi.mock("@/widgets/matrix-summary", () => ({ MatrixSummary: () => <span>Matrix content</span> }))
 vi.mock("@/entities/mood", () => ({ useMood: () => ({ showToday: false }) }))
 vi.mock("@/entities/note", () => ({ useNotes: () => ({}) }))
 vi.mock("@/entities/reminder", async original => ({
@@ -75,4 +76,19 @@ it("keeps reminders discoverable in a collapsed goals card", () => {
   fireEvent.click(card.querySelector("[data-today-collapse]")!)
   fireEvent.click(within(card).getByRole("button", { name: "Напоминания" }))
   expect(within(card).getByRole("button", { name: "Добавить напоминание" })).toBeTruthy()
+})
+
+it("appends Matrix to older layouts and remembers collapse without mounting its contents", () => {
+  localStorage.setItem("mytracker:today-layout:local", JSON.stringify({ order: ["habits", "notes", "focus"] }))
+  const view = () => render(<MemoryRouter><LanguageProvider><MobileToday /></LanguageProvider></MemoryRouter>)
+  const first = view()
+  const blocks = document.querySelectorAll("[data-today-block]")
+  const last = blocks[blocks.length - 1]
+  expect(last.getAttribute("data-today-block")).toBe("matrix")
+  expect(screen.getByText("Matrix content")).toBeTruthy()
+  fireEvent.click(last.querySelector("[data-today-collapse]")!)
+  expect(screen.queryByText("Matrix content")).toBeNull()
+  first.unmount()
+  view()
+  expect(screen.queryByText("Matrix content")).toBeNull()
 })

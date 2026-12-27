@@ -9,7 +9,7 @@ import { Input } from "@/shared/ui/input"
 import { Checkbox } from "@/shared/ui/checkbox"
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/shared/ui/dialog"
 import { key, kinds, type Kind, type Entry } from "@/entities/matrix"
-import { labels, type Card } from "../lib/catalog"
+import { labels, type Card } from "@/widgets/matrix-summary"
 import { Details } from "./Details"
 import styles from "./matrix.module.css"
 
@@ -147,7 +147,7 @@ export function Placement({ request, cards, entries, busy, unavailable, error, c
               key={q}
               variant="outline"
               aria-pressed={to === q}
-              data-zone={q}
+              data-matrix-zone={q}
               className={styles.choice}
               onClick={() => setTo(q)}
             >

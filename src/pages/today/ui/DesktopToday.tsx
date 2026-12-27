@@ -1,3 +1,4 @@
+import { MatrixSummary } from "@/widgets/matrix-summary"
 import { useMemo, useState, type ReactNode } from "react"
 import { useSleep } from "@/entities/sleep"
 import { useMood } from "@/entities/mood"
@@ -48,7 +49,7 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
   )
   const descriptionOpen = draftOrder !== null || layout.descriptionOpen
   const { boardRef, pageSize } = useNotebookCapacity(descriptionOpen, order)
-  const isTracker = (block: DesktopTodayBlock) => block === "habits" || block === "sleep" || block === "mood"
+  const isTracker = (block: DesktopTodayBlock) => block === "habits" || block === "sleep" || block === "mood" || block === "matrix"
   const summaryOrder = order.filter(block => !isTracker(block))
   const trackers = order.filter(isTracker)
   const top = descriptionOpen ? order.slice(0, 3) : summaryOrder
@@ -56,6 +57,7 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
   const lower = descriptionOpen ? order.slice(3) : trackers.slice(leading.length)
 
   const titles = {
+    matrix: t("nav.matrix"),
     mood: t("nav.mood"),
     sleep: t("nav.sleep"),
     notes: t("notes.title"),
@@ -91,6 +93,7 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
   }
 
   const blocks = {
+    matrix: <MatrixSummary desktop />,
     mood: <TodayMood mood={mood} desktop />,
     sleep: <TodaySleep sleep={sleep} desktop />,
     notes: (

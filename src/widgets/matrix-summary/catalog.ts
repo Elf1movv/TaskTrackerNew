@@ -2,7 +2,7 @@ import { subgoalFraction, type Goal } from "@/entities/goal"
 import type { Task } from "@/entities/task"
 import type { PomodoroTarget } from "@/features/pomodoro"
 
-import { key, type Ref } from "@/entities/matrix"
+import { key, type Entry, type Ref } from "@/entities/matrix"
 export type Card = Ref & {
   title: string
   completed: boolean
@@ -74,4 +74,13 @@ export function labels(ru: boolean) {
       ? { task: "Задача", goal: "Цель", subgoal: "Подцель", milestone: "Этап" }
       : { task: "Task", goal: "Goal", subgoal: "Subgoal", milestone: "Step" },
   }
+}
+
+export function groupCards(cards: Card[], entries: Map<string, Entry>, includeCompleted = false) {
+  const groups: Card[][] = [[], [], [], [], []]
+  for (const card of cards) {
+    const entry = entries.get(key(card))
+    if (entry && (!card.completed || includeCompleted)) groups[entry.zone].push(card)
+  }
+  return groups
 }

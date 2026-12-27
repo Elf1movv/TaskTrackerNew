@@ -1,7 +1,9 @@
+import { MatrixSummary } from "@/widgets/matrix-summary"
 import { useId, useState, type ReactNode } from "react"
 import {
   Bell,
   ChevronDown,
+  LayoutGrid,
   Moon,
   Plus,
   Repeat,
@@ -141,7 +143,7 @@ export function MobileToday({
   const [defaultMode, setDefaultMode] = useState<TodayFocusMode>()
   if (!defaultMode && remindersLoaded && reminderCount > 0) setDefaultMode("reminders")
   const mode = layout.focusMode ?? defaultMode ?? "goals"
-  const firstOpen = visible.find(block => block !== "sleep" && block !== "mood" && isOpen(block))
+  const firstOpen = visible.find(block => block !== "sleep" && block !== "mood" && block !== "matrix" && isOpen(block))
   const addKind =
     firstOpen === "notes"
       ? "note"
@@ -224,6 +226,7 @@ export function MobileToday({
 
   const done = habits.filter(habit => hasCompletion(habit, today)).length
   const titles = {
+    matrix: t("nav.matrix"),
     mood: t("nav.mood"),
     sleep: t("nav.sleep"),
     notes: t("notes.title"),
@@ -237,6 +240,7 @@ export function MobileToday({
     focus: mode === "goals" ? Target : Bell,
     habits: Repeat,
     sleep: Moon,
+    matrix: LayoutGrid,
     mood: Smile,
   }
   return (
@@ -284,7 +288,9 @@ export function MobileToday({
             } : undefined}
             onToggle={() => toggleBlock(block)}
           >
-            {block === "mood" ? (
+            {block === "matrix" ? (
+              isOpen(block) && <MatrixSummary />
+            ) : block === "mood" ? (
               <TodayMood mood={mood} />
             ) : block === "sleep" ? (
               <TodaySleep sleep={sleep} />

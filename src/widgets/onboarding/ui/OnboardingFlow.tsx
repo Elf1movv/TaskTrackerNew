@@ -57,6 +57,7 @@ export function OnboardingFlow({ ob }: { ob: OnboardingController }) {
                 />
               </DialogPrimitive.Overlay>
               <DialogPrimitive.Content
+                data-slot="onboarding-dialog"
                 asChild
                 forceMount
                 aria-describedby={undefined}

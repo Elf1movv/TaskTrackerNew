@@ -1,4 +1,4 @@
-export const desktopTodayBlocks = ["notes", "reminders", "goals", "habits", "sleep", "mood"] as const
+export const desktopTodayBlocks = ["notes", "reminders", "goals", "habits", "sleep", "mood", "matrix"] as const
 export type DesktopTodayBlock = (typeof desktopTodayBlocks)[number]
 
 export interface DesktopTodayLayout {
