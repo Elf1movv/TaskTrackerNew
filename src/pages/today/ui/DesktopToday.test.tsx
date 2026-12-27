@@ -36,7 +36,8 @@ it.each([true, false])(
     const move = (id: string, slot: number) =>
       fireEvent.change(card(id).querySelector("select")!, { target: { value: String(slot) } })
     const first = show()
-    expect(card("sleep").parentElement).toBe(card("mood").parentElement)
+    expect(card("sleep").nextElementSibling).toBe(card("mood"))
+    expect(card("mood").nextElementSibling).toBe(card("matrix"))
     arrange()
     expect(document.querySelectorAll("[data-today-drag-handle]")).toHaveLength(7)
     move("matrix", 1)
