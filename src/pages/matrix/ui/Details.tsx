@@ -5,7 +5,7 @@ import { useLanguage } from "@/shared/lib/i18n"
 import { labels, type Card } from "../lib/catalog"
 
 const icons = { task: SquareCheckBig, goal: Target, subgoal: Flag, milestone: Milestone }
-export function Details({ card }: { card: Card }) {
+export function Details({ card, large }: { card: Card; large?: boolean }) {
   const { language, t } = useLanguage()
   const ru = language === "ru"
   const Icon = icons[card.kind]
@@ -18,7 +18,9 @@ export function Details({ card }: { card: Card }) {
         {card.completed && <span>· {ru ? "Выполнено" : "Completed"}</span>}
         {progress !== undefined && <span className="ml-auto">{progress}%</span>}
       </span>
-      <span className="text-sm font-semibold">{card.title}</span>
+      <span className={large ? "text-2xl font-bold tracking-tight md:text-3xl" : "text-sm font-semibold"}>
+        {card.title}
+      </span>
       {card.parent && <span className="text-xs text-muted-foreground">{card.parent}</span>}
       {task && (
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">

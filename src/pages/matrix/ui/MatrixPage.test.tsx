@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { MemoryRouter } from "react-router"
+import { MemoryRouter, useLocation } from "react-router"
+import { openPomodoro } from "@/features/pomodoro"
 import { MatrixPage } from "./MatrixPage"
 const state = vi.hoisted(() => ({ mobile: false, write: vi.fn(async () => true) }))
 vi.mock("@/shared/lib/i18n", () => ({ useLanguage: () => ({ language: "ru", t: (x: string) => x }) }))
@@ -67,19 +68,22 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
 })
+function Path() {
+  const loc = useLocation()
+  return <output>{loc.pathname + loc.search}</output>
+}
 function page(source?: object) {
   render(
     <MemoryRouter initialEntries={[{ pathname: "/matrix", state: source }]}>
       <MatrixPage />
+      <Path />
     </MemoryRouter>,
   )
 }
 it("keeps all four placement options and removes only the reference on mobile", async () => {
   state.mobile = true
   page()
-  expect(screen.queryByText("План поездки")).toBeNull()
-  fireEvent.click(screen.getByRole("button", { name: /Запланировать/ }))
-  fireEvent.click(screen.getByText("План поездки"))
+  fireEvent.click(screen.getByRole("button", { name: "Переместить · План поездки" }))
   const dialog = within(screen.getByRole("dialog"))
   expect(dialog.getByText("Сделать сейчас")).toBeTruthy()
   fireEvent.click(dialog.getByText("Убрать из матрицы"))
@@ -115,4 +119,85 @@ it("preselects the goal from navigation without saving automatically", () => {
     items: [{ kind: "goal", id: "g", version: null }],
     zone: 0,
   })
+})
+
+it("opens the original without moving it or entering focus", () => {
+  page()
+  fireEvent.click(screen.getByText("План поездки"))
+  expect(screen.getByText("/tasks?task=t")).toBeTruthy()
+  expect(state.write).not.toHaveBeenCalled()
+})
+it("separates panel focus, timer and folded inbox on touch layouts", () => {
+  state.mobile = true
+  page()
+  const inbox = () => screen.getByRole("button", { name: /^Не распределено/ })
+  fireEvent.click(inbox())
+  fireEvent.click(screen.getByRole("button", { name: /^Запланировать/ }))
+  expect(screen.getByText("В фокусе")).toBeTruthy()
+  expect(screen.getAllByText("План поездки")).toHaveLength(2)
+  fireEvent.click(screen.getAllByRole("button", { name: "Pomodoro · План поездки" })[0])
+  expect(openPomodoro).toHaveBeenCalledWith({ section: "tasks", itemId: "t" })
+  fireEvent.click(screen.getByRole("button", { name: /^Делегировать/ }))
+  expect(screen.queryByText("План поездки")).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: "К квадрантам" }))
+  expect(inbox().getAttribute("aria-expanded")).toBe("false")
+  expect(state.write).not.toHaveBeenCalled()
+})
+it.each(["touch", "mouse"])("moves using %s and cancels without writing", kind => {
+  page()
+  const row = screen.getByText("План поездки").closest<HTMLElement>("[data-matrix-row]")!
+  const target = row.querySelector<HTMLElement>(kind === "touch" ? "[data-handle]" : "[data-body]")!
+  const dest = document.querySelector('[data-matrix-drop="2"]')
+  const hit = Object.getOwnPropertyDescriptor(document, "elementFromPoint")
+  Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => dest })
+  target.setPointerCapture = vi.fn()
+
+  function pointer(type: string, x: number) {
+    const ev = new MouseEvent(type, { bubbles: true, clientX: x })
+    Object.assign(ev, { pointerId: 1, isPrimary: true, pointerType: kind })
+    fireEvent(target, ev)
+  }
+  try {
+    pointer("pointerdown", 10)
+    pointer("pointermove", 51)
+    pointer("pointercancel", 51)
+    expect(state.write).not.toHaveBeenCalled()
+    pointer("pointerdown", 10)
+    pointer("pointermove", 51)
+    pointer("pointerup", 51)
+    expect(state.write).toHaveBeenCalledWith("PUT", "", {
+      items: [{ kind: "task", id: "t", version: "v" }],
+      zone: 2,
+    })
+  } finally {
+    if (hit) Object.defineProperty(document, "elementFromPoint", hit)
+    else Reflect.deleteProperty(document, "elementFromPoint")
+  }
+})
+
+it("animates the quadrant and task independently and respects reduced motion", () => {
+  page()
+  const label = screen.getByText("План поездки")
+  const row = label.closest<HTMLElement>("[data-matrix-row]")!
+  const panel = row.closest<HTMLElement>("[data-zone]")!
+  const bounds = () => ({ left: 0, top: 0, width: 200, height: 100 }) as DOMRect
+  row.getBoundingClientRect = bounds
+  panel.getBoundingClientRect = bounds
+  const hover = (el: Element, x: number) => {
+    const ev = new MouseEvent("pointermove", { bubbles: true, clientX: x, clientY: 50 })
+    Object.assign(ev, { pointerType: "mouse" })
+    fireEvent(el, ev)
+  }
+  vi.stubGlobal("matchMedia", () => ({ matches: false }))
+  hover(panel, 10)
+  expect(panel.dataset.light).toBe("true")
+  expect(row.dataset.light).toBeUndefined()
+  const angle = panel.style.getPropertyValue("--angle")
+  hover(label, 190)
+  expect(panel.style.getPropertyValue("--angle")).not.toBe(angle)
+  expect(row.dataset.light).toBe("true")
+  vi.stubGlobal("matchMedia", () => ({ matches: true }))
+  hover(label, 70)
+  expect(panel.dataset.light).toBeUndefined()
+  expect(row.dataset.light).toBeUndefined()
 })

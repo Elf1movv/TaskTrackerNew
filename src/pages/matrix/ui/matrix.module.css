@@ -1,112 +1,304 @@
-.grid {
-  display: grid;
-  grid-template-columns: 24px repeat(2, minmax(0, 1fr));
-  gap: 12px;
+:is(.zone, .mini, .hero, .choice)[data-zone="0"] {
+  --tone: #982332;
+  --wash: #ff9388;
+  --night: #ff9d90;
 }
-.grid > span {
-  place-self: center;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--muted-foreground);
-  text-align: center;
+:is(.zone, .mini, .hero, .choice)[data-zone="1"] {
+  --tone: #005d49;
+  --wash: #43e6b3;
+  --night: #76dbbf;
 }
-.axis {
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
+:is(.zone, .mini, .hero, .choice)[data-zone="2"] {
+  --tone: #754000;
+  --wash: #ffbd3c;
+  --night: #f4c679;
 }
-:is(.zone, .mini, .choice)[data-zone="0"] {
-  --tone: var(--destructive);
+:is(.zone, .mini, .hero, .choice)[data-zone="3"] {
+  --tone: #4c30a4;
+  --wash: #ad97ff;
+  --night: #b5abfc;
 }
-:is(.zone, .mini, .choice)[data-zone="1"] {
-  --tone: var(--success);
-}
-:is(.zone, .mini, .choice)[data-zone="2"] {
-  --tone: var(--warning);
-}
-:is(.zone, .mini, .choice)[data-zone="3"] {
+:is(.zone, .mini, .hero, .choice)[data-zone="4"] {
   --tone: var(--primary);
-}
-:is(.zone, .mini, .choice)[data-zone="4"] {
-  --tone: var(--muted-foreground);
+  --wash: var(--primary);
+  --night: var(--primary);
 }
 .zone,
 .mini,
+.hero,
 .choice {
+  --left: 38%;
+  --right: 12%;
+  --peak: 58%;
   min-width: 0;
   height: auto;
-  border-radius: 1rem;
-  border: 1px solid color-mix(in srgb, var(--tone) 22%, transparent);
-  background: color-mix(in srgb, var(--tone) 8%, var(--card));
-  padding: 12px;
+  border-radius: 18px;
+  padding: 14px;
   white-space: normal;
+  border: 1px solid color-mix(in srgb, var(--wash) 72%, var(--tone));
+  background: linear-gradient(
+    112deg,
+    color-mix(in srgb, var(--wash) var(--left), var(--card)),
+    color-mix(in srgb, var(--wash) var(--right), var(--card))
+  );
 }
-.dot {
-  width: 9px;
-  height: 9px;
-  flex-shrink: 0;
-  border-radius: 100%;
-  background: var(--tone);
+:global(.dark) :is(.zone, .mini, .hero, .choice) {
+  --tone: var(--night);
+  --wash: var(--night);
+  --left: 15%;
+  --right: 3%;
+  --peak: 34%;
+  border-color: color-mix(in srgb, var(--tone) 24%, transparent);
 }
-.zone[data-over="true"],
-.mini[aria-pressed="true"],
-.choice[aria-pressed="true"] {
-  border-color: var(--tone);
-  box-shadow: inset 0 0 0 1px var(--tone);
-  background: color-mix(in srgb, var(--tone) 14%, var(--card));
+.zone[data-interactive="true"] {
+  cursor: pointer;
 }
-.choice,
-.mini {
-  padding: 10px;
+.zone[data-zone="4"] {
+  background: var(--card);
+  border-color: var(--card-border);
+  padding-block: 8px;
+  --peak: 12%;
+}
+.heading,
+.mini,
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 700;
+  color: var(--tone);
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
   justify-content: flex-start;
+}
+.heading {
+  padding: 0 !important;
+  height: auto;
+  min-height: 40px;
+}
+.heading:hover,
+.mini:hover,
+.choice:hover {
+  color: var(--tone);
+  background-color: transparent;
+}
+.heading svg,
+.mini svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.count {
+  font-size: 13px;
+  border-radius: 9px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--card) 60%, transparent);
+}
+.mini .count {
+  margin-left: auto;
+  font-size: 17px;
+}
+.mini,
+.choice {
+  min-height: 50px;
+  border-radius: 13px;
+  padding: 10px;
   gap: 6px;
-  min-height: 48px;
 }
 .choice:last-child {
   grid-column: 1/-1;
 }
-.mini {
-  width: 100%;
-  flex-wrap: wrap;
+.dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--tone);
+  flex-shrink: 0;
 }
-.grid .mini {
-  flex-direction: column;
-  justify-content: center;
-  min-height: 92px;
+.mini[aria-pressed="true"],
+.choice[aria-pressed="true"] {
+  --left: 55%;
+  --right: 25%;
+  box-shadow: inset 0 0 0 1.5px var(--tone);
 }
-.grid .mini > span {
-  text-align: center;
+:global(.dark) :is(.mini, .choice)[aria-pressed="true"] {
+  --left: 26%;
+  --right: 6%;
+}
+.hero {
+  padding: clamp(16px, 3vw, 34px);
+  display: grid;
+  gap: 22px;
+  grid-template-columns: minmax(0, 1fr);
+  background: radial-gradient(
+    ellipse at 98% 5%,
+    color-mix(in srgb, var(--wash) var(--peak), var(--card)),
+    var(--card)
+  );
 }
 .card {
-  height: auto;
-  min-width: 0;
-  width: 100%;
-  padding: 12px;
-  white-space: normal;
-  border-radius: 12px;
   background: var(--card);
-  border-color: var(--card-border);
+  border-radius: 13px;
+  border: 1px solid var(--card-border);
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  cursor: default;
+  user-select: none;
   box-shadow: var(--shadow-card);
 }
-@media (pointer: fine) {
-  .card[draggable="true"] {
-    cursor: grab;
-  }
+.card[data-selected="true"] {
+  border-color: var(--tone);
+}
+.card .body {
+  height: auto;
+  min-width: 0;
+  flex: 1;
+  padding: 11px 3px;
+  white-space: normal;
+}
+.card .body:hover {
+  background: transparent;
+}
+.card button:not(.body) {
+  min-height: 40px;
+  color: var(--tone);
+}
+.handle {
+  touch-action: none;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  cursor: grab;
+  color: var(--muted-foreground);
+}
+.preview {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 101;
+  pointer-events: none;
+}
+.preview span {
+  position: absolute;
+  bottom: 15px;
+  left: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 70vw;
+  padding: 9px 14px;
+  border: 1px solid var(--primary);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--foreground);
+}
+.dock {
+  position: fixed;
+  z-index: 100;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(96vw, 460px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  background: var(--background);
+  padding: 10px;
+  border-radius: 18px;
+  box-shadow: 0 5px 28px #0003;
+}
+.dock .choice {
+  justify-content: center;
+  text-align: center;
+}
+:is(.zone, .mini, .choice, .hero)[data-over="true"] {
+  outline: 3px solid var(--tone);
+  outline-offset: -3px;
 }
 @media (max-width: 767px) {
-  .grid {
-    grid-template-columns: 16px repeat(2, minmax(0, 1fr));
-    gap: 7px;
+  .zone {
+    padding: 9px;
   }
-  .grid > span {
-    font-size: 0.75rem;
-  }
+  .mini,
   .choice {
+    font-size: 13px;
     padding: 8px;
-    font-size: 0.8125rem;
+  }
+  .mini svg {
+    display: none;
+  }
+  .mini .count {
+    padding: 3px;
+    font-size: 14px;
+  }
+  .handle {
+    flex-basis: 26px;
+  }
+  .card button:not(.body) {
+    width: 34px;
+  }
+  .heading {
+    font-size: 14px;
+    gap: 5px;
   }
 }
 @media (max-width: 410px) {
-  .choice {
+  .choice:not(:where(.dock *)) {
     grid-column: 1/-1;
+  }
+}
+@property --matrix-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 112deg;
+}
+@property --matrix-center {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 50%;
+}
+@media (prefers-reduced-motion: no-preference) and (any-hover: hover) {
+  :is(.zone, .mini, .hero, .card) {
+    position: relative;
+    isolation: isolate;
+  }
+  :is(.zone, .mini, .hero, .card)::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    z-index: -1;
+    --matrix-angle: var(--angle, 112deg);
+    --matrix-center: var(--center, 50%);
+    background: linear-gradient(
+      var(--matrix-angle),
+      transparent -15%,
+      var(--wash) var(--matrix-center),
+      transparent 115%
+    );
+    opacity: 0;
+    transition:
+      opacity 0.28s ease-out,
+      --matrix-angle 0.14s ease-out,
+      --matrix-center 0.14s ease-out;
+  }
+  :is(.zone, .mini, .hero, .card)[data-light="true"]::before {
+    opacity: 0.34;
+  }
+  .card[data-light="true"]::before {
+    opacity: 0.26;
+  }
+  :global(.dark) :is(.zone, .mini, .hero, .card)[data-light="true"]::before {
+    opacity: 0.22;
+  }
+  :global(.dark) .card[data-light="true"]::before {
+    opacity: 0.16;
   }
 }
