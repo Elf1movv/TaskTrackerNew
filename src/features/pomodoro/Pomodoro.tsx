@@ -2,7 +2,9 @@ import { useEffect, useState, useRef } from "react"
 import { Pause, Play, Volume2, VolumeX, Settings2, Plus, RotateCw } from "lucide-react"
 import { openRequest } from "./model/openPomodoro"
 import { InfoPopover } from "@/shared/ui/offline-info"
-import { Horizon, RollingTime } from "./Horizon"
+import { Horizon, RollingTime, ScenePicker } from "./Horizon"
+import { useScene } from "./useScene"
+import styles from "./Horizon.module.css"
 import { LinkPicker } from "./LinkPicker"
 import { useTargets } from "./useTargets"
 import { useLanguage } from "@/shared/lib/i18n"
@@ -65,6 +67,7 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
   const state = snapshot?.state
   const timer = state?.timer
   const sound = state?.sound ?? true
+  const background = useScene()
   const [open, setOpen] = useState(false)
   const [stats, setStats] = useState(false)
   const [editor, setEditor] = useState<{ source: Scenario; editing: boolean } | null>(null)
@@ -294,6 +297,7 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
                 <div
                   key={stats ? "stats" : "timer"}
                   className={
+                    (stats ? "" : timer?.rest ? styles.rest + " " : styles.focus + " ") +
                     "flex min-h-0 flex-1 flex-col gap-2.5 overflow-x-hidden overflow-y-auto px-1 py-1 [&>*]:shrink-0 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200 " +
                     (stats ? "motion-safe:slide-in-from-right-2" : "motion-safe:slide-in-from-left-2")
                   }
@@ -305,13 +309,14 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
                       {!timer ? (
                         <div className="grid gap-1.5">
                           <span className="text-sm font-bold">{t("pomo.profile")}</span>
-                          <div className="flex min-w-0 items-center gap-2">
+                          <div className="flex min-w-0 items-center gap-1.5">
                             <TimerSelect
                               label={t("pomo.profile")}
                               value={scenario.id}
                               onChange={setChoice}
                               options={scenarios.map(s => ({ id: s.id, title: scenarioName(s, language) }))}
                             />
+                            <ScenePicker {...background} />
                             <Button
                               size="icon"
                               variant="outline"
@@ -336,19 +341,23 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
                           </div>
                         </div>
                       ) : (
-                        <p className="truncate text-center text-sm font-bold">
-                          {scenarioName(scenario, language)}
-                        </p>
+                        <div className="flex min-w-0 items-center gap-2">
+                          <p className="flex-1 truncate text-center text-sm font-bold">
+                            {scenarioName(scenario, language)}
+                          </p>
+                          <ScenePicker {...background} />
+                        </div>
                       )}
                       <div className="relative grid place-items-center py-1">
                         <Horizon
-                          key={timer?.id}
-                          progress={timer ? 1 - remaining / timer.planned : 0}
+                          key={background.scene}
+                          scene={background.scene}
                           paused={!!timer && !running}
+                          done={!!done}
                         />
                         <div
                           className={
-                            "relative mx-auto grid rounded-full bg-card place-content-center text-center " +
+                            "pointer-events-none relative mx-auto grid rounded-full bg-card place-content-center text-center " +
                             (linked && !timer ? "size-[136px]" : "size-[158px]")
                           }
                         >
@@ -371,7 +380,7 @@ export function Pomodoro({ userId, path }: { userId: string; path: string }) {
                               strokeDashoffset={timer ? 100 * (1 - remaining / timer.planned) : 0}
                             />
                           </svg>
-                          <strong className="text-4xl font-bold tracking-tight tabular-nums">
+                          <strong className="text-4xl font-bold tracking-tight tabular-nums text-primary">
                             <RollingTime clock={clock} />
                           </strong>
                           <span role="status" className="mx-auto max-w-32 text-xs text-muted-foreground">

@@ -905,7 +905,7 @@ Gotchas:
 
 ## Помодоро (18.12.2026)
 
-27.12.2026. Horizon и RollingTime используют уже рассчитанный остаток интервала. Положение светила зависит от доли прошедшего времени, цифры и волны анимируются в CSS с учётом prefers-reduced-motion. Новых часов, хранилищ и серверных команд нет.
+27.12.2026. RollingTime использует исходный отсчёт. Horizon отделён через memo, в DOM присутствует только выбранный фон. CSS анимирует transform и opacity, учитывает prefers-reduced-motion и видимость вкладки. Новых часов и запросов нет. useScene хранит только имя фона под ключом mytracker-pomodoro-background в localStorage устройства. При запрете записи выбор остаётся в памяти компонента.
 
 RootLayout монтирует Pomodoro с ключом пользователя. Миграция
 20261218110000_pomodoro добавляет PomodoroState (userId, version, data JSONB)
