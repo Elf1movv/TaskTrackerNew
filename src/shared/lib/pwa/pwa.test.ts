@@ -71,8 +71,39 @@ describe("usePwaInstall — Android browsers that can't install (2026-11-15)", (
   })
 })
 
+it("reveals the input inside the top dialog without scrolling its parent", () => {
+  vi.useFakeTimers()
+  const viewport = Object.assign(new EventTarget(), { height: 300, offsetTop: 40, width: 375, offsetLeft: 0 })
+  vi.stubGlobal("visualViewport", viewport)
+  vi.stubGlobal("matchMedia", () => ({ matches: true }))
+  const outer = document.createElement("main")
+  const layer = document.createElement("div")
+  layer.setAttribute("role", "dialog")
+  layer.style.overflowY = "auto"
+  Object.defineProperties(layer, { scrollHeight: { value: 500 }, clientHeight: { value: 250 } })
+  layer.getBoundingClientRect = () => new DOMRect(10, 60, 300, 250)
+  const input = document.createElement("input")
+  input.getBoundingClientRect = () => new DOMRect(25, 300, 100, 40)
+  layer.append(input)
+  outer.append(layer)
+  document.body.append(outer)
+  try {
+    initPwa()
+    input.focus()
+    viewport.dispatchEvent(new Event("resize"))
+    vi.advanceTimersByTime(400)
+    expect(layer.scrollTop).toBe(42)
+    expect(outer.scrollTop).toBe(0)
+  } finally {
+    outer.remove()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    for (const key of ["height", "width", "top", "left"]) document.documentElement.style.removeProperty("--vv-" + key)
+  }
+})
+
 it("updates the visible form area on keyboard resize, pan and initial focus", () => {
-  const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0 })
+  const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0, width: 390, offsetLeft: 0 })
   const style = document.documentElement.style
   vi.stubGlobal("visualViewport", viewport)
   try {
@@ -82,9 +113,13 @@ it("updates the visible form area on keyboard resize, pan and initial focus", ()
     document.dispatchEvent(new Event("focusin"))
     expect(style.getPropertyValue("--vv-height")).toBe("340px")
     expect(style.getPropertyValue("--vv-top")).toBe("90px")
+    viewport.width = 320
+    viewport.offsetLeft = 32
     viewport.offsetTop = 110
     viewport.dispatchEvent(new Event("scroll"))
     expect(style.getPropertyValue("--vv-top")).toBe("110px")
+    expect(style.getPropertyValue("--vv-width")).toBe("320px")
+    expect(style.getPropertyValue("--vv-left")).toBe("32px")
     viewport.height = 800
     viewport.dispatchEvent(new Event("resize"))
     expect(style.getPropertyValue("--vv-height")).toBe("800px")
@@ -92,5 +127,7 @@ it("updates the visible form area on keyboard resize, pan and initial focus", ()
     vi.unstubAllGlobals()
     style.removeProperty("--vv-height")
     style.removeProperty("--vv-top")
+    style.removeProperty("--vv-width")
+    style.removeProperty("--vv-left")
   }
 })

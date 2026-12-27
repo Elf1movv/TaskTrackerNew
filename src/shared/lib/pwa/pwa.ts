@@ -27,6 +27,8 @@ function trackVisibleViewport() {
     if (viewport.height <= 0) return
     style.setProperty("--vv-height", `${viewport.height}px`)
     style.setProperty("--vv-top", `${viewport.offsetTop}px`)
+    style.setProperty("--vv-width", `${viewport.width || window.innerWidth}px`)
+    style.setProperty("--vv-left", `${viewport.offsetLeft || 0}px`)
   }
   update()
   viewport.addEventListener("resize", update)
@@ -73,7 +75,20 @@ function keepFocusedFieldVisible() {
   const reveal = () => {
     const field = document.activeElement
     if (!(field instanceof HTMLElement) || !field.matches("input, textarea, [contenteditable='true']")) return
-    if (field.closest("[role='dialog'], [role='alertdialog']")) return
+    const dialog = field.closest("[role='dialog'], [role='alertdialog']")
+    if (dialog) {
+      // Only scroll inside the active layer, never the form behind a picker.
+      for (let box = field.parentElement; box && dialog.contains(box); box = box.parentElement) {
+        if (box.scrollHeight <= box.clientHeight || !/auto|scroll/.test(getComputedStyle(box).overflowY)) continue
+        const rect = box.getBoundingClientRect()
+        const delta = revealScrollDelta(field.getBoundingClientRect(), {
+          top: Math.max(rect.top, viewport.offsetTop),
+          bottom: Math.min(rect.bottom, viewport.offsetTop + viewport.height),
+        })
+        if (delta) box.scrollTop += delta
+      }
+      return
+    }
     const visible = { top: viewport.offsetTop + TOP_BAR_HEIGHT, bottom: viewport.offsetTop + viewport.height }
     const room = visible.bottom - visible.top - 24
     let box: HTMLElement = field
@@ -94,6 +109,7 @@ function keepFocusedFieldVisible() {
     timer = window.setTimeout(reveal, 250)
   }
   viewport.addEventListener("resize", schedule)
+  viewport.addEventListener("scroll", schedule)
   document.addEventListener("focusin", schedule)
 }
 
@@ -101,7 +117,7 @@ function keepFocusedFieldVisible() {
 // `beforeinstallprompt` early, often before any React component exists.
 export function initPwa() {
   trackVisibleViewport()
-  if (window.matchMedia?.("(pointer: coarse)").matches) keepFocusedFieldVisible()
+  if (window.matchMedia?.("(max-width: 767px), (pointer: coarse)").matches) keepFocusedFieldVisible()
   window.addEventListener("beforeinstallprompt", event => {
     // Keep the browser's own mini-bar from popping up at a random moment —
     // the install offer lives in settings.
