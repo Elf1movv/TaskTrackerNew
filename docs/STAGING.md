@@ -29,6 +29,8 @@
 
 ## Текущее состояние
 
+28.12.2026. [008eb39](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52230848627) выложен на стенд. Проверки, сборка и деплой успешны. HTTP 200 на /api/health, /tasks?preview=30, /goals и оба ресурса BoardPreview. При проверке выявлено несовпадение gallery28 в разметке и board-preview в CSS. Нужна повторная выкладка исправления.
+
 27.12.2026. Матрица с виджетом, Помодоро и мобильные окна выпущены. [Стенд 816c51e](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52131604904) и [прод 8a2897a](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52132435034) успешно прошли проверки и выкладку. На обоих сайтах /api/health, /sleep, /today и /matrix вернули 200, совпадает index-Ch9RE-So.css с правилами видимой области и вложенных окон. Проверены маркеры фонов и смещений в JS. На телефоне поведение ещё не проверено. Сервер и схема не менялись.
 
 27.12.2026. Стенд eaad229, [Deploy staging 52109843844](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52109843844) успешен. /today, /matrix, /api/health вернули HTTP 200. Новая фаза подтверждена в index-zJHqS1Ii.js и index-eqDVfYd1.css. Визуальная проверка на устройствах открыта. Продакшен acbde1f без изменений.

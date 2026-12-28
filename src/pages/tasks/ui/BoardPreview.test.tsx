@@ -9,6 +9,7 @@ it.each([320,360,390,430])("mirrors the first and last card at %i px",width=>{
  window.history.replaceState(null,"","/tasks?preview=30#goals-board")
  render(<BoardPreview exit={vi.fn()}/>)
  const rail=screen.getByRole("region",{name:"Доска целей"})
+ expect(rail.closest("#board-preview .g3")).not.toBeNull()
  const cards=Array.from(rail.children)
  expect(cards).toHaveLength(3)
  const card=width*.9,gap=12,stride=card+gap

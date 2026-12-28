@@ -777,7 +777,7 @@ export default function BoardPreview({ exit }: { exit: () => void }) {
     </>
   )
   return (
-    <div id="gallery28">
+    <div id="board-preview">
       <header>
         <small>Макет 30 · Демо-данные</small>
         <B variant="outline" onClick={exit}>
