@@ -1,3 +1,6 @@
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select"
+import { Button } from "@/shared/ui/button"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/shared/ui/dialog"
 import { useState } from "react"
 import { Link } from "react-router"
 import { CalendarDays, Target, Layers, ChevronRight, ArrowUpRight } from "lucide-react"
@@ -15,7 +18,7 @@ export function DayModes({ value, onChange }: { value: DayMode; onChange: (m: Da
   const ru = useLanguage().language === "ru"
   return (
     <div
-      className="mb-4 inline-flex max-w-full flex-wrap gap-1 rounded-lg bg-fill p-1"
+      className="mb-4 inline-flex max-w-full flex-wrap gap-1 rounded-lg border border-border bg-fill p-1"
       role="group"
       aria-label={ru ? "Вид дня" : "Day view"}
     >
@@ -24,7 +27,7 @@ export function DayModes({ value, onChange }: { value: DayMode; onChange: (m: Da
           key={m}
           aria-pressed={value === m}
           onClick={() => onChange(m)}
-          className="min-h-9 rounded-md px-2.5 text-xs font-semibold text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-card sm:px-4 sm:text-sm"
+          className="min-h-9 rounded-md px-2.5 text-xs font-semibold text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-card sm:px-3.5 sm:text-[13px]"
         >
           {(ru ? ["Обзор", "Фокус дня", "Таймлайн"] : ["Overview", "Daily focus", "Timeline"])[i]}
         </button>
@@ -96,6 +99,7 @@ export function DayTasks({ day, userId, focus }: { day: string; userId?: string;
       return ""
     }
   })
+  const [confirm, setConfirm] = useState<string | null>(null)
   const [open, setOpen] = useState<string[]>([])
   const rows = tasks.map(t => ({
     id: "t:" + t.id,
@@ -111,13 +115,6 @@ export function DayTasks({ day, userId, focus }: { day: string; userId?: string;
     const tree = goalTasks(goal)
     for (const row of tree) {
       const toggle = (child?: string) => {
-        if (
-          !child &&
-          row.children.length &&
-          !row.completed &&
-          !window.confirm(ru ? "Завершить все подзадачи?" : "Complete all subtasks?")
-        )
-          return
         const next = splitTasks(tree.map(r => (r === row ? toggleGoalRow(row, child) : r)))
         void saveTree?.(goal, next.milestones, next.subgoals)
       }
@@ -136,10 +133,14 @@ export function DayTasks({ day, userId, focus }: { day: string; userId?: string;
   const due = rows.filter(r => r.date === day || r.kids.some(c => c.dueDate === day))
   const options = rows.filter(r => !r.done || (focus && r.id === choice))
   const selected = options.find(r => r.id === choice)
+  function toggle(r: (typeof rows)[number]) {
+    if (!r.done && r.kids.length) setConfirm(r.id)
+    else r.toggle()
+  }
   const visible = focus ? (selected ? [selected] : []) : due
   const Icon = focus ? Target : Layers
   return (
-    <section className={card + (focus ? " border-primary/60" : "")}>
+    <section className={card + (focus ? " border-primary p-6" : "")}>
       <h2 className={heading}>
         <Icon size={18} />
         {focus ? (ru ? "Фокус дня" : "Daily focus") : ru ? "На сегодня" : "Due today"}
@@ -150,28 +151,42 @@ export function DayTasks({ day, userId, focus }: { day: string; userId?: string;
         )}
       </h2>
       {focus && (
-        <select
-          aria-label={ru ? "Главная задача" : "Main task"}
-          className="mb-3 min-h-10 w-full rounded-md border border-border bg-card px-2 text-sm"
-          value={selected?.id ?? ""}
-          onChange={e => {
-            const id = e.target.value
-            choose(id)
-            try {
-              localStorage.setItem(key, JSON.stringify({ day, id }))
-            } catch {
-              /* Session only */
-            }
-          }}
-        >
-          <option value="">{ru ? "Выберите главную задачу" : "Choose your main task"}</option>
-          {options.map(r => (
-            <option key={r.id} value={r.id}>
-              {r.title}
-              {r.meta ? " · " + r.meta : ""}
-            </option>
-          ))}
-        </select>
+        <div className="mb-3">
+          <label className="mb-1.5 block text-sm text-muted-foreground" htmlFor="focus-task">
+            {ru ? "Главная задача" : "Main task"}
+          </label>
+          <Select
+            value={selected?.id ?? ""}
+            onValueChange={value => {
+              const id = value === "none" ? "" : value
+              choose(id)
+              try {
+                localStorage.setItem(key, JSON.stringify({ day, id }))
+              } catch {
+                /* Session only */
+              }
+            }}
+          >
+            <SelectTrigger
+              id="focus-task"
+              className="min-w-0 max-w-full text-left [&>span]:truncate"
+              aria-label={ru ? "Главная задача" : "Main task"}
+            >
+              <SelectValue placeholder={ru ? "Выберите главную задачу" : "Choose your main task"} />
+            </SelectTrigger>
+            <SelectContent position="popper" className="max-h-80 w-[var(--radix-select-trigger-width)]">
+              <SelectItem value="none">{ru ? "Без фокуса" : "No focus"}</SelectItem>
+              {options.map(r => (
+                <SelectItem key={r.id} value={r.id} textValue={r.title}>
+                  <span className="block [overflow-wrap:anywhere]">
+                    {r.title}
+                    {r.meta && <span className="text-muted-foreground"> · {r.meta}</span>}
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       )}
       {visible.map(r => {
         const expanded = focus ? !open.includes(r.id) : open.includes(r.id)
@@ -183,7 +198,7 @@ export function DayTasks({ day, userId, focus }: { day: string; userId?: string;
                   disabled={offline}
                   aria-label={r.title}
                   checked={r.done}
-                  onCheckedChange={() => r.toggle()}
+                  onCheckedChange={() => toggle(r)}
                 />
               )}
               <Link to={r.url} className="min-w-0 flex-1 [overflow-wrap:anywhere]">
@@ -226,7 +241,7 @@ export function DayTasks({ day, userId, focus }: { day: string; userId?: string;
               <button
                 disabled={offline}
                 className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-                onClick={() => r.toggle()}
+                onClick={() => toggle(r)}
               >
                 {r.done ? (ru ? "Вернуть задачу" : "Reopen task") : ru ? "Завершить задачу" : "Complete task"}
               </button>
@@ -234,6 +249,32 @@ export function DayTasks({ day, userId, focus }: { day: string; userId?: string;
           </div>
         )
       })}
+      <Dialog
+        open={confirm !== null}
+        onOpenChange={v => {
+          if (!v) setConfirm(null)
+        }}
+      >
+        <DialogContent aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>{ru ? "Завершить все подзадачи?" : "Complete all subtasks?"}</DialogTitle>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirm(null)}>
+              {ru ? "Отмена" : "Cancel"}
+            </Button>
+            <Button
+              disabled={offline}
+              onClick={() => {
+                rows.find(r => r.id === confirm && !r.done)?.toggle()
+                setConfirm(null)
+              }}
+            >
+              {ru ? "Завершить" : "Complete"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       {!isLoaded ? (
         <p role="status">{ru ? "Загрузка…" : "Loading…"}</p>
       ) : !focus && !due.length ? (

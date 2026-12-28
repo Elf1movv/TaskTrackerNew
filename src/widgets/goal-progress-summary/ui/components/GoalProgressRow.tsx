@@ -20,9 +20,7 @@ export function GoalProgressRow({ goal }: { goal: Goal }) {
     >
       <div className="flex justify-between items-start gap-3 mb-2">
         <span className="text-sm font-semibold leading-snug flex-1 line-clamp-2">{goal.title}</span>
-        <span className="tabular-nums text-sm font-semibold shrink-0" style={{ color: goal.color }}>
-          {goal.progress}%
-        </span>
+        <span className="tabular-nums text-[13px] text-muted-foreground shrink-0">{goal.progress}%</span>
       </div>
       <GoalProgressBar percent={goal.progress} color={goal.color} />
     </div>

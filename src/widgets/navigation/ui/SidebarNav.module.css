@@ -31,3 +31,51 @@
 .stats {
   gap: var(--space);
 }
+
+.sidebar[data-today-nav] {
+  padding: 20px 14px;
+  background: var(--card);
+}
+.sidebar[data-today-nav] .brand {
+  padding-bottom: 24px;
+  gap: 12px;
+}
+.sidebar[data-today-nav] .brand span {
+  font-size: 19px;
+  letter-spacing: -0.6px;
+}
+.sidebar[data-today-nav] .heading {
+  font-size: 13px;
+  font-weight: 400;
+  padding: 0 14px 6px;
+  color: var(--muted-foreground);
+}
+.sidebar[data-today-nav] nav > div + div {
+  margin-top: 18px;
+}
+.sidebar[data-today-nav] .link {
+  min-height: 42px;
+  padding: 10px 14px;
+  gap: 10px;
+  color: var(--foreground);
+  font-size: 15px;
+  font-weight: 600;
+}
+.sidebar[data-today-nav] .link[aria-current="page"] {
+  background: var(--fill);
+}
+.sidebar[data-today-nav] .summary {
+  border: 0;
+  margin-top: 24px;
+  padding-top: 0;
+  gap: 20px;
+}
+.sidebar[data-today-nav] .activity {
+  box-shadow: none;
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+.sidebar[data-today-nav] .stats {
+  padding: 0 14px;
+  gap: 14px;
+}

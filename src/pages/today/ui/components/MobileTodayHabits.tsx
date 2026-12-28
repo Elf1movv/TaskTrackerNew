@@ -1,217 +1,339 @@
-import { Check, Pencil, Plus, Settings2 } from "lucide-react"
+import { useState, type CSSProperties } from "react"
+import { addDays, parseISO } from "date-fns"
+import { Check, ChevronDown, FolderInput, Plus, Repeat, Pencil } from "lucide-react"
+import { Link } from "react-router"
+import { HabitIcon, toggleHabitWithFeedback, useHabits, type Habit } from "@/entities/habit"
 import {
-  getStreak,
-  HabitWeek,
-  HabitIcon,
-  hasCompletion,
-  toggleHabitWithFeedback,
-  useHabits,
-  type Habit,
-} from "@/entities/habit"
-import { getHabitGroupTitle, useHabitGroups } from "@/entities/habit-group"
-import { useLanguage } from "@/shared/lib/i18n"
+  getHabitGroupIcon,
+  getHabitGroupTitle,
+  useHabitGroups,
+  type HabitGroup,
+} from "@/entities/habit-group"
+import { useHabitGroupDnd, useHabitRowDnd } from "@/features/habit/group-dnd"
+import { HabitForm } from "@/features/habit-form"
+import { HabitGroupForm } from "@/features/habit-group-form"
+import { DeleteHabitButton } from "@/features/delete-habit"
+import { DeleteHabitGroupButton } from "@/features/delete-habit-group"
+import { formatDateKey } from "@/shared/lib/date"
+import { useLanguage, formatDay } from "@/shared/lib/i18n"
+import { useIsOffline } from "@/shared/lib/pwa"
 import { Button } from "@/shared/ui/button"
-import type { TodayHabitView } from "../../lib/mobileTodayLayout"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/shared/ui/dialog"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select"
+import styles from "./TodayHabits.module.css"
 
-export function MobileTodayHabits({
-  habits,
-  today,
-  view,
-  offline,
-  onAdd,
-  onEdit,
-  onAddGroup,
-  onManage,
-}: {
-  habits: Habit[]
-  today: string
-  view: TodayHabitView
-  offline: boolean
-  onAdd: (groupId: string) => void
-  onEdit: (id: string) => void
-  onAddGroup: () => void
-  onManage: () => void
-}) {
-  const { t } = useLanguage()
-  const { isLoaded, toggleHabit } = useHabits()
+type Action = { kind: "move" | "edit"; habit: Habit } | { kind: "create" | "group"; group?: HabitGroup }
+type Day = { key: string; label: string; number: number; weekday: number }
+type Props = { habits: Habit[]; today: string; spotlightHabitId?: string }
+type Shared = { days: Day[]; offline: boolean; show: (action: Action) => void }
+export function TodayHabits({ habits, today, spotlightHabitId }: Props) {
+  const { t, language } = useLanguage(),
+    ru = language === "ru"
   const { habitGroups } = useHabitGroups()
-  const byGroup = new Map<string, Habit[]>()
-  const groupIds = new Set(habitGroups.map(group => group.id))
-  const generalId = habitGroups.find(group => group.isGeneral)?.id ?? ""
-  for (const habit of habits) {
-    const key = groupIds.has(habit.groupId) ? habit.groupId : generalId
-    const items = byGroup.get(key)
-    if (items) items.push(habit)
-    else byGroup.set(key, [habit])
-  }
-  const sections = habitGroups.map(group => ({ id: group.id, title: getHabitGroupTitle(group, t) }))
-  if (!generalId) sections.push({ id: "", title: t("habits.withoutBlock") })
-  function completionStyle(habit: Habit, marked: boolean) {
-    if (!marked) return {}
+  const { moveHabitToGroup } = useHabits()
+  const [action, show] = useState<Action | null>(null)
+  const [destination, setDestination] = useState("")
+  const offline = useIsOffline()
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(parseISO(today), i - 6)
     return {
-      backgroundColor: `color-mix(in srgb, ${habit.color} 33%, var(--card))`,
-      borderColor: habit.color,
-      boxShadow: `inset 3px 0 ${habit.color}`,
+      key: formatDateKey(d),
+      label: d.toLocaleDateString(language, { weekday: "short" }),
+      weekday: d.getDay(),
+      number: d.getDate(),
     }
-  }
-
-  function check(habit: Habit, marked: boolean) {
-    return (
-      <span
-        data-habit-check
-        aria-hidden="true"
-        className="grid size-5 shrink-0 place-items-center rounded-full border border-muted-foreground"
-        style={
-          marked ? { backgroundColor: habit.color, borderColor: habit.color, color: "#101923" } : undefined
-        }
-      >
-        {marked && <Check size={13} strokeWidth={3} />}
-      </span>
-    )
-  }
-
-  function streak(habit: Habit) {
-    return t("habits.streakShort", { count: getStreak(habit.completedDates, habit.activeDays) })
-  }
-
-  function editButton(habit: Habit, className: string) {
-    return (
-      <Button
-        type="button"
-        variant="ghost"
-        className={className}
-        disabled={offline}
-        aria-label={t("today.editHabit", { title: habit.title })}
-        onClick={() => onEdit(habit.id)}
-      >
-        <Pencil size={15} />
-      </Button>
-    )
-  }
-
-  function row(habit: Habit) {
-    const marked = hasCompletion(habit, today)
-    return (
-      <div
-        key={habit.id}
-        data-today-habit={habit.id}
-        data-onboarding-habit={habit.id}
-        data-today-habit-completed={marked}
-        className="flex min-w-0 items-center gap-1 rounded-md border border-transparent"
-        style={completionStyle(habit, marked)}
-      >
-        <button
-          type="button"
-          className="grid min-h-11 w-11 shrink-0 place-items-center"
-          aria-pressed={marked}
-
-          aria-label={t(marked ? "today.undoHabit" : "today.markHabit", { title: habit.title })}
-          onClick={event =>
-            toggleHabitWithFeedback(event.currentTarget, !marked, habit.color, true, () =>
-              toggleHabit(habit.id, today),
-            )
-          }
-        >
-          {check(habit, marked)}
-        </button>
-        <div className="min-w-0 flex-1 py-2">
-          <p className="text-sm font-bold [overflow-wrap:anywhere]">{habit.title}</p>
-          <p className="flex flex-wrap items-center gap-x-1.5 text-meta text-muted-foreground">
-            <span className="inline-flex items-center gap-1">
-              <span
-                className="grid size-4 shrink-0 place-items-center rounded"
-                style={{ color: habit.color }}
-                aria-hidden="true"
-              >
-                <HabitIcon emoji={habit.icon} size={13} />
-              </span>
-            </span>
-            <span data-habit-streak>{streak(habit)}</span>
-          </p>
-        </div>
-        {editButton(habit, "size-11 shrink-0")}
-      </div>
-    )
-  }
-
-  function tile(habit: Habit) {
-    const marked = hasCompletion(habit, today)
-    return (
-      <div
-        key={habit.id}
-        data-onboarding-habit={habit.id}
-        data-today-habit={habit.id}
-        className="rounded-lg border border-border p-2"
-      >
-        <div className="flex items-center gap-1">
-          <button
-            className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-sm font-bold"
-            aria-pressed={marked}
-            onClick={e =>
-              toggleHabitWithFeedback(e.currentTarget, !marked, habit.color, true, () =>
-                toggleHabit(habit.id, today),
-              )
-            }
+  })
+  const close = () => show(null)
+  const move = ru ? "Перенести привычку" : "Move habit"
+  const title =
+    action?.kind === "move"
+      ? move
+      : action?.kind === "edit"
+        ? t("habits.editHabit")
+        : action?.kind === "create"
+          ? t("habits.addHabit")
+          : action?.kind === "group" && action.group
+            ? ru
+              ? "Изменить блок"
+              : "Edit group"
+            : t("habits.group.addBlock")
+  return (
+    <section className={styles.panel} data-today-habits data-today-block="habits">
+      <div className={styles.header}>
+        <h2 className={styles.title}>
+          <Repeat size={18} />
+          {t("habits.sectionLabel")}
+        </h2>
+        <div className={styles.controls}>
+          <small>
+            {habits.filter(h => h.completedDates.includes(today)).length}/{habits.length}
+          </small>
+          <Button
+            variant="outline"
+            className={styles.minor}
+            disabled={offline}
+            onClick={() => show({ kind: "group" })}
           >
-            <span data-habit-icon style={{ color: habit.color }}>
-              <HabitIcon emoji={habit.icon} size={20} />
-            </span>
-            <span className="min-w-0 [overflow-wrap:anywhere]">{habit.title}</span>
-          </button>
-          {editButton(habit, "size-11 shrink-0")}
+            <Plus size={15} />
+            {ru ? "Блок" : "Group"}
+          </Button>
         </div>
-        <HabitWeek habit={habit} today={today} />
       </div>
+      {habitGroups.map(group => (
+        <Block
+          key={group.id}
+          group={group}
+          habits={habits.filter(h => h.groupId === group.id)}
+          days={days}
+          offline={offline}
+          spotlight={spotlightHabitId}
+          show={a => {
+            setDestination("")
+            show(a)
+          }}
+        />
+      ))}
+      <Dialog
+        open={!!action}
+        onOpenChange={v => {
+          if (!v) close()
+        }}
+      >
+        {action && (
+          <DialogContent className="max-h-[88dvh] overflow-y-auto sm:max-w-md" aria-describedby={undefined}>
+            <DialogHeader>
+              <DialogTitle>{title}</DialogTitle>
+            </DialogHeader>
+            {action.kind === "move" && (
+              <>
+                <div className="flex items-center gap-2 text-sm font-semibold [overflow-wrap:anywhere]">
+                  <span style={{ color: action.habit.color }}>
+                    <HabitIcon emoji={action.habit.icon} size={20} />
+                  </span>
+                  {action.habit.title}
+                </div>
+                {habitGroups.length > 1 ? (
+                  <Select value={destination} onValueChange={setDestination}>
+                    <SelectTrigger aria-label={ru ? "В какой блок" : "Destination group"}>
+                      <SelectValue placeholder={ru ? "Выберите блок" : "Choose a group"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {habitGroups
+                        .filter(g => g.id !== action.habit.groupId)
+                        .map(g => (
+                          <SelectItem value={g.id} key={g.id}>
+                            <span className="flex items-center gap-2">
+                              <HabitIcon emoji={getHabitGroupIcon(g)} size={16} />
+                              {getHabitGroupTitle(g, t)}
+                            </span>
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Button variant="outline" onClick={() => show({ kind: "group" })}>
+                    <Plus size={15} />
+                    {t("habits.group.addBlock")}
+                  </Button>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => show({ kind: "edit", habit: action.habit })}
+                  >
+                    <Pencil size={14} />
+                    {t("habits.editHabit")}
+                  </Button>
+                  <Button asChild size="sm" variant="ghost">
+                    <Link to={"/habits/" + action.habit.id}>{t("habits.details")}</Link>
+                  </Button>
+                  <DeleteHabitButton habitId={action.habit.id} />
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={close}>
+                    {t("common.cancel")}
+                  </Button>
+                  <Button
+                    disabled={
+                      offline || !habitGroups.some(g => g.id === destination && g.id !== action.habit.groupId)
+                    }
+                    onClick={() => {
+                      moveHabitToGroup(action.habit.id, destination)
+                      close()
+                    }}
+                  >
+                    <FolderInput size={16} />
+                    {ru ? "Перенести" : "Move"}
+                  </Button>
+                </DialogFooter>
+              </>
+            )}
+            {action.kind === "group" && (
+              <>
+                <HabitGroupForm group={action.group} onDone={close} />
+                {action.group && !action.group.isGeneral && <DeleteHabitGroupButton group={action.group} />}
+              </>
+            )}
+            {action.kind === "create" && <HabitForm lockedGroupId={action.group?.id} onDone={close} />}
+            {action.kind === "edit" && <HabitForm habit={action.habit} onDone={close} />}
+          </DialogContent>
+        )}
+      </Dialog>
+    </section>
+  )
+}
+function Block({
+  group,
+  habits,
+  days,
+  offline,
+  show,
+  spotlight,
+}: Shared & { group: HabitGroup; habits: Habit[]; spotlight?: string }) {
+  const { t, language } = useLanguage(),
+    ru = language === "ru"
+  const { ref, isOver, dropHabitOn } = useHabitGroupDnd(group)
+  const [collapsed, fold] = useState(false)
+  const open = !collapsed || habits.some(h => h.id === spotlight)
+  const title = getHabitGroupTitle(group, t)
+  return (
+    <div
+      className={styles.group}
+      data-habit-block={group.id}
+      style={{ borderColor: isOver ? "var(--primary)" : undefined }}
+    >
+      <div className={styles.header}>
+        <div ref={ref} className="group flex min-w-0 flex-1 items-center gap-1">
+          <button className={styles.groupTitle} aria-expanded={open} onClick={() => fold(open)}>
+            <HabitIcon emoji={getHabitGroupIcon(group)} size={18} />
+            {title}
+            <small>
+              {habits.filter(h => h.completedDates.includes(days[6].key)).length}/{habits.length}
+            </small>
+            <ChevronDown size={14} className={open ? "" : "-rotate-90"} />
+          </button>
+          <Button
+            size="icon"
+            variant="ghost"
+            disabled={offline}
+            aria-label={(ru ? "Изменить блок " : "Edit group ") + title}
+            className="size-7 text-muted-foreground [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+            onClick={() => show({ kind: "group", group })}
+          >
+            <Pencil size={13} />
+          </Button>
+        </div>
+        <Button
+          className={styles.minor}
+          variant="outline"
+          disabled={offline}
+          onClick={() => {
+            fold(false)
+            show({ kind: "create", group })
+          }}
+        >
+          <Plus size={15} />
+          {ru ? "Привычка" : "Habit"}
+        </Button>
+      </div>
+      {open &&
+        (habits.length ? (
+          <>
+            <div className={styles.dates} aria-hidden>
+              <span />
+              {days.map(d => (
+                <span key={d.key}>
+                  {d.label} {d.number}
+                </span>
+              ))}
+            </div>
+            {habits.map(h => (
+              <WeekRow key={h.id} habit={h} days={days} offline={offline} show={show} drop={dropHabitOn} />
+            ))}
+          </>
+        ) : (
+          <p className="mt-2 text-xs text-muted-foreground">{t("habits.group.noneToday")}</p>
+        ))}
+    </div>
+  )
+}
+function WeekRow({
+  habit,
+  days,
+  offline,
+  show,
+  drop,
+}: Shared & { habit: Habit; drop: (from: string, to: string) => void }) {
+  const { t, language } = useLanguage(),
+    { toggleHabit } = useHabits()
+  const { handleRef, rowRef, isDragging, isOver } = useHabitRowDnd(habit.id, offline ? undefined : drop)
+  const move = language === "ru" ? "Перенести привычку" : "Move habit"
+  function press(button: HTMLButtonElement, key: string) {
+    toggleHabitWithFeedback(button, !habit.completedDates.includes(key), habit.color, true, () =>
+      toggleHabit(habit.id, key),
     )
   }
   return (
-    <div data-today-habit-view={view} className="min-w-0 space-y-3 px-2 py-2">
+    <div
+      ref={rowRef}
+      className={styles.row}
+      data-onboarding-habit={habit.id}
+      data-today-habit={habit.id}
+      style={
+        {
+          "--habit": habit.color,
+          opacity: isDragging ? 0.5 : 1,
+          outline: isOver ? "1px solid var(--primary)" : undefined,
+        } as CSSProperties
+      }
+    >
+      <button
+        ref={offline ? undefined : handleRef}
+        className={styles.name}
+        aria-pressed={habit.completedDates.includes(days[6].key)}
+        onClick={e => press(e.currentTarget, days[6].key)}
+      >
+        <span data-habit-icon>
+          <HabitIcon emoji={habit.icon} size={22} />
+        </span>
+        {habit.title}
+      </button>
+      {days.map((d, i) => {
+        const done = habit.completedDates.includes(d.key),
+          active = habit.activeDays.includes(d.weekday)
+        const label = t("habits.markDay", { title: habit.title, date: formatDay(d.key, language) })
+        return (
+          <button
+            key={d.key}
+            title={label}
+            aria-label={label}
+            aria-pressed={done}
+            data-week-cell={d.key}
+            data-habit-check={i === 6 || undefined}
+            disabled={!active && !done}
+            className={styles.cell}
+            onClick={e => press(e.currentTarget, d.key)}
+          >
+            <small>{d.label}</small>
+            <span className="grid h-4 place-items-center">
+              {done ? <Check size={15} strokeWidth={2.6} /> : active ? "" : "–"}
+            </span>
+          </button>
+        )
+      })}
       <Button
         type="button"
-        data-today-manage-habits
-        variant="ghost"
-        className="min-h-11 w-full justify-start text-muted-foreground"
-        onClick={onManage}
+        className={styles.move}
+        size="icon"
+        variant="outline"
+        aria-label={move + " · " + habit.title}
+        title={move}
+        disabled={offline}
+        onClick={() => show({ kind: "move", habit })}
       >
-        <Settings2 size={16} />
-        {t("today.manageHabits")}
+        <FolderInput />
       </Button>
-      <Button variant="outline" size="sm" disabled={offline} onClick={onAddGroup}>
-        <Plus size={15} />
-        {t("habits.group.addBlock")}
-      </Button>
-      {!isLoaded && !offline ? (
-        <p className="p-3 text-meta text-muted-foreground" role="status">
-          {t("today.loadingHabits")}
-        </p>
-      ) : sections.length === 0 ? (
-        <p className="p-2 text-sm text-muted-foreground">{t("habits.group.noneToday")}</p>
-      ) : (
-        sections.map(section => {
-          const items = byGroup.get(section.id) ?? []
-          if (!items.length && !section.id) return null
-          const done = items.filter(habit => hasCompletion(habit, today)).length
-          return (
-            <section
-              key={section.id}
-              data-today-habit-group={section.id || "general"}
-              className="space-y-1 px-0.5"
-            >
-              <h3 className="flex items-center justify-between gap-2 text-meta font-bold text-muted-foreground">
-                <span className="min-w-0 [overflow-wrap:anywhere]">{section.title}</span>
-                <span className="shrink-0 tabular-nums">
-                  {done}/{items.length}
-                </span>
-                <Button size="sm" variant="outline" disabled={offline} onClick={() => onAdd(section.id)}>
-                  <Plus size={15} />
-                  {t("habits.addHabit")}
-                </Button>
-              </h3>
-              <div className="space-y-2">{items.map(view === "grid" ? tile : row)}</div>
-            </section>
-          )
-        })
-      )}
     </div>
   )
 }

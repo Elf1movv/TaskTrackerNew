@@ -55,7 +55,8 @@ export function ReminderSummary({
             {t("reminderSummary.title")}
           </h2>
           <Button
-            size="sm"
+            size="icon"
+            className="size-8"
             variant="outline"
             aria-label={t("reminders.addReminder")}
             aria-expanded={isAdding}
@@ -65,7 +66,6 @@ export function ReminderSummary({
             }}
           >
             <Plus size={14} />
-            {t("today.desktop.add")}
           </Button>
         </div>
       )}
@@ -84,7 +84,7 @@ export function ReminderSummary({
         )}
       </AnimatePresence>
 
-      {reminders.length > 0 && (
+      {(priorityFilter === "critical" || reminders.some(r => r.priority === "critical")) && (
         <div className="grid grid-cols-2 gap-0.5 p-0.5 rounded-md bg-fill">
           {PRIORITY_FILTERS.map(f => (
             <button

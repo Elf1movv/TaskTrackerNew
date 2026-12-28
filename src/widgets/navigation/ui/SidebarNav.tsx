@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react"
 import { format } from "date-fns"
-import { NavLink } from "react-router"
+import { NavLink, useMatch } from "react-router"
 import { getTaskCompletionsByDay, isCompletedToday, useTasks } from "@/entities/task"
 import { useGoals } from "@/entities/goal"
 import { getHabitCompletionsByDay, selectTodayHabits, useHabits } from "@/entities/habit"
@@ -25,8 +25,9 @@ const WeeklyActivityChart = lazy(() =>
 )
 
 export function SidebarNav() {
+  const dashboard = !!useMatch("/today")
   const isMobile = useIsMobile()
-  const { tasks, omittedCount,summary } = useTasks()
+  const { tasks, omittedCount, summary } = useTasks()
   const { habits } = useHabits()
   const { goals } = useGoals()
   const { language, t } = useLanguage()
@@ -35,10 +36,11 @@ export function SidebarNav() {
   // Each number reads the same as the screen it points to (audit П1–П3):
   // tasks done today = "выполнено" in the Tasks header; habits = only the
   // ones scheduled for today, like Today's "1 из 3 сегодня"; goals = active.
-  const openTasksCount = summary?.planner?.openCount??tasks.filter(task => !task.completed).length
-  const tasksDoneToday = tasks.filter(task => task.completed && isCompletedToday(task)).length + (omittedCount?.(null, today) ?? 0)
+  const openTasksCount = summary?.planner?.openCount ?? tasks.filter(task => !task.completed).length
+  const tasksDoneToday =
+    tasks.filter(task => task.completed && isCompletedToday(task)).length + (omittedCount?.(null, today) ?? 0)
   const habitsToday = selectTodayHabits(habits)
-  const activeGoalsCount = (summary?.planner?.goals??goals).filter(goal => goal.progress < 100).length
+  const activeGoalsCount = (summary?.planner?.goals ?? goals).filter(goal => goal.progress < 100).length
 
   const stats: { labelKey: TranslationKey; value: string }[] = [
     { labelKey: "sidebar.statTasksDone", value: String(tasksDoneToday) },
@@ -65,16 +67,19 @@ export function SidebarNav() {
 
   return (
     <aside
-      className={`${styles.sidebar} hidden md:flex w-[264px] shrink-0 flex-col overflow-y-auto bg-sidebar border-r border-sidebar-border px-4`}
+      data-today-nav={dashboard || undefined}
+      className={`${styles.sidebar} hidden md:flex ${dashboard ? "w-[248px]" : "w-[264px]"} shrink-0 flex-col overflow-y-auto bg-sidebar border-r border-sidebar-border px-4`}
     >
       <div className={`${styles.brand} flex items-center gap-3 px-2`}>
         <BrandMark size={36} iconSize={20} radius={10} />
         <div className="flex flex-col">
           <span className="text-base font-bold">MyTracker</span>
-          <span className="text-xs text-tertiary">
-            {/* LLLL = standalone month ("ноябрь"); MMMM is the "8 ноября" form */}
-            {capitalizeFirst(format(new Date(), "LLLL yyyy", { locale: getDateLocale(language) }))}
-          </span>
+          {!dashboard && (
+            <span className="text-xs text-tertiary">
+              {/* LLLL = standalone month ("ноябрь"); MMMM is the "8 ноября" form */}
+              {capitalizeFirst(format(new Date(), "LLLL yyyy", { locale: getDateLocale(language) }))}
+            </span>
+          )}
         </div>
       </div>
 
@@ -121,10 +126,18 @@ export function SidebarNav() {
 
         <div className={`${styles.stats} flex flex-col px-1.5`}>
           <span className="text-meta font-semibold text-tertiary">{t("common.today")}</span>
-          {stats.map(({ labelKey, value }) => (
+          {(dashboard ? stats.slice(0, 2) : stats).map(({ labelKey, value }) => (
             <div key={labelKey} className="flex justify-between items-center">
-              <span className="text-sm text-muted-foreground">{t(labelKey)}</span>
-              <span className="tabular-nums text-sm font-semibold">{value}</span>
+              <span className="text-sm text-muted-foreground">
+                {dashboard
+                  ? t(labelKey === "sidebar.statTasksDone" ? "nav.tasks" : "nav.habits")
+                  : t(labelKey)}
+              </span>
+              <span className="tabular-nums text-sm font-semibold">
+                {dashboard && labelKey === "sidebar.statTasksDone"
+                  ? value + " / " + (openTasksCount + tasksDoneToday)
+                  : value}
+              </span>
             </div>
           ))}
         </div>

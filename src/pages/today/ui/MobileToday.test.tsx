@@ -15,11 +15,14 @@ vi.mock("@/widgets/matrix-summary", () => ({ MatrixSummary: () => <span>Matrix c
 vi.mock("@/entities/mood", () => ({ useMood: () => ({ showToday: false }) }))
 vi.mock("@/entities/note", () => ({ useNotes: () => ({}) }))
 vi.mock("@/entities/reminder", async original => ({
-  ...await original<typeof import("@/entities/reminder")>(), useReminders: () => ({}),
+  ...(await original<typeof import("@/entities/reminder")>()),
+  useReminders: () => ({}),
 }))
-vi.mock("./components/MobileTodayHabits", () => ({ MobileTodayHabits: () => null }))
+vi.mock("./components/MobileTodayHabits", () => ({ TodayHabits: () => null }))
 vi.mock("@/widgets/notes-card", () => ({
-  NotesCard: () => null, NoteSavedStatus: () => null, useNoteConfirmation: () => [null, vi.fn()],
+  NotesCard: () => null,
+  NoteSavedStatus: () => null,
+  useNoteConfirmation: () => [null, vi.fn()],
 }))
 
 afterEach(() => {
@@ -30,36 +33,69 @@ afterEach(() => {
   localStorage.clear()
 })
 
-it.each([["notes", "Добавить заметку"], ["focus", "Добавить напоминание"]])(
-  "opens the offline %s form from a lower block", async (block, name) => {
-    localStorage.setItem("mytracker-language", "ru")
-    localStorage.setItem("mytracker:today-layout:local", JSON.stringify({
-      order: ["habits", "focus", "notes"], focusMode: "reminders", collapsed: ["notes", "focus"],
-    }))
-    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
-    markStartedOffline()
-    render(<MemoryRouter><LanguageProvider><MobileToday /></LanguageProvider></MemoryRouter>)
-    const card = document.querySelector<HTMLElement>(`[data-today-block="${block}"]`)!
-    const add = within(card).getByRole("button", { name })
-    expect(add.classList.contains("size-11")).toBe(true)
-    expect(add.classList.contains("bg-clip-content")).toBe(true)
-    expect(card.querySelector("[hidden]")?.contains(add)).toBe(false)
-    fireEvent.click(add)
-    expect(card.querySelector("[hidden]")).toBeNull()
-    const dialog = await screen.findByRole("dialog", { name })
-    expect(within(dialog).getAllByRole("textbox").length).toBeGreaterThan(0)
-    if (block === "focus") expect(within(dialog).getByText(/после синхронизации/)).toBeTruthy()
-  },
-)
+it.each([
+  ["notes", "Добавить заметку"],
+  ["focus", "Добавить напоминание"],
+])("opens the offline %s form from a lower block", async (block, name) => {
+  localStorage.setItem("mytracker-language", "ru")
+  localStorage.setItem(
+    "mytracker:today-layout:local",
+    JSON.stringify({
+      order: ["habits", "focus", "notes"],
+      focusMode: "reminders",
+      collapsed: ["notes", "focus"],
+    }),
+  )
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+  markStartedOffline()
+  render(
+    <MemoryRouter>
+      <LanguageProvider>
+        <MobileToday />
+      </LanguageProvider>
+    </MemoryRouter>,
+  )
+  const card = document.querySelector<HTMLElement>(`[data-today-block="${block}"]`)!
+  const add = within(card).getByRole("button", { name })
+  expect(add.classList.contains("size-11")).toBe(true)
+  expect(add.classList.contains("bg-clip-content")).toBe(true)
+  expect(card.querySelector("[hidden]")?.contains(add)).toBe(false)
+  fireEvent.click(add)
+  expect(card.querySelector("[hidden]")).toBeNull()
+  const dialog = await screen.findByRole("dialog", { name })
+  expect(within(dialog).getAllByRole("textbox").length).toBeGreaterThan(0)
+  if (block === "focus") expect(within(dialog).getByText(/после синхронизации/)).toBeTruthy()
+})
 
 it("shows newly synchronized reminders after an empty snapshot until a mode is chosen", () => {
   localStorage.setItem("mytracker-language", "ru")
-  const view = () => <MemoryRouter><LanguageProvider><MobileToday /></LanguageProvider></MemoryRouter>
+  const view = () => (
+    <MemoryRouter>
+      <LanguageProvider>
+        <MobileToday />
+      </LanguageProvider>
+    </MemoryRouter>
+  )
   const { rerender } = render(view())
-  state.reminders = [{
-    id: "sample", date: "2099-12-22", title: "Тест синхронизации", time: null, priority: "normal",
-    completed: false, completedAt: null, updatedAt: "2026-12-22T00:00:00Z",
-  }]
+  state.reminders = [
+    {
+      id: "sample",
+      date: "2099-12-22",
+      title: "Тест синхронизации",
+      time: null,
+      priority: "normal",
+      completed: false,
+      completedAt: null,
+      updatedAt: "2026-12-22T00:00:00Z",
+    },
+  ]
   rerender(view())
   expect(screen.queryByText("Тест синхронизации")).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "Цели" }))
@@ -69,8 +105,17 @@ it("shows newly synchronized reminders after an empty snapshot until a mode is c
 
 it("keeps reminders discoverable in a collapsed goals card", () => {
   localStorage.setItem("mytracker-language", "ru")
-  localStorage.setItem("mytracker:today-layout:local", JSON.stringify({ focusMode: "goals", collapsed: ["focus"] }))
-  render(<MemoryRouter><LanguageProvider><MobileToday /></LanguageProvider></MemoryRouter>)
+  localStorage.setItem(
+    "mytracker:today-layout:local",
+    JSON.stringify({ focusMode: "goals", collapsed: ["focus"] }),
+  )
+  render(
+    <MemoryRouter>
+      <LanguageProvider>
+        <MobileToday />
+      </LanguageProvider>
+    </MemoryRouter>,
+  )
   const card = document.querySelector<HTMLElement>('[data-today-block="focus"]')!
   expect(within(card).getByRole("heading").textContent).toContain("Напоминания")
   fireEvent.click(card.querySelector("[data-today-collapse]")!)
@@ -79,8 +124,18 @@ it("keeps reminders discoverable in a collapsed goals card", () => {
 })
 
 it("appends Matrix to older layouts and remembers collapse without mounting its contents", () => {
-  localStorage.setItem("mytracker:today-layout:local", JSON.stringify({ order: ["habits", "notes", "focus"] }))
-  const view = () => render(<MemoryRouter><LanguageProvider><MobileToday /></LanguageProvider></MemoryRouter>)
+  localStorage.setItem(
+    "mytracker:today-layout:local",
+    JSON.stringify({ order: ["habits", "notes", "focus"] }),
+  )
+  const view = () =>
+    render(
+      <MemoryRouter>
+        <LanguageProvider>
+          <MobileToday />
+        </LanguageProvider>
+      </MemoryRouter>,
+    )
   const first = view()
   const blocks = document.querySelectorAll("[data-today-block]")
   const last = blocks[blocks.length - 1]

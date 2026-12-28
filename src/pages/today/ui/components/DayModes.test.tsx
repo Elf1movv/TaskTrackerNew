@@ -78,7 +78,8 @@ it("scopes focus by day and account", () => {
       </MemoryRouter>,
     )
   const first = show("a", day)
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "t:1" } })
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" })
+  fireEvent.click(screen.getByRole("option", { name: /Без даты/ }))
   first.unmount()
   for (const [id, d, v] of [
     ["a", day, "t:1"],
@@ -86,7 +87,7 @@ it("scopes focus by day and account", () => {
     ["a", "2026-12-29", ""],
   ]) {
     const r = show(id, d)
-    expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe(v)
+    expect(screen.getByRole("combobox").textContent?.includes("Без даты")).toBe(!!v)
     r.unmount()
   }
 })

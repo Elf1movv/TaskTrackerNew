@@ -42,7 +42,7 @@ export function ReminderRow({
         onOpenDay?.()
         navigate(getReminderLink(reminder))
       }}
-      className={`group grid gap-x-2.5 items-start cursor-pointer select-none ${
+      className={`group relative grid gap-x-2.5 items-center cursor-pointer select-none ${
         compact ? "grid-cols-[auto_1fr]" : "grid-cols-[auto_1fr_auto]"
       }`}
     >
@@ -56,9 +56,14 @@ export function ReminderRow({
             size={compact ? 14 : 22}
           />
         </span>
-        <ReminderPriorityIcon priority={reminder.priority} size={compact ? 12 : 16} />
+        {(compact || reminder.priority === "critical") && (
+          <ReminderPriorityIcon priority={reminder.priority} size={compact ? 12 : 16} />
+        )}
       </div>
-      <button type="button" className="min-w-0 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-primary">
+      <button
+        type="button"
+        className="min-w-0 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-primary"
+      >
         <span
           className={`block leading-snug [overflow-wrap:anywhere] ${compact ? "text-xs" : "text-body"} ${
             reminder.completed ? "font-medium line-through text-tertiary" : compact ? "" : "font-semibold"
@@ -67,14 +72,27 @@ export function ReminderRow({
           {reminder.title}
         </span>
         <span className={`mt-0.5 block tabular-nums text-tertiary ${compact ? "text-caption" : "text-xs"}`}>
-          {reminder.time ? `${dateLabel}, ${reminder.time}` : dateLabel}
+          {compact && reminder.time ? `${dateLabel}, ${reminder.time}` : dateLabel}
         </span>
       </button>
+      {!compact && reminder.time && (
+        <time className="text-[13px] tabular-nums text-muted-foreground group-hover:invisible group-focus-within:invisible [@media(hover:none)]:hidden">
+          {reminder.time}
+        </time>
+      )}
+      {!compact && reminder.time && (
+        <time className="text-xs text-muted-foreground [@media(hover:hover)]:hidden col-start-2">
+          {reminder.time}
+        </time>
+      )}
       {!compact && (
-        <span onClick={e => e.stopPropagation()} className="flex items-center gap-0.5 pt-0.5">
+        <span
+          onClick={e => e.stopPropagation()}
+          className="col-start-3 row-start-1 flex items-center gap-0.5 pt-0.5 [@media(hover:hover)]:absolute right-0 bg-card [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+        >
           <button
             onClick={onEdit}
-            className="opacity-0 group-hover:opacity-100 p-1 rounded text-muted-foreground hover:text-foreground transition"
+            className="p-1 rounded text-muted-foreground hover:text-foreground transition"
             aria-label="Edit reminder"
           >
             <Pencil size={13} />

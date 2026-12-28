@@ -10,69 +10,30 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-@container (min-width: 700px) {
-  .board[data-description-open="true"] {
+@container (min-width:700px) {
+  .modeGrid,
+  .board {
     grid-template-columns: minmax(0, 1fr) min(36%, 26rem);
-    grid-template-rows: min-content auto auto;
   }
-
-  .board[data-description-open="true"]:is([data-leading="goals"], [data-leading="reminders"], [data-leading="sleep"], [data-leading="mood"], [data-leading="matrix"]) {
-    grid-template-columns: min(43%, 26rem) minmax(0, 1fr);
+  .board:not([data-focus="true"]) > [data-slot="0"] {
+    grid-area: 1/1/3/2;
+    align-self: stretch;
   }
-
-  .board[data-description-open="true"][data-leading="habits"] {
-    grid-template-columns: min(61%, 39rem) minmax(0, 1fr);
+  .board:not([data-focus="true"]) > [data-slot="0"] > section {
+    height: 100%;
   }
-
-  .board[data-description-open="true"] > [data-slot="0"] {
-    grid-area: 1 / 1 / 3 / 2;
+  .board:not([data-focus="true"]) > [data-slot="2"] {
+    grid-area: 2/2;
   }
-
-  .board[data-description-open="true"] > [data-slot="1"] {
-    grid-area: 1 / 2 / 2 / 3;
-  }
-
-  .board[data-description-open="true"] > [data-slot="2"] {
-    grid-area: 2 / 2 / 3 / 3;
-  }
-
-  .board[data-description-open="true"] > :is([data-block="goals"], [data-block="reminders"], [data-block="sleep"], [data-block="mood"], [data-block="matrix"]) {
-    width: 100%;
-    max-width: 26rem;
-  }
-
-  .board[data-description-open="true"] > :is([data-slot="1"], [data-slot="2"]) {
-    width: 100%;
-    justify-self: end;
-  }
-
-  .board[data-description-open="false"] {
-    --summary: min(29%, 26rem);
-  }
-
-  .board[data-description-open="false"][data-note-column="0"] {
-    grid-template-columns: minmax(0, 1fr) var(--summary) var(--summary);
-  }
-
-  .board[data-description-open="false"][data-note-column="1"] {
-    grid-template-columns: var(--summary) minmax(0, 1fr) var(--summary);
-  }
-
-  .board[data-description-open="false"][data-note-column="2"] {
-    grid-template-columns: var(--summary) var(--summary) minmax(0, 1fr);
-  }
-
   .lower {
-    grid-column: 1 / -1;
+    grid-column: 1/-1;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-
   .lower > [data-block] {
     max-width: 26rem;
   }
-
-  .lower > :is([data-block="habits"], [data-block="notes"]) {
-    grid-column: 1 / -1;
+  .lower > [data-block="habits"] {
+    grid-column: 1/-1;
     max-width: none;
   }
 }

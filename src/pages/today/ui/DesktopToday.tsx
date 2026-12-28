@@ -13,7 +13,7 @@ import { useIsOffline } from "@/shared/lib/pwa"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
 import { GoalProgressSummary } from "@/widgets/goal-progress-summary"
-import { HabitTrackerGrid } from "@/widgets/habit-tracker-grid"
+import { TodayHabits } from "./components/MobileTodayHabits"
 import { NotesCard } from "@/widgets/notes-card"
 import { ReminderSummary } from "@/widgets/reminder-summary"
 import { useTodayContext } from "../connectors"
@@ -93,7 +93,8 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
             {titles.goals}
           </h2>
           <Button
-            size="sm"
+            size="icon"
+            className="size-8"
             variant="outline"
             disabled={offline}
             aria-label={t("goals.addGoal")}
@@ -101,7 +102,6 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
             onClick={() => setAddingGoal(value => !value)}
           >
             <Plus size={14} />
-            {t("today.desktop.add")}
           </Button>
         </div>
         {addingGoal && (
@@ -116,7 +116,7 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
         )}
       </section>
     ),
-    habits: <HabitTrackerGrid habits={habits} desktop />,
+    habits: <TodayHabits habits={habits} today={day} />,
   }
 
   const card = (block: DesktopTodayBlock) => (
@@ -125,11 +125,16 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
     </div>
   )
   return (
-    <div className={styles.workspace + " min-w-0 px-4 pt-3 pb-8 min-[1100px]:px-8"} data-desktop-today>
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div
+      className={styles.workspace + " min-w-0 mx-auto w-full max-w-[1550px] px-6 pt-6 pb-12"}
+      data-desktop-today
+    >
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="mb-1 text-meta font-semibold text-muted-foreground">{t("nav.today")}</p>
-          <h1 className="text-page-sm sm:text-page">{formatHeroDate(new Date(), language)}</h1>
+          <h1 className="text-[32px] leading-normal font-bold tracking-[-1px]">
+            {formatHeroDate(new Date(), language)}
+          </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button disabled={addingNote} onClick={addNote}>
@@ -141,7 +146,12 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
       {children}
       <DayModes value={view} onChange={setView} />
       {view !== "overview" && (
-        <div className="mb-4 grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div
+          className={
+            styles.modeGrid +
+            " mb-4 grid min-w-0 items-start gap-4 @min-[700px]:grid-cols-[minmax(0,1fr)_min(36%,416px)]"
+          }
+        >
           {view === "focus" ? <DayTasks key={day} focus day={day} userId={userId} /> : <Schedule day={day} />}
           {view === "focus" ? (
             <div className="grid min-w-0 gap-4">
@@ -157,8 +167,8 @@ export function DesktopToday({ userId, children }: { userId?: string; children?:
         className={styles.board}
         ref={boardRef}
         data-today-board
-        data-description-open={descriptionOpen || view === "focus"}
-        data-note-column="0"
+        data-description-open="true"
+        data-focus={view === "focus"}
       >
         {order.slice(0, view === "focus" ? 2 : 3).map(card)}
         <div className={styles.lower}>{order.slice(3).map(card)}</div>

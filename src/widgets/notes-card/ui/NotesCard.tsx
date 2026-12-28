@@ -10,7 +10,7 @@ import {
   ListPlus,
   Pencil,
   RotateCcw,
-  StickyNote,
+  Notebook,
   Trash2,
 } from "lucide-react"
 import { moveNoteToTask, useNotes, type Note } from "@/entities/note"
@@ -35,7 +35,11 @@ export function NoteSavedStatus({ noteId }: { noteId: string | null }) {
   const { t } = useLanguage()
   return (
     <span role="status" className="self-center text-meta font-medium text-muted-foreground">
-      {noteId && <span key={noteId} className="note-saved">{t(pending ? "offline.pending" : "notes.saved")}</span>}
+      {noteId && (
+        <span key={noteId} className="note-saved">
+          {t(pending ? "offline.pending" : "notes.saved")}
+        </span>
+      )}
     </span>
   )
 }
@@ -129,7 +133,10 @@ export function NotesCard({
         pageNotes.map((note, index) => (
           <div
             key={note.id}
-            className={cn("border-b border-border last:border-0", savedId === note.id && "note-entry")}
+            className={cn(
+              !notebook && "border-b border-border last:border-0",
+              savedId === note.id && "note-entry",
+            )}
           >
             <div className="note-entry-content">
               <NoteRow
@@ -167,11 +174,14 @@ export function NotesCard({
           : "min-w-0 bg-card border border-card-border rounded-xl shadow-card overflow-hidden"
       }
     >
-      <div data-notes-header className={embedded ? "px-3 py-2 border-b border-border" : "p-4 border-b border-border space-y-3"}>
+      <div
+        data-notes-header
+        className={embedded ? "px-3 py-2 border-b border-border" : "p-4 border-b border-border space-y-3"}
+      >
         {!embedded && (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-bold text-lg flex gap-2 items-center">
-              <StickyNote size={18} className="text-primary" />
+              <Notebook size={18} className="text-primary" />
               {t("notes.title")}
               <NoteSavedStatus noteId={notebookSavedId} />
             </h2>
@@ -194,7 +204,8 @@ export function NotesCard({
           {(["current", "archive"] as const).map(value => (
             <Button
               key={value}
-              variant={tab === value ? "default" : "outline"}
+              variant={tab === value ? "secondary" : "ghost"}
+              className="rounded-md font-semibold aria-pressed:bg-fill"
               size="sm"
               aria-pressed={tab === value}
               onClick={() => {
@@ -204,29 +215,27 @@ export function NotesCard({
               }}
             >
               {t(`notes.${value}`)}
+              {(notebook || embedded) && value === "current" && <span aria-hidden> · {notes.filter(n => !n.archivedAt).length}</span>}
             </Button>
           ))}
         </div>
       </div>
       {notebook ? (
-        <div className="@container/notebook">
+        <div className="@container/notebook mx-4 mb-4">
           <div
             className={cn(
               notebook.descriptionOpen &&
-                "grid min-h-44 @min-[400px]/notebook:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]",
+                "grid min-h-[290px] @min-[400px]/notebook:grid-cols-[minmax(145px,36%)_minmax(0,1fr)]",
             )}
           >
-            <div className="min-w-0">{list}</div>
+            <div className="min-w-0 pt-3 @min-[400px]/notebook:pr-2.5">{list}</div>
             <div
               id={detailId}
               hidden={!notebook.descriptionOpen}
-              className="min-w-0 bg-sunken border-t border-border p-3 @min-[400px]/notebook:border-t-0 @min-[400px]/notebook:border-l"
+              className="min-w-0 border-t border-border p-4 @min-[400px]/notebook:border-t-0 @min-[400px]/notebook:border-l"
             >
               {notebook.adding ? (
-                <NoteForm
-                  onDone={notebook.onCloseAdd}
-                  onCreated={showCreatedNote}
-                />
+                <NoteForm onDone={notebook.onCloseAdd} onCreated={showCreatedNote} />
               ) : isLoaded && selectedNote ? (
                 <NoteDetails key={selectedNote.id} note={selectedNote} />
               ) : isLoaded && tab === "current" ? (
@@ -289,7 +298,7 @@ function NoteRow({
       data-note-id={note.id}
       className={cn(
         "group/note min-w-0",
-        onSelect ? "px-2 py-1.5" : "px-4 py-3",
+        onSelect ? "relative rounded-md p-3" : "px-4 py-3",
         onSelect && selected && "bg-fill",
         isDragging && "opacity-40",
       )}
@@ -300,7 +309,11 @@ function NoteRow({
           disabled={pending}
           variant="ghost"
           size="icon"
-          className="size-7 shrink-0 cursor-grab touch-none"
+          className={cn(
+            "size-7 shrink-0 cursor-grab touch-none",
+            onSelect &&
+              "absolute right-1 top-1 [@media(hover:hover)]:opacity-0 group-hover/note:opacity-100 focus-visible:opacity-100",
+          )}
           aria-label={t("notes.reorder")}
           title={t("notes.reorder")}
           onKeyDown={event => {
@@ -322,6 +335,8 @@ function NoteRow({
           aria-label={t(note.completed ? "notes.undo" : "notes.complete")}
           onClick={() => updateNote(note.id, { completed: !note.completed })}
           className={cn(
+            onSelect &&
+              "absolute bottom-1 right-1 [@media(hover:hover)]:opacity-0 group-hover/note:opacity-100 focus-visible:opacity-100",
             "size-6 mt-0.5 rounded-full border-2 shrink-0 flex items-center justify-center",
             note.completed
               ? "border-primary bg-primary text-primary-foreground"
@@ -332,7 +347,7 @@ function NoteRow({
         </button>
         <button
           type="button"
-          className="flex-1 min-w-0 text-left"
+          className={cn("flex-1 min-w-0 text-left",onSelect && "pr-5")}
           onClick={onSelect ?? (() => note.description && setExpanded(value => !value))}
           aria-pressed={onSelect ? selected : undefined}
           aria-expanded={!onSelect && note.description ? expanded : undefined}
@@ -347,6 +362,11 @@ function NoteRow({
           >
             {note.title}
           </span>
+          {onSelect && (
+            <small className="block mt-1 text-xs text-muted-foreground">
+              {new Date(note.updatedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+            </small>
+          )}
           {!onSelect && note.description && (
             <ChevronDown
               size={14}
@@ -384,9 +404,17 @@ function NoteDetails({ note }: { note: Note }) {
         <NoteForm note={note} focusDescription={form === "description"} onDone={() => setForm(null)} />
       ) : (
         <>
-          <h3 className="font-bold [overflow-wrap:anywhere]">{note.title}</h3>
+          <h3 className="font-bold text-[19px] [overflow-wrap:anywhere]">{note.title}</h3>
+          <small className="block text-muted-foreground">
+            {new Date(note.updatedAt).toLocaleString(undefined, {
+              day: "numeric",
+              month: "short",
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </small>
           {note.description ? (
-            <p className="max-w-[65ch] text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">
+            <p className="max-w-[65ch] leading-6 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">
               {note.description}
             </p>
           ) : (
@@ -460,7 +488,9 @@ function NoteActions({
             size={size}
             className={className}
             aria-label={archiveLabel}
-            onClick={() => updateNote(note.id, { archivedAt: note.archivedAt ? null : new Date().toISOString() })}
+            onClick={() =>
+              updateNote(note.id, { archivedAt: note.archivedAt ? null : new Date().toISOString() })
+            }
           >
             {showLabels ? archiveLabel : note.archivedAt ? <RotateCcw size={14} /> : <Archive size={14} />}
           </Button>
@@ -503,7 +533,10 @@ function MoveNoteForm({ note, onDone }: { note: Note; onDone: () => void }) {
     }
     await Promise.allSettled([refreshNotes(), refreshTasks()])
     toast.success(t("notes.movedToTask"), {
-      action: { label: t("notifications.open"), onClick: () => navigate("/tasks?task=" + encodeURIComponent(id)) },
+      action: {
+        label: t("notifications.open"),
+        onClick: () => navigate("/tasks?task=" + encodeURIComponent(id)),
+      },
     })
     return true
   }

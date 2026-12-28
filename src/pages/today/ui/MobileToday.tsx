@@ -1,4 +1,3 @@
-import { HabitGroupForm } from "@/features/habit-group-form"
 import { useDayMode } from "../lib/useDayMode"
 import { DayModes, DayTasks, Schedule } from "./components/DayModes"
 import { MatrixSummary } from "@/widgets/matrix-summary"
@@ -19,15 +18,13 @@ import { useMood } from "@/entities/mood"
 import { TodayMood } from "./components/TodayMood"
 import { useSleep } from "@/entities/sleep"
 import { TodaySleep } from "./components/TodaySleep"
-import { HabitForm } from "@/features/habit-form"
 import { AddIconButton } from "@/shared/ui/add-icon-button"
 import { NoteForm } from "@/features/note-form"
 import { GoalForm } from "@/features/goal-form"
 import { ReminderForm } from "@/features/reminder-form"
-import { useHabits, hasCompletion, selectHabitsOnDay } from "@/entities/habit"
+import { useHabits, selectHabitsOnDay } from "@/entities/habit"
 import { summarizeReminders } from "@/entities/reminder"
 import { GoalProgressSummary } from "@/widgets/goal-progress-summary"
-import { HabitTrackerGrid } from "@/widgets/habit-tracker-grid"
 import { ReminderSummary } from "@/widgets/reminder-summary"
 import { NotesCard, NoteSavedStatus, useNoteConfirmation } from "@/widgets/notes-card"
 import { useLocalDay } from "@/shared/lib/date"
@@ -44,18 +41,16 @@ import {
   type TodayBlock,
   type TodayFocusMode,
 } from "../lib/mobileTodayLayout"
-import { MobileTodayHabits } from "./components/MobileTodayHabits"
+import { TodayHabits } from "./components/MobileTodayHabits"
 import { formatHeroDate } from "../lib/formatHeroDate"
 
 const addLabels = {
   note: "notes.add",
-  habit: "habits.addHabit",
-  group: "habits.group.addBlock",
   goal: "goals.addGoal",
   reminder: "reminders.addReminder",
 } as const
 type AddKind = keyof typeof addLabels
-type Panel = { kind: AddKind | "manage"; groupId?: string } | { kind: "editHabit"; id: string }
+type Panel = { kind: AddKind }
 
 function MobileTodayBlock({
   block,
@@ -149,31 +144,7 @@ export function MobileToday({
   const [defaultMode, setDefaultMode] = useState<TodayFocusMode>()
   if (!defaultMode && remindersLoaded && reminderCount > 0) setDefaultMode("reminders")
   const mode = layout.focusMode ?? defaultMode ?? "goals"
-  const firstOpen = visible.find(
-    block => block !== "sleep" && block !== "mood" && block !== "matrix" && isOpen(block),
-  )
-  const addKind =
-    firstOpen === "notes"
-      ? "note"
-      : firstOpen === "habits"
-        ? "habit"
-        : firstOpen === "focus"
-          ? mode === "goals"
-            ? "goal"
-            : "reminder"
-          : undefined
-  const editingHabit =
-    panel?.kind === "editHabit" ? allHabits.find(habit => habit.id === panel.id) : undefined
-  const preferencesEditor = panel?.kind === "manage"
-  const panelTitle =
-    panel?.kind === "manage"
-      ? t("today.manageHabits")
-      : panel?.kind === "editHabit"
-        ? t("habits.detail.edit")
-        : panel
-          ? t(addLabels[panel.kind])
-          : ""
-
+  const panelTitle = panel ? t(addLabels[panel.kind]) : ""
   function isOpen(block: TodayBlock) {
     return !layout.collapsed.includes(block) || (block === "habits" && !!spotlightHabitId)
   }
@@ -218,7 +189,20 @@ export function MobileToday({
           ))}
         </div>
         {mode === "goals" ? (
-          <GoalProgressSummary goals={goals} embedded />
+          <>
+            <div className="px-3 pt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={offline}
+                onClick={() => setPanel({ kind: "goal" })}
+              >
+                <Plus size={15} />
+                {t("goals.addGoal")}
+              </Button>
+            </div>
+            <GoalProgressSummary goals={goals} embedded />
+          </>
         ) : (
           <ReminderSummary reminders={reminders} isLoaded={remindersLoaded} embedded />
         )}
@@ -226,7 +210,6 @@ export function MobileToday({
     )
   }
 
-  const done = habits.filter(habit => hasCompletion(habit, today)).length
   const titles = {
     matrix: t("nav.matrix"),
     mood: t("nav.mood"),
@@ -248,28 +231,22 @@ export function MobileToday({
   }
   return (
     <div data-mobile-today className="mx-auto max-w-lg space-y-3 px-3 py-3">
-      <div className="grid gap-3">
-        <h1 className="text-page-sm">{formatHeroDate(reference, language)}</h1>
-        {addKind ? (
-          <Button
-            type="button"
-            data-today-add={addKind}
-            disabled={offline && addKind !== "note" && addKind !== "reminder"}
-            className="min-h-11 w-full"
-            onClick={() => setPanel({ kind: addKind })}
-          >
-            <Plus size={18} />
-            {t(addLabels[addKind])}
-          </Button>
-        ) : visible.some(isOpen) ? null : (
-          <p
-            data-today-empty-action
-            className="rounded-lg border border-border bg-card p-3 text-sm text-muted-foreground"
-          >
-            {t("today.openToStart")}
-          </p>
-        )}
-      </div>
+      <header className="flex items-center justify-between gap-2">
+        <div>
+          <small className="text-muted-foreground">{t("nav.today")}</small>
+          <h1 className="text-xl font-bold tracking-tight">{formatHeroDate(reference, language)}</h1>
+        </div>
+        <Button
+          size="icon"
+          aria-label={t("notes.add")}
+          onClick={() => {
+            if (!isOpen("notes")) toggleBlock("notes")
+            setPanel({ kind: "note" })
+          }}
+        >
+          <Plus size={18} />
+        </Button>
+      </header>
       {children}
       <DayModes value={view} onChange={setView} />
       <div className="space-y-3">
@@ -277,53 +254,41 @@ export function MobileToday({
         {view !== "overview" && <Schedule day={today} />}
         {view === "timeline" && <DayTasks key={today} focus={false} day={today} userId={userId} />}
 
-        {visible.map(block => (
-          <MobileTodayBlock
-            key={block}
-            block={block}
-            title={titles[block]}
-            savedNoteId={block === "notes" ? savedNoteId : undefined}
-            icon={icons[block]}
-            open={isOpen(block)}
-            badge={
-              block === "habits" && habits.length
-                ? t("habits.doneToday", { done, total: habits.length })
-                : undefined
-            }
-            onAdd={
-              block === "notes" || (block === "focus" && mode === "reminders")
-                ? () => {
-                    if (!isOpen(block)) toggleBlock(block)
-                    setPanel({ kind: block === "notes" ? "note" : "reminder" })
-                  }
-                : undefined
-            }
-            onToggle={() => toggleBlock(block)}
-          >
-            {block === "matrix" ? (
-              isOpen(block) && <MatrixSummary />
-            ) : block === "mood" ? (
-              <TodayMood mood={mood} />
-            ) : block === "sleep" ? (
-              <TodaySleep sleep={sleep} />
-            ) : block === "notes" ? (
-              <NotesCard embedded createdNoteId={savedNoteId} />
-            ) : block === "focus" ? (
-              renderFocus()
-            ) : (
-              <MobileTodayHabits
-                habits={habits}
-                today={today}
-                view={layout.habitView ?? "grid"}
-                offline={offline}
-                onEdit={id => setPanel({ kind: "editHabit", id })}
-                onAdd={groupId => setPanel({ kind: "habit", groupId })}
-                onAddGroup={() => setPanel({ kind: "group" })}
-                onManage={() => setPanel({ kind: "manage" })}
-              />
-            )}
-          </MobileTodayBlock>
-        ))}
+        {visible.map(block =>
+          block === "habits" ? (
+            <TodayHabits key={block} habits={habits} today={today} spotlightHabitId={spotlightHabitId} />
+          ) : (
+            <MobileTodayBlock
+              key={block}
+              block={block}
+              title={titles[block]}
+              savedNoteId={block === "notes" ? savedNoteId : undefined}
+              icon={icons[block]}
+              open={isOpen(block)}
+              onAdd={
+                block === "notes" || (block === "focus" && mode === "reminders")
+                  ? () => {
+                      if (!isOpen(block)) toggleBlock(block)
+                      setPanel({ kind: block === "notes" ? "note" : "reminder" })
+                    }
+                  : undefined
+              }
+              onToggle={() => toggleBlock(block)}
+            >
+              {block === "matrix" ? (
+                isOpen(block) && <MatrixSummary />
+              ) : block === "mood" ? (
+                <TodayMood mood={mood} />
+              ) : block === "sleep" ? (
+                <TodaySleep sleep={sleep} />
+              ) : block === "notes" ? (
+                <NotesCard embedded createdNoteId={savedNoteId} />
+              ) : (
+                renderFocus()
+              )}
+            </MobileTodayBlock>
+          ),
+        )}
       </div>
       <Sheet
         open={panel !== null}
@@ -343,18 +308,6 @@ export function MobileToday({
             )}
             {panel.kind === "goal" && <GoalForm mobile onDone={closePanel} onSavingChange={setSavingGoal} />}
             {panel.kind === "reminder" && <ReminderForm embedded onDone={closePanel} />}
-            {panel.kind === "group" && <HabitGroupForm onDone={closePanel} />}
-            {panel.kind === "habit" && <HabitForm lockedGroupId={panel.groupId} onDone={closePanel} />}
-            {editingHabit && <HabitForm habit={editingHabit} onDone={closePanel} />}
-            {preferencesEditor && (
-              <HabitTrackerGrid
-                habits={habits}
-                todayView={{
-                  mode: layout.habitView ?? "grid",
-                  onChange: habitView => changeLayout({ ...layout, habitView }),
-                }}
-              />
-            )}
           </SheetContent>
         )}
       </Sheet>
