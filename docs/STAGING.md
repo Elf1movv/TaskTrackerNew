@@ -29,6 +29,10 @@
 
 ## Текущее состояние
 
+28.12.2026. [5aaa56f](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52277557072) выложен на тест. /api/health, /tasks, /goals вернули 200. В view-toggle-Cz7Pk5Nr.js проверены data-linked-target и scrollIntoView, в view-toggle-Dz2kP1ez.css подсветка и внутренний отступ. Ручная проверка с входом открыта. Основной сайт без изменений.
+
+### Оформление макета 30
+
 28.12.2026. [6f6806b](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52274895467) успешно выложен на тест. /api/health, /tasks и /goals ответили 200. В index-BJrlOjGj.js и index-Dbq0oDim.js подтверждена разметка макета 30. В view-toggle-CYF1PUVd.css проверены заголовки, категории слева от 768 px и последний край ленты. Визуальная приёмка с входом открыта. Основной сайт не менялся.
 
 ### Версия с общей логикой
