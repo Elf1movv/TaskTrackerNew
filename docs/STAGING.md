@@ -29,6 +29,8 @@
 
 ## Текущее состояние
 
+28.12.2026. [c33f7f9](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52340347556) на тесте. Проверки, сборка и выкладка успешны. /api/health, /today и /tasks вернули 200. В index-CxpSlus4.js проверено Move right, в index-DqfXPl7N.js проверены Daily focus и Timeline. Визуальная приёмка с входом открыта.
+
 28.12.2026. [b425f57](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52284603436) на тесте. Проверки, сборка и выкладка успешны. /api/health, /tasks, /goals вернули 200, index-D5S96fKv.js подключает index-DINwSLll.js с /goals/link и Select more tasks. Проверка с входом открыта.
 
 28.12.2026. [5aaa56f](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52277557072) выложен на тест. /api/health, /tasks, /goals вернули 200. В view-toggle-Cz7Pk5Nr.js проверены data-linked-target и scrollIntoView, в view-toggle-Dz2kP1ez.css подсветка и внутренний отступ. Ручная проверка с входом открыта. Основной сайт без изменений.
