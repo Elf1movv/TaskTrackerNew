@@ -1,3 +1,4 @@
+import { useCategories } from "@/entities/category"
 import { useId, useState } from "react"
 import { CalendarDays, Check, X } from "lucide-react"
 import { format, parseISO } from "date-fns"
@@ -37,6 +38,9 @@ export function GoalForm({
   const { addGoal, updateGoal, saveGoal } = useGoals()
   useHoldSync("goal")
   const { t, language } = useLanguage()
+  const { categories } = useCategories()
+  const [picked, setPicked] = useState(goal?.category)
+  const category = picked ?? (goal ? "" : (categories[0]?.name ?? ""))
   const fieldId = useId()
   const [title, setTitle] = useState(goal?.title ?? "")
   const [description, setDescription] = useState(goal?.description ?? "")
@@ -63,6 +67,7 @@ export function GoalForm({
       description: description.trim(),
       targetDate: hasTargetDate ? targetDate : null,
       color,
+      category: category || null,
     }
     if (mobile) {
       setSaving(true)
@@ -165,6 +170,21 @@ export function GoalForm({
           {t("goalForm.descriptionLabel")}
         </label>
       )}
+      <label className="grid gap-1 text-sm">
+        {t("tasks.categoryDirectory")}
+        <select
+          className="rounded-md border bg-background p-2"
+          value={category}
+          disabled={saving}
+          onChange={e => setPicked(e.target.value)}
+        >
+          {(!categories.length || goal) && <option value="">{t("tasks.noCategory")}</option>}
+          {category && !categories.some(c => c.name === category) && <option>{category}</option>}
+          {categories.map(c => (
+            <option key={c.id}>{c.name}</option>
+          ))}
+        </select>
+      </label>
       <Textarea
         id={fieldId + "-description"}
         value={description}

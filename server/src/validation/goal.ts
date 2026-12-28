@@ -1,7 +1,15 @@
 import { z } from "zod"
 import { dayString } from "./dateTime.js"
 
+const details = {
+  dueDate: dayString.nullable().optional(),
+  completedAt: z.string().datetime().nullable().optional(),
+  priority: z.enum(["low", "medium", "high"]).optional(),
+  description: z.string().nullable().optional(),
+}
+
 const milestoneSchema = z.object({
+  ...details,
   id: z.string(),
   title: z.string().min(1),
   completed: z.boolean(),
@@ -12,6 +20,7 @@ const milestoneSchema = z.object({
 })
 
 const subgoalSchema = z.object({
+  ...details,
   id: z.string(),
   title: z.string().min(1),
   milestones: z.array(milestoneSchema),

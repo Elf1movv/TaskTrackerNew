@@ -89,7 +89,7 @@ export function TaskForm({
   const [category, setCategory] = useState(restored?.category ?? task?.category ?? lockedCategory ?? categories[0]?.name ?? "")
   const [hasDueDate, setHasDueDate] = useState(!!(restored?.dueDate ?? task?.dueDate))
   const [dueDate, setDueDate] = useState(restored?.dueDate ?? task?.dueDate ?? getTodayKey())
-  const showCategoryPicker = !!task || !lockedCategory
+  const showCategoryPicker = !!task || lockedCategory === undefined
 
   useEffect(() => {
     if (!drafts) return
@@ -135,6 +135,7 @@ export function TaskForm({
       setSaving(true)
       const saved = await onCreate({ ...patch, completed: false })
       setSaving(false)
+      setSaveFailed(!saved)
       if (!saved) return
     } else {
       addTask({ ...patch, completed: false })
@@ -164,7 +165,7 @@ export function TaskForm({
     <div className="flex min-w-0 max-w-full items-center gap-2">
       <span className="shrink-0 text-xs text-muted-foreground">{t("taskForm.category")}</span>
       <span className="min-w-0 rounded-lg bg-muted px-2.5 py-1 text-xs [overflow-wrap:anywhere]">
-        {category}
+        {lockedCategory ?? category}
       </span>
     </div>
   )

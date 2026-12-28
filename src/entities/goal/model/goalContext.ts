@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react"
 import type { Goal } from "./goal"
 
-export type GoalDraft = Pick<Goal, "title" | "description" | "targetDate" | "color">
+export type GoalDraft = Pick<Goal, "title" | "description" | "targetDate" | "color" | "category">
 
 // Step operations take an optional `subgoalId`: without it they act on the
 // goal's own steps, with it on that subgoal's steps (two-level tree).
@@ -20,6 +20,7 @@ export interface GoalContextValue {
   saveGoal: (draft: GoalDraft, id?: string) => Promise<boolean>
   deleteGoal: (id: string) => Promise<boolean>
   reorderGoals: (draggedId: string, targetId: string) => void
+  saveTree?: (goal: Goal, milestones: Goal["milestones"], subgoals: Goal["subgoals"]) => Promise<boolean>
   addMilestone: (goalId: string, title: string, subgoalId?: string) => void
   updateMilestone: (goalId: string, milestoneId: string, title: string, subgoalId?: string) => void
   deleteMilestone: (goalId: string, milestoneId: string, subgoalId?: string) => void

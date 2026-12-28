@@ -205,3 +205,68 @@ describe("goals router", () => {
     expect(list.body.map((g: { title: string }) => g.title)).toEqual(["Mine"])
   })
 })
+
+it("keeps selected tasks only and rejects stale or foreign detach", async () => {
+  const agent = await createAuthenticatedAgent(app)
+  const id = crypto.randomUUID()
+  const row = { id: "a", completed: false, title: "Keep", dueDate: "2026-12-29", priority: "high" }
+  const created = await agent
+    .post("/api/goals")
+    .send({ ...baseGoal, id, category: "Work", milestones: [row, { ...row, id: "b", title: "Drop" }] })
+    .expect(201)
+  const path = "/api/goals/" + id + "/detach"
+  const payload = { keep: ["a"], expectedUpdatedAt: created.body.updatedAt }
+  await (await createAuthenticatedAgent(app)).post(path).send(payload).expect(409)
+  await agent
+    .post(path)
+    .send({ ...payload, expectedUpdatedAt: "2025-01-01T00:00:00.000Z" })
+    .expect(409)
+  await agent
+    .post(path)
+    .send({ ...payload, keep: ["unknown"] })
+    .expect(409)
+  await agent.post(path).send(payload).expect(204)
+  expect((await agent.get("/api/tasks")).body).toMatchObject([
+    { title: "Keep", category: "Work", priority: "high", dueDate: row.dueDate },
+  ])
+  expect((await agent.get("/api/goals")).body).toEqual([])
+})
+
+it("combines standalone and linked history in pages of ten", async () => {
+  const agent = await createAuthenticatedAgent(app)
+  const id = crypto.randomUUID()
+  const milestones = Array.from({ length: 10 }, (_, i) => ({ id: String(i), title: "Done", completed: true }))
+  await agent
+    .post("/api/goals")
+    .send({
+      ...baseGoal,
+      id,
+      category: "Work",
+      milestones,
+      subgoals: [{ id: "p", title: "Parent", milestones: [{ id: "q", title: "Child", completed: true }] }],
+    })
+    .expect(201)
+  const taskId = crypto.randomUUID()
+  await agent
+    .post("/api/tasks")
+    .send({
+      id: taskId,
+      title: "Task",
+      category: "Work",
+      completed: true,
+      completedAt: new Date().toISOString(),
+      description: null,
+      dueDate: null,
+      priority: "low",
+    })
+    .expect(201)
+  const path = "/api/tasks?view=history&linked=1&category=Work&page="
+  const first = await agent.get(path + "1").expect(200)
+  const next = await agent.get(path + "2").expect(200)
+  expect(first.body.pageIds).toHaveLength(10)
+  expect(next.body.pageIds).toHaveLength(2)
+  expect(new Set([...first.body.pageIds, ...next.body.pageIds])).toEqual(
+    new Set([taskId, id + ":p", ...milestones.map(m => id + ":" + m.id)]),
+  )
+  expect((await agent.get("/api/tasks?view=history")).body.pageIds).toEqual([taskId])
+})

@@ -1,3 +1,5 @@
+import { z } from "zod"
+import { randomUUID } from "node:crypto"
 import { Router } from "express"
 import type { Prisma } from "@prisma/client"
 import { ownerTransaction } from "../lib/productLogic.js"
@@ -190,6 +192,59 @@ goalsRouter.patch("/:id", async (req, res) => {
 
   const updated = await db.goal.findUniqueOrThrow({ where: { id: req.params.id } })
   res.json(toClientGoal(updated))
+})
+
+const detachSchema = z.object({
+  expectedUpdatedAt: z.string().datetime(),
+  keep: z.array(z.string()),
+})
+goalsRouter.post("/:id/detach", async (req, res) => {
+  const parsed = detachSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid selection" })
+    return
+  }
+  const { keep, expectedUpdatedAt } = parsed.data
+  const userId = req.userId
+  const ok = await ownerTransaction(userId, async tx => {
+    const where = { id: req.params.id, userId, updatedAt: new Date(expectedUpdatedAt) }
+    const goal = await tx.goal.findFirst({ where })
+    if (!goal) return false
+    const tree = createGoalSchema.parse(toClientGoal(goal))
+    const rows = [
+      ...tree.milestones,
+      ...(tree.subgoals ?? []).flatMap(parent => [
+        { ...parent, completed: parent.milestones.length > 0 && parent.milestones.every(m => m.completed) },
+        ...parent.milestones,
+      ]),
+    ]
+    const selected = rows.filter(row => keep.includes(row.id))
+    if (selected.length !== keep.length || new Set(selected.map(r => r.id)).size !== keep.length) return false
+    if (!(await tx.goal.deleteMany({ where })).count) return false
+    if (selected.length) {
+      const { _max } = await tx.task.aggregate({ where: { userId }, _max: { order: true } })
+      await tx.task.createMany({
+        data: selected.map((row, index) => ({
+          id: randomUUID(),
+          userId,
+          title: row.title,
+          category: goal.category ?? "",
+          priority: row.priority ?? "medium",
+          dueDate: row.dueDate ? new Date(row.dueDate) : null,
+          description: row.description ?? null,
+          completed: row.completed,
+          completedAt: row.completed && row.completedAt ? new Date(row.completedAt) : null,
+          order: (_max.order ?? -1) + 1 + index,
+        })),
+      })
+    }
+    return true
+  })
+  if (!ok) {
+    res.status(409).json({ error: "Goal changed or selection invalid" })
+    return
+  }
+  res.status(204).end()
 })
 
 goalsRouter.delete("/:id", async (req, res) => {

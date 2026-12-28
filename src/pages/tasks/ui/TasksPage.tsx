@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react"
-import { Link, useSearchParams } from "react-router"
+import { useSearchParams } from "react-router"
 import { useCategories, type Category } from "@/entities/category"
 import { useTasks } from "@/entities/task"
 import { TaskForm } from "@/features/task-form"
@@ -7,10 +7,8 @@ import { useLanguage } from "@/shared/lib/i18n"
 import { checkConnection, useIsOffline } from "@/shared/lib/pwa"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog"
 import { DueFilterNotice } from "@/shared/ui/due-filter-notice"
-import { useIsMobile } from "@/shared/ui/use-mobile"
 import { TaskBoard } from "@/widgets/task-board"
 import { TasksProvider, useTasksContext } from "../connectors"
-import { MobileTasksPage } from "./MobileTasksPage"
 
 function DesktopTaskList({
   category,
@@ -25,8 +23,7 @@ function DesktopTaskList({
 }) {
   const { hasSnapshot, loadFailed, refreshTasks } = useTasks()
   const { hasSnapshot: catalogReady, loadFailed: catalogFailed, refreshCategories } = useCategories()
-  const { selectedTasks, activeTasks, completedPage, completedCount, page, pageCount, setPage } =
-    useTasksContext()
+  const { selectedTasks, activeTasks, completedCount } = useTasksContext()
   const offline = useIsOffline()
   const [retrying, setRetrying] = useState(false)
   const wasOffline = useRef(offline)
@@ -71,15 +68,11 @@ function DesktopTaskList({
     <TaskBoard
       selectedTasks={selectedTasks}
       activeTasks={activeTasks}
-      completedPage={completedPage}
       completedCount={completedCount}
       category={category}
       categoryId={categoryId}
       onSelectCategory={onSelectCategory}
       onCategoryDeleted={onCategoryDeleted}
-      page={page}
-      pageCount={pageCount}
-      onPageChange={setPage}
       status={status}
       catalogReady={catalogReady}
       offline={offline}
@@ -179,7 +172,6 @@ const BoardPreview =
     : null
 
 export function TasksPage() {
-  const mobile = useIsMobile()
   const [params, setParams] = useSearchParams()
   if (BoardPreview && params.get("preview") === "30") {
     return (
@@ -195,14 +187,5 @@ export function TasksPage() {
       </Suspense>
     )
   }
-  return (
-    <>
-      {Preview && (
-        <Link className="block px-4 py-2 text-sm text-primary hover:underline" to="?preview=30">
-          Открыть макет 30 · Демо-данные
-        </Link>
-      )}
-      {mobile ? <MobileTasksPage /> : <DesktopTasksPage />}
-    </>
-  )
+  return <DesktopTasksPage />
 }

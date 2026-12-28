@@ -3,7 +3,7 @@ import type { Task } from "../model/task"
 import { taskRepository } from "./taskRepository"
 
 export type TaskView = "current" | "calendar" | "matrix" | "tasks"
-export type TaskPage = { category: string | null; page: number }
+export type TaskPage = { category: string | null; page: number; linked?: boolean }
 export type TaskSummary = {
   omitted: { category: string; day: string | null; count: number }[]
   pageIds: string[]
@@ -14,10 +14,16 @@ export type TaskSummary = {
 export function createTaskReader(accept: (summary: TaskSummary | null) => void) {
   let version: string | undefined
   return (view: TaskView, request: TaskPage | null, focus: string | null) =>
-    windowRepository(view, request, focus, () => version, (next, summary) => {
-      version = next
-      accept(summary)
-    })
+    windowRepository(
+      view,
+      request,
+      focus,
+      () => version,
+      (next, summary) => {
+        version = next
+        accept(summary)
+      },
+    )
 }
 
 function windowRepository(
@@ -32,6 +38,7 @@ function windowRepository(
     zone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
   })
   if (request) {
+    if (request.linked) params.set("linked", "1")
     params.set("page", String(request.page))
     if (request.category !== null) params.set("category", request.category)
   }

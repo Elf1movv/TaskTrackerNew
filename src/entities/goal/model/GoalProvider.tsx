@@ -76,8 +76,17 @@ export function GoalProvider({ children }: { children: ReactNode }) {
   // recomputed here for the optimistic view; the server recomputes it again
   // and its value wins (server/src/lib/goalProgress.ts).
   const saveTree = useCallback(
-    (goal: Goal, milestones: Milestone[], subgoals: Subgoal[]) =>
-      update(goal.id, { milestones, subgoals, progress: computeGoalProgress(milestones, subgoals) }),
+    async (goal: Goal, milestones: Milestone[], subgoals: Subgoal[]) => {
+      let saved = false
+      await update(
+        goal.id,
+        { milestones, subgoals, progress: computeGoalProgress(milestones, subgoals) },
+        result => {
+          saved = result
+        },
+      )
+      return saved
+    },
     [update],
   )
 
@@ -131,7 +140,11 @@ export function GoalProvider({ children }: { children: ReactNode }) {
   const toggleMilestone = useCallback(
     (goalId: string, milestoneId: string, subgoalId?: string) =>
       editSteps(goalId, subgoalId, steps =>
-        steps.map(m => (m.id === milestoneId ? { ...m, completed: !m.completed } : m)),
+        steps.map(m =>
+          m.id === milestoneId
+            ? { ...m, completed: !m.completed, completedAt: m.completed ? null : new Date().toISOString() }
+            : m,
+        ),
       ),
     [editSteps],
   )
@@ -188,6 +201,7 @@ export function GoalProvider({ children }: { children: ReactNode }) {
       saveGoal,
       deleteGoal,
       reorderGoals,
+      saveTree,
       addMilestone,
       updateMilestone,
       deleteMilestone,
@@ -210,6 +224,7 @@ export function GoalProvider({ children }: { children: ReactNode }) {
       saveGoal,
       deleteGoal,
       reorderGoals,
+      saveTree,
       addMilestone,
       updateMilestone,
       deleteMilestone,

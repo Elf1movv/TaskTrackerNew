@@ -10,12 +10,14 @@ import { PointerSortHandle, sortRowClass } from "@/shared/ui/pointer-sort-list"
 
 export function TaskRow({
   task,
+  dates = true,
   showCategory,
   sortable = false,
   readOnly,
   onOpen,
   onChangeCategory,
 }: {
+  dates?: boolean
   task: Task
   showCategory: boolean
   sortable?: boolean
@@ -27,7 +29,7 @@ export function TaskRow({
   const { t, language } = useLanguage()
   const date = task.completed
     ? t("tasks.doneOn", { date: formatDay(new Date(task.completedAt ?? task.updatedAt), language) })
-    : task.dueDate
+    : dates && task.dueDate
       ? formatDay(task.dueDate, language)
       : undefined
   const pending = useCompletions()?.rows.some(row => row.kind === "task" && row.id === task.id)
@@ -40,7 +42,7 @@ export function TaskRow({
       data-sort-title={draggable ? task.title : undefined}
       className={
         sortRowClass +
-        " group flex min-h-11 items-center gap-2 rounded-md border-t border-border px-3 first:border-t-0 hover:bg-sunken"
+        " group flex min-h-11 items-center gap-2 border-t border-border px-3 first:border-t-0 hover:bg-sunken"
       }
     >
       <TaskToggleCheckbox taskId={task.id} completed={task.completed} size={19} />
@@ -80,20 +82,25 @@ export function TaskRow({
       <span className="shrink-0" role="img" aria-label={t(`taskForm.${task.priority}`)}>
         <PriorityDot priority={task.priority} size={15} aria-hidden />
       </span>
-      <div className="flex shrink-0 items-center gap-0.5">
-        <button
-          type="button"
-          onClick={onChangeCategory}
-          aria-label={t("tasks.changeCategory") + " · " + task.title}
-          title={t("tasks.changeCategory")}
-          className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-fill hover:text-foreground"
+      <details className="relative shrink-0">
+        <summary
+          className="list-none cursor-pointer rounded-md p-2 text-muted-foreground hover:bg-fill"
+          aria-label={t("tasks.edit") + " · " + task.title}
         >
-          <FolderInput size={15} aria-hidden />
-        </button>
-        {!readOnly && <AddToMatrixButton kind="task" id={task.id} completed={task.completed} />}
-        {sortable ? (
-          <PointerSortHandle label={t("tasks.move") + " · " + task.title} disabled={!draggable} />
-        ) : !readOnly && (
+          •••
+        </summary>
+        <div className="absolute right-0 z-10 flex items-center gap-1 border rounded-lg bg-card p-1 shadow-raised">
+          <button
+            type="button"
+            onClick={onChangeCategory}
+            aria-label={t("tasks.changeCategory") + " · " + task.title}
+            title={t("tasks.changeCategory")}
+            className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-fill hover:text-foreground"
+          >
+            <FolderInput size={15} aria-hidden />
+          </button>
+          {!readOnly && <AddToMatrixButton kind="task" id={task.id} completed={task.completed} />}
+          {!readOnly && (
             <button
               type="button"
               onClick={onOpen}
@@ -102,9 +109,11 @@ export function TaskRow({
             >
               <Pencil size={14} aria-hidden />
             </button>
-        )}
-        <DeleteTaskButton task={task} />
-      </div>
+          )}
+          <DeleteTaskButton task={task} />
+        </div>
+      </details>
+      {sortable && <PointerSortHandle label={t("tasks.move") + " · " + task.title} disabled={!draggable} />}
     </div>
   )
 }

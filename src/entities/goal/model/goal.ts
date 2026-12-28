@@ -4,6 +4,10 @@ export interface Milestone {
   completed: boolean
   // Position among the goal's top-level items (own steps + subgoals); see
   // lib/goalItems.ts. Unused for steps inside a subgoal.
+  dueDate?: string | null
+  completedAt?: string | null
+  priority?: "low" | "medium" | "high"
+  description?: string | null
   order?: number
 }
 
@@ -13,6 +17,10 @@ export interface Subgoal {
   title: string
   milestones: Milestone[]
   // Position among the goal's top-level items — see lib/goalItems.ts.
+  dueDate?: string | null
+  completedAt?: string | null
+  priority?: "low" | "medium" | "high"
+  description?: string | null
   order?: number
 }
 
@@ -29,8 +37,6 @@ export interface Goal {
   milestones: Milestone[]
   subgoals: Subgoal[]
   color: string
-  // No category: categories belong to tasks only (owner decision 2026-11-12).
-  // The server still stores and returns Goal.category until the schema
-  // cleanup (BACKLOG); the interface ignores it.
+  category?: string | null
   updatedAt: string
 }

@@ -7,7 +7,6 @@ import { useLanguage } from "@/shared/lib/i18n"
 import { OfflineNotice } from "@/shared/ui/offline-info"
 import { useIsOffline } from "@/shared/lib/pwa"
 import { Button } from "@/shared/ui/button"
-import { DatePickerField, TimePickerField } from "@/shared/ui/schedule-picker"
 import { TrackerMoment } from "@/shared/ui/tracker-moment"
 import { RatingFace, RatingPicker } from "@/shared/ui/rating-face"
 import { Checkbox } from "@/shared/ui/checkbox"
@@ -113,9 +112,6 @@ function EditSleep({
   const [kind, setKind] = useState<SleepInput["kind"]>(entry?.kind ?? "main")
   const linked = !manual && kind === "main" && !active
   const day = end.slice(0, 10)
-  const previous = subDays(parseISO(day), 1)
-  const shortDate = (date: Date) =>
-    date.toLocaleDateString(t("ru-RU", "en-GB"), { day: "numeric", month: "short" })
   const [now, setNow] = useState(() => Date.now())
   function changeNight(date: string, from: string, to: string) {
     setStart(nightStart(date, from, to))
@@ -218,81 +214,46 @@ function EditSleep({
               </Button>
             ))}
           </div>
-          {!active && kind === "main" && (
-            <div className="space-y-2">
-              {linked && (
-                <>
-                  <p className="text-sm font-semibold">
-                    {t("Ночь · выберите день пробуждения", "Night · select wake date")}
-                  </p>
-                  <DatePickerField
-                    label={t("День пробуждения", "Wake date")}
-                    value={day}
-                    triggerText={shortDate(previous) + " → " + shortDate(parseISO(day))}
-                    maxDate={local(new Date(now)).slice(0, 10)}
-                    className="w-full justify-between"
-                    onChange={date => {
-                      if (date) changeNight(date, start.slice(11), end.slice(11))
-                    }}
-                  />
-                  <div className="grid grid-cols-2 gap-3">
-                    {[start, end].map((value, i) => {
-                      const label = i ? t("Проснулись", "Woke up") : t("Уснули", "Fell asleep")
-                      return (
-                        <div key={label} className="min-w-0 space-y-1">
-                          <p className="text-xs text-muted-foreground">
-                            {label} · {shortDate(parseISO(value.slice(0, 10)))}
-                          </p>
-                          <TimePickerField
-                            label={label}
-                            value={value.slice(11)}
-                            clearable={false}
-                            onChange={time => {
-                              if (time) changeNight(day, i ? start.slice(11) : time, i ? time : end.slice(11))
-                            }}
-                          />
-                        </div>
-                      )
-                    })}
-                  </div>
-                </>
-              )}
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  if (manual) changeNight(day, start.slice(11), end.slice(11))
-                  setManual(!manual)
-                }}
-              >
-                {manual
-                  ? t("Выбрать ночь целиком", "Choose a night")
-                  : t("Указать даты отдельно", "Set dates separately")}
-              </Button>
-            </div>
-          )}
-          {!linked && (
-            <TrackerMoment
-              label={t("Когда уснули", "Fell asleep")}
-              value={start}
-              onChange={next => {
-                setStart(next)
-                setNow(Date.now())
-              }}
-            />
-          )}
+          <TrackerMoment
+            label={t("Когда уснули", "Fell asleep")}
+            value={start}
+            onChange={next => {
+              if (linked && next.slice(0, 10) === start.slice(0, 10)) {
+                changeNight(day, next.slice(11), end.slice(11))
+                return
+              }
+              if (linked) setManual(true)
+              setStart(next)
+              setNow(Date.now())
+            }}
+          />
           {!active && (
             <>
-              {!linked && (
-                <TrackerMoment
-                  label={t("Пробуждение · день в истории", "Wake up · history date")}
-                  value={end}
-                  onChange={next => {
+              <TrackerMoment
+                label={t("Пробуждение · день в истории", "Wake up · history date")}
+                value={end}
+                onChange={next => {
+                  if (linked) changeNight(next.slice(0, 10), start.slice(11), next.slice(11))
+                  else {
                     setEnd(next)
                     setNow(Date.now())
+                  }
+                }}
+              />
+              {kind === "main" && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    if (manual) changeNight(day, start.slice(11), end.slice(11))
+                    setManual(!manual)
                   }}
-                />
+                >
+                  {manual
+                    ? t("Определить дату засыпания по времени", "Infer bedtime date from times")
+                    : t("Указать даты отдельно", "Set dates separately")}
+                </Button>
               )}
               {!invalid && (
                 <p aria-live="polite" className="rounded-lg bg-muted p-3 text-sm">
