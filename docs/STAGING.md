@@ -29,6 +29,8 @@
 
 ## Текущее состояние
 
+28.12.2026. [b425f57](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52284603436) на тесте. Проверки, сборка и выкладка успешны. /api/health, /tasks, /goals вернули 200, index-D5S96fKv.js подключает index-DINwSLll.js с /goals/link и Select more tasks. Проверка с входом открыта.
+
 28.12.2026. [5aaa56f](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52277557072) выложен на тест. /api/health, /tasks, /goals вернули 200. В view-toggle-Cz7Pk5Nr.js проверены data-linked-target и scrollIntoView, в view-toggle-Dz2kP1ez.css подсветка и внутренний отступ. Ручная проверка с входом открыта. Основной сайт без изменений.
 
 ### Оформление макета 30
