@@ -29,6 +29,10 @@
 
 ## Текущее состояние
 
+28.12.2026. [8c0b22f](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52246420211) выложен на тест. /api/health, /tasks, /goals и /sleep ответили 200. В index-Bq3TcEwO.js найден переключатель дат, в index-Dius5qbg.js — доска и /detach. Вход и ручная проверка на телефоне не проводились. Основной сайт без изменений.
+
+### Предыдущая выкладка
+
 28.12.2026. [8b905a9](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52232565780) успешно выложен на [стенд](https://test.mytracker.space/tasks?preview=30#goals-board). После краткого 502 проверены HTTP 200 для /api/health, /tasks?preview=30, /goals, BoardPreview-DHS-K75Q.js и BoardPreview-UTTNjKos.css. В JS и CSS совпадает board-preview, есть конечное выравнивание ленты. Проверка на телефоне открыта. Основной сайт не обновлялся.
 
 28.12.2026. [008eb39](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52230848627) выложен на стенд. Проверки, сборка и деплой успешны. HTTP 200 на /api/health, /tasks?preview=30, /goals и оба ресурса BoardPreview. При проверке выявлено несовпадение gallery28 в разметке и board-preview в CSS. Исправлено в 8b905a9.
