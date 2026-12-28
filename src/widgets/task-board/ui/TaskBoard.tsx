@@ -23,6 +23,7 @@ import { Button } from "@/shared/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog"
 import { Pager } from "@/shared/ui/pager"
 import { PointerSortList } from "@/shared/ui/pointer-sort-list"
+import { LinkTasks } from "./LinkTasks"
 import { TaskRow } from "./components"
 
 const card = "min-w-0 rounded-xl border border-card-border bg-card shadow-card"
@@ -87,6 +88,25 @@ export function TaskBoard({
     }
     return ok
   }
+  const [selection, selectTasks] = useState<Task[]>([])
+  const [linking, showLink] = useState(false)
+  const picking = selection.length > 0
+  function cancelLink() {
+    showLink(false)
+    selectTasks([])
+  }
+  function selectTask(task: Task) {
+    if (selection.some(t => t.id === task.id)) {
+      selectTasks(selection.filter(t => t.id !== task.id))
+      return
+    }
+    if (selection.length >= 100) {
+      toast.error(language === "ru" ? "За один раз можно выбрать до 100 задач" : "Select up to 100 tasks")
+      return
+    }
+    if (!picking) showLink(true)
+    selectTasks([...selection, task])
+  }
   const [target, choose] = useState("")
   const destination = goals.find(g => g.id === target)
   const ru = language === "ru"
@@ -100,6 +120,7 @@ export function TaskBoard({
     if (!params.has("linked")) return
     const next = new URLSearchParams(params)
     next.delete("linked")
+    next.delete("child")
     setParams(next, { replace: true })
   }
   const linked: Task[] = links.map(({ goal, row, id }) => ({
@@ -216,8 +237,9 @@ export function TaskBoard({
     if (link)
       return (
         <GoalTaskRow
-          key={task.id}
+          key={JSON.stringify([task.id, focus?.id === task.id ? params.get("child") : null])}
           focus={focus?.id === task.id}
+          focusChild={focus?.id === task.id ? (params.get("child") ?? undefined) : undefined}
           onDismiss={
             focus?.id === task.id
               ? () => {
@@ -232,7 +254,7 @@ export function TaskBoard({
           list
           color={categories.find(c => c.name === link.goal.category)?.color}
           dates={dates}
-          offline={offline}
+          offline={offline || picking}
         />
       )
     return (
@@ -240,6 +262,9 @@ export function TaskBoard({
         dates={dates}
         key={task.id}
         task={task}
+        onSelect={requestPlanner ? () => selectTask(task) : undefined}
+        selecting={picking}
+        selected={selection.some(t => t.id === task.id)}
 
         sortable={sortable && !task.dueDate}
         readOnly={offline}
@@ -475,6 +500,27 @@ export function TaskBoard({
 
                     {focus?.completed && !historyOpen && (
                       <div className="panel28 mb-3">{renderRow(focus)}</div>
+                    )}
+                    {linking && picking && (
+                      <LinkTasks
+                        tasks={selection}
+                        goals={goals}
+                        close={cancelLink}
+                        pickMore={() => showLink(false)}
+                      />
+                    )}
+                    {picking && (
+                      <div className="batch28">
+                        <span>
+                          {ru ? "Выбрано задач" : "Selected tasks"} · {selection.length}
+                        </span>
+                        <Button disabled={offline} onClick={() => showLink(true)}>
+                          {ru ? "Связать с целью" : "Link to goal"}
+                        </Button>
+                        <Button variant="ghost" onClick={cancelLink}>
+                          {t("common.cancel")}
+                        </Button>
+                      </div>
                     )}
                     <div className="panel28">
                       <div className="tr28 cols28">

@@ -71,8 +71,8 @@ export function labels(ru: boolean) {
     urgency: ru ? ["Срочно", "Не срочно"] : ["Urgent", "Not urgent"],
     importance: ru ? ["Важно", "Неважно"] : ["Important", "Not important"],
     types: ru
-      ? { task: "Задача", goal: "Цель", subgoal: "Подцель", milestone: "Этап" }
-      : { task: "Task", goal: "Goal", subgoal: "Subgoal", milestone: "Step" },
+      ? { task: "Задача", goal: "Цель", subgoal: "Задача цели", milestone: "Задача / подзадача" }
+      : { task: "Task", goal: "Goal", subgoal: "Goal task", milestone: "Task / subtask" },
   }
 }
 

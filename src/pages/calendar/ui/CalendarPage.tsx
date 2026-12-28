@@ -72,7 +72,7 @@ function formatPeriodTitle(view: CalendarView, anchorDate: Date, language: Langu
 }
 
 function CalendarPageContent({ mobile }: { mobile: boolean }) {
-  const { tasks: canonicalTasks } = useTasks()
+  const { tasks: standaloneTasks } = useTasks()
   const {
     view,
     setView,
@@ -97,6 +97,7 @@ function CalendarPageContent({ mobile }: { mobile: boolean }) {
     reschedulePlanTime,
     resizePlan,
   } = useCalendarContext()
+  const canonicalTasks = [...standaloneTasks, ...allDeadlines.filter(task => task.goalRef)]
   const { language, t } = useLanguage()
   const [, setSearchParams] = useSearchParams()
   const reduceMotion = useReducedMotion()
@@ -399,7 +400,11 @@ export function CalendarPage() {
   const defaultView = mobile ? (initialDate ? "month" : "agenda") : "day"
 
   return (
-    <CalendarProvider key={reminderId ?? "calendar"} initialView={actualView ?? defaultView} initialDate={initialDate}>
+    <CalendarProvider
+      key={reminderId ?? "calendar"}
+      initialView={actualView ?? defaultView}
+      initialDate={initialDate}
+    >
       <CalendarPageContent mobile={mobile} />
       {reminderId && <CalendarReminderLink reminderId={reminderId} />}
     </CalendarProvider>

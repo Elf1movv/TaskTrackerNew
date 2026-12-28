@@ -11,6 +11,8 @@ type Page = {
   pageIds: string[]
   focusId: string | null
   entries: { goalId: string; entry: Prisma.JsonObject }[]
+  dueCount: number
+  categoryCounts: { category: string; count: number }[]
   openCount: number
 }
 export async function readPlannerWindow(
@@ -45,6 +47,8 @@ export async function readPlannerWindow(
  ), counts AS (
  SELECT (SELECT count(*)::int FROM active) AS total,
  (SELECT count(*)::int FROM filtered WHERE completed) AS completed,
+ (SELECT count(*)::int FROM candidates WHERE NOT completed AND due<=to_char((now() AT TIME ZONE ${q.zone})::date+1,'YYYY-MM-DD')) AS "dueCount",
+ COALESCE((SELECT jsonb_agg(stats) FROM (SELECT category,count(*)::int AS count FROM candidates WHERE source=0 GROUP BY category) AS stats),'[]'::jsonb) AS "categoryCounts",
  (SELECT count(*)::int FROM candidates WHERE NOT completed) AS "openCount"
  ), bounds AS (
  SELECT *,COALESCE((SELECT ((n-1)/8+1)::int FROM active WHERE id=${q.target ?? null}),least(${q.page}::int,greatest(1,(total+7)/8))) AS page,

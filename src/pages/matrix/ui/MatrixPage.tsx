@@ -1,3 +1,4 @@
+import { linkedHref } from "@/shared/lib/planner"
 import { useMemo, useState } from "react"
 import { useLocation, useNavigate } from "react-router"
 import {
@@ -93,6 +94,9 @@ export function MatrixPage() {
   }
   function visit(card: Card) {
     const id = encodeURIComponent(card.target.itemId)
+    const { itemId, subgoalId, stepId } = card.target
+    const row = subgoalId ?? stepId
+    if (row) return void navigate(linkedHref(itemId, row, subgoalId ? stepId : undefined))
     void navigate(card.kind === "task" ? "/tasks?task=" + id : "/goals?goal=" + id)
   }
   function heading(q: number) {
@@ -321,7 +325,7 @@ export function MatrixPage() {
         <>
           {!entries.size && (
             <p className="text-sm text-muted-foreground">
-              {ru ? "Добавьте задачи, цели, подцели или этапы." : "Add tasks, goals, subgoals or steps."}
+              {ru ? "Добавьте задачи, подзадачи или цели." : "Add tasks, subtasks or goals."}
             </p>
           )}
           {board()}

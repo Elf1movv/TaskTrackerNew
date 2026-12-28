@@ -300,6 +300,7 @@ it("pages active tasks and lazy history without returning other tree entries", a
   const path = "/api/tasks?view=planner"
   const first = (await agent.get(path).expect(200)).body
   expect(first.planner.total).toBe(11)
+  expect(first.planner.categoryCounts).toEqual([{category:"Work",count:1}])
   expect(first.planner.completed).toBe(12)
   expect(first.items).toHaveLength(1)
   expect(first.planner.goals[0].milestones).toHaveLength(7)

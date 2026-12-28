@@ -125,7 +125,7 @@ export function AllDayStrip({
                 <button
                   key={task.id}
                   type="button"
-                  onClick={() => navigate(`/tasks?task=${task.id}`)}
+                  onClick={() => navigate(task.goalRef?.href ?? `/tasks?task=${task.id}`)}
                   className="w-full flex items-center gap-1 rounded-md pl-1.5 pr-1 py-0.5 text-caption leading-tight bg-card overflow-hidden text-left"
                   style={{ borderLeft: `2px solid ${color}` }}
                 >

@@ -55,6 +55,50 @@ export type PlannerPage = {
   page: number
   historyPage: number
   activeIds: string[]
+  dueCount: number
+  categoryCounts: { category: string; count: number }[]
   openCount: number
   goals: Goal[]
+}
+
+export function linkedHref(goalId: string, rowId: string, childId?: string) {
+  return (
+    "/tasks?linked=" +
+    encodeURIComponent(goalId + ":" + rowId) +
+    (childId ? "&child=" + encodeURIComponent(childId) : "")
+  )
+}
+
+export function goalDeadlines(goals: Goal[]) {
+  return goals.flatMap(goal => {
+    function deadline(item: Milestone, parent?: string) {
+      if (!item.dueDate) return []
+      const rowId = parent ?? item.id,
+        childId = parent ? item.id : undefined
+      return [
+        {
+          ...item,
+          id: JSON.stringify([goal.id, rowId, childId]),
+          dueDate: item.dueDate,
+          category: goal.category ?? "",
+          description: item.description ?? null,
+          priority: item.priority ?? "medium",
+          completedAt: item.completedAt ?? null,
+          createdAt: goal.updatedAt,
+          updatedAt: goal.updatedAt,
+          goalRef: { goalId: goal.id, rowId, childId, href: linkedHref(goal.id, rowId, childId) },
+        },
+      ]
+    }
+    return [
+      ...(goal.milestones ?? []).flatMap(m => deadline(m)),
+      ...(goal.subgoals ?? []).flatMap(group => [
+        ...deadline({
+          ...group,
+          completed: group.milestones.length > 0 && group.milestones.every(m => m.completed),
+        }),
+        ...group.milestones.flatMap(m => deadline(m, group.id)),
+      ]),
+    ]
+  })
 }

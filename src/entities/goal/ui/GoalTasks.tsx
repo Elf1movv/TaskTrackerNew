@@ -3,7 +3,7 @@ import type { saveGoalItem } from "../api/saveGoalItem"
 import { PlannerRow, RowActions } from "@/shared/ui/planner-row"
 import { Checkbox } from "@/shared/ui/checkbox"
 import { PointerSortHandle, PointerSortList } from "@/shared/ui/pointer-sort-list"
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Link } from "react-router"
 import { Target, ArrowUpRight, Plus, ChevronDown, Trash2 } from "lucide-react"
 import { useLanguage } from "@/shared/lib/i18n"
@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/di
 import { Input } from "@/shared/ui/input"
 import { useGoals } from "../model/goalContext"
 import type { Goal, Milestone } from "../model/goal"
-import { goalTasks, splitTasks, taskKey, type GoalTask } from "../lib/goalTasks"
+import { toggleGoalRow, goalTasks, splitTasks, taskKey, type GoalTask } from "../lib/goalTasks"
 
 export function GoalTaskRow({
   goal,
@@ -23,6 +23,7 @@ export function GoalTaskRow({
   compact,
   dates = true,
   focus = false,
+  focusChild,
   onDismiss,
   persist,
   offline: readOnly = false,
@@ -34,6 +35,7 @@ export function GoalTaskRow({
   list?: boolean
   dates?: boolean
   focus?: boolean
+  focusChild?: string
   onDismiss?: () => void
   persist?: typeof saveGoalItem
   offline?: boolean
@@ -43,14 +45,22 @@ export function GoalTaskRow({
   const { saveTree, reorderMilestones } = useGoals()
   const [saving, setSaving] = useState(false)
   const offline = readOnly || saving
-  const [expanded, expand] = useState(false)
+  const [expanded, expand] = useState(Boolean(focusChild))
   const [editor, edit] = useState<Milestone | null>(null)
+
+  const focusNode = useCallback((node: HTMLDivElement | null) => {
+    node?.focus({ preventScroll: true })
+    node?.scrollIntoView?.({ block: "center" })
+  }, [])
+  const hasChildTarget = Boolean(focusChild && row.children.some(c => c.id === focusChild))
   const target = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!focus) return
-    target.current?.focus({ preventScroll: true })
-    target.current?.scrollIntoView?.({ block: "center", inline: "nearest" })
-  }, [focus])
+    if (hasChildTarget) return
+    const node = target.current
+    node?.focus({ preventScroll: true })
+    node?.scrollIntoView?.({ block: "center", inline: "nearest" })
+  }, [focus, hasChildTarget])
   function dismiss() {
     edit(null)
     onDismiss?.()
@@ -104,17 +114,14 @@ export function GoalTaskRow({
     if (saved) dismiss()
   }
   function toggle(m: Milestone) {
-    const completed = !m.completed,
-      completedAt = completed ? new Date().toISOString() : null
-    if (m === row && children.length) {
-      if (completed && !window.confirm(ru ? "Завершить все подзадачи?" : "Complete all subtasks?")) return
-      write({
-        ...row,
-        completed,
-        completedAt,
-        children: children.map(c => (c.completed === completed ? c : { ...c, completed, completedAt })),
-      })
-    } else replace({ ...m, completed, completedAt }, m.id)
+    if (
+      m === row &&
+      children.length &&
+      !m.completed &&
+      !window.confirm(ru ? "Завершить все подзадачи?" : "Complete all subtasks?")
+    )
+      return
+    void write(toggleGoalRow(row, m === row ? undefined : m.id))
   }
   const sub = ru ? "Добавить подзадачу" : "Add subtask"
 
@@ -224,7 +231,13 @@ export function GoalTaskRow({
           }}
         >
           {children.map(c => (
-            <div key={c.id} data-sort-row={c.id} data-sort-title={c.title}>
+            <div
+              key={c.id}
+              ref={c.id === focusChild ? focusNode : undefined}
+              tabIndex={c.id === focusChild ? -1 : undefined}
+              data-sort-row={c.id}
+              data-sort-title={c.title}
+            >
               {!offline && <PointerSortHandle label={t("tasks.move") + " · " + c.title} disabled={false} />}
               {check(c)}
               <button className={c.completed ? "strike28" : ""} onClick={() => edit(c)}>

@@ -28,6 +28,7 @@ import { TopBar } from "./TopBar"
 export function RootLayout() {
   const { t } = useLanguage()
   const location = useLocation()
+  const planner = location.pathname === "/tasks" && !new URLSearchParams(location.search).has("preview")
   const { data: session, isPending, error } = useSession()
   // Called before the early returns below (hooks can't be skipped); it only
   // starts loading once there is a session.
@@ -99,13 +100,13 @@ export function RootLayout() {
     <QueueScope key={user.id} owner={user.id}>
     <TaskProvider
       key={user.id}
-      view={location.pathname === "/tasks" ? "planner" : location.pathname === "/calendar" ? "calendar"
+      view={planner ? "planner" : location.pathname === "/calendar" ? "calendar"
         : location.pathname === "/matrix" ? "matrix" : "current"}
       focus={location.pathname === "/tasks" ? new URLSearchParams(location.search).get("task") : null}
     >
       <PlanProvider enabled={location.pathname === "/calendar"}>
         <NoteProvider>
-          <GoalProvider enabled={location.pathname!=="/tasks"}>
+          <GoalProvider enabled={!planner}>
             <HabitProvider>
               <HabitGroupProvider>
                 <CategoryProvider>

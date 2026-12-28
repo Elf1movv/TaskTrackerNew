@@ -31,6 +31,8 @@ export const trackChanges: RequestHandler = (req, res, next) => {
   const label = collections.get(path.split("/")[1])
   if (label && ["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
     const changed = [label]
+    if(label==="goal" && (path==="/goals/link"||path.endsWith("/detach")))changed.push("task","matrix","pomodoro")
+    if(label==="goal"&&req.method==="PATCH")changed.push("matrix")
     if (label === "category" || (label === "note" && path.endsWith("/to-task"))) changed.push("task")
     if (label === "habitGroup") changed.push("habit")
     const deletesTask = req.method === "POST" && path === "/tasks/queued/delete"

@@ -28,11 +28,15 @@ export function GoalForm({
   onDone,
   mobile = false,
   onSavingChange,
+  onCreate,
 }: {
   goal?: Goal
   defaultTargetDate?: string
   onDone: () => void
   mobile?: boolean
+  onCreate?: (
+    draft: Pick<Goal, "title" | "color" | "category" | "targetDate" | "description">,
+  ) => Promise<boolean>
   onSavingChange?: (saving: boolean) => void
 }) {
   const { addGoal, updateGoal, saveGoal } = useGoals()
@@ -69,11 +73,11 @@ export function GoalForm({
       color,
       category: category || null,
     }
-    if (mobile) {
+    if (mobile || onCreate) {
       setSaving(true)
       setSaveError(false)
       onSavingChange?.(true)
-      const saved = await saveGoal(patch, goal?.id)
+      const saved = onCreate ? await onCreate(patch) : await saveGoal(patch, goal?.id)
       setSaving(false)
       onSavingChange?.(false)
       if (!saved) {

@@ -1,3 +1,4 @@
+import { goalDeadlines } from "@/shared/lib/planner"
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 import { addDays, addMonths, addWeeks, addYears, subDays, subMonths, subWeeks, subYears } from "date-fns"
 import { isGoalDueOnDay, useGoals } from "@/entities/goal"
@@ -20,9 +21,12 @@ export function CalendarProvider({
 }) {
   const { plans, updatePlan } = usePlans()
   const { tasks: realTasks } = useTasks()
-  const deadlines = useMemo(() => realTasks.filter(task => task.dueDate), [realTasks])
   const { reminders } = useReminders()
   const { goals } = useGoals()
+  const deadlines = useMemo(
+    () => [...realTasks.filter(task => task.dueDate), ...goalDeadlines(goals)],
+    [realTasks, goals],
+  )
   const { habits } = useHabits()
 
   const [view, setView] = useState(initialView)

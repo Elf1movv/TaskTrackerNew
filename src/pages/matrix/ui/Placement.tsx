@@ -69,8 +69,8 @@ export function Placement({ request, cards, entries, busy, unavailable, error, c
               ? "Срок и приоритет останутся прежними."
               : "Due date and priority stay the same."
             : ru
-              ? "Выберите до 100 элементов. Подцели и этапы добавляются отдельно."
-              : "Select up to 100 items. Add subgoals and steps separately."}
+              ? "Выберите до 100 элементов. Задачи и подзадачи добавляются отдельно."
+              : "Select up to 100 items. Add tasks and subtasks separately."}
         </DialogDescription>
         {card ? (
           <div className="rounded-xl bg-fill p-3">
@@ -164,14 +164,18 @@ export function Placement({ request, cards, entries, busy, unavailable, error, c
             </Button>
           ))}
         </div>
-        {offline && error && !changed ? <OfflineNotice>{error}</OfflineNotice> : (error || changed) && (
-          <p role="alert" className="text-sm text-destructive">
-            {changed
-              ? ru
-                ? "Список изменился. Откройте окно заново."
-                : "The list changed. Reopen this dialog."
-              : error}
-          </p>
+        {offline && error && !changed ? (
+          <OfflineNotice>{error}</OfflineNotice>
+        ) : (
+          (error || changed) && (
+            <p role="alert" className="text-sm text-destructive">
+              {changed
+                ? ru
+                  ? "Список изменился. Откройте окно заново."
+                  : "The list changed. Reopen this dialog."
+                : error}
+            </p>
+          )
         )}
         <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3">
           <Button variant="outline" disabled={busy} onClick={close}>

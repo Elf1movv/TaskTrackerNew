@@ -1,6 +1,7 @@
 export type Priority = "low" | "medium" | "high"
 
 export interface Task {
+  goalRef?: { goalId: string; rowId: string; childId?: string; href: string }
   id: string
   title: string
   completed: boolean

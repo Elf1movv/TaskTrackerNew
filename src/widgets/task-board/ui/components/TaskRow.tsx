@@ -1,7 +1,7 @@
 import { PlannerRow, RowActions } from "@/shared/ui/planner-row"
 import { Checkbox } from "@/shared/ui/checkbox"
 import { Button } from "@/shared/ui/button"
-import { FolderInput, Pencil } from "lucide-react"
+import { Target, FolderInput, Pencil } from "lucide-react"
 import { resolveCategoryColor, useCategories } from "@/entities/category"
 import { DeleteTaskButton } from "@/features/delete-task"
 import { AddToMatrixButton } from "@/entities/matrix"
@@ -18,6 +18,9 @@ export function TaskRow({
   readOnly,
   onOpen,
   onChangeCategory,
+  onSelect,
+  selected,
+  selecting,
 }: {
   dates?: boolean
   task: Task
@@ -25,9 +28,14 @@ export function TaskRow({
   readOnly: boolean
   onOpen: () => void
   onChangeCategory: () => void
+  onSelect?: () => void
+  selected?: boolean
+  selecting?: boolean
 }) {
   const { categories } = useCategories()
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
+  const label = language === "ru" ? "Связать с целью" : "Link to goal"
+  const picking = selecting && !task.completed
   const { toggleTask } = useTasks()
   const pending = useCompletions()?.rows.some(row => row.kind === "task" && row.id === task.id)
   const draggable = sortable && !pending
@@ -42,9 +50,10 @@ export function TaskRow({
       <PlannerRow
         check={
           <Checkbox
-            aria-label={task.title}
-            checked={task.completed}
-            onCheckedChange={() => toggleTask(task.id)}
+            aria-label={picking ? label + " · " + task.title : task.title}
+            checked={picking ? selected : task.completed}
+            disabled={picking && pending}
+            onCheckedChange={() => (picking ? onSelect?.() : toggleTask(task.id))}
           />
         }
         title={task.title}
@@ -59,6 +68,12 @@ export function TaskRow({
         }
         actions={
           <RowActions label={t("tasks.edit") + " · " + task.title}>
+            {onSelect && !task.completed && !readOnly && !picking && (
+              <Button variant="ghost" disabled={pending} onClick={onSelect}>
+                <Target />
+                {label}
+              </Button>
+            )}
             <Button variant="ghost" onClick={onOpen}>
               <Pencil />
               {t("tasks.edit")}

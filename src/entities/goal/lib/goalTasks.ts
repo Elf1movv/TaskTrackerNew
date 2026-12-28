@@ -29,3 +29,17 @@ export function splitTasks(rows: GoalTask[]) {
 export function taskKey(goal: Goal, row: Milestone) {
   return goal.id + ":" + row.id
 }
+
+export function toggleGoalRow(row: GoalTask, childId?: string) {
+  const item = childId ? row.children.find(c => c.id === childId) : row
+  if (!item) return row
+  const checked = !item.completed,
+    now = new Date().toISOString()
+  const children = row.children.map(c =>
+    (childId && childId !== c.id) || c.completed === checked
+      ? c
+      : { ...c, completed: checked, completedAt: checked ? now : null },
+  )
+  const completed = childId ? children.every(c => c.completed) : checked
+  return { ...row, children, completed, completedAt: completed ? now : null }
+}

@@ -31,7 +31,7 @@ function WaitForStartupData() {
   // gate on every screen size, including a direct launch from a PWA shortcut.
   const required: Array<{ isLoaded: boolean; loadFailed: boolean; hasSnapshot: boolean }> = [
     tasks,
-    goals,
+    ...(tasks.requestPlanner ? [] : [goals]),
     habits,
     reminders,
   ]

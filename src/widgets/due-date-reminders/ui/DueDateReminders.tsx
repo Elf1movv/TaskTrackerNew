@@ -41,8 +41,11 @@ function markShownToday(userId: string, patch: ShownToday) {
 
 // Once per category and per local day, after the startup screen is gone.
 export function DueDateReminders({ userId }: { userId: string }) {
-  const { tasks, isLoaded: tasksLoaded } = useTasks()
-  const { goals, isLoaded: goalsLoaded } = useGoals()
+  const { tasks, isLoaded: tasksLoaded, summary, requestPlanner } = useTasks()
+  const { goals: allGoals, isLoaded } = useGoals()
+  const goals = summary?.planner?.goals ?? allGoals
+  const goalsLoaded = requestPlanner ? !!summary?.planner : isLoaded
+  const dueCount = summary?.planner?.dueCount
   const { t } = useLanguage()
   const navigate = useNavigate()
   const day = useLocalDay()
@@ -52,9 +55,10 @@ export function DueDateReminders({ userId }: { userId: string }) {
 
     const shown = readShownToday(userId)
 
-    const dueTasks = tasks.filter(task => !task.completed && isDueSoonOrOverdue(task.dueDate))
-    if (dueTasks.length > 0 && !shown.tasks) {
-      toast(t("reminders.tasksDueSoon", { count: dueTasks.length }), {
+    const dueTasks =
+      dueCount ?? tasks.filter(task => !task.completed && isDueSoonOrOverdue(task.dueDate)).length
+    if (dueTasks > 0 && !shown.tasks) {
+      toast(t("reminders.tasksDueSoon", { count: dueTasks }), {
         description: t("notifications.dueFilter"),
         action: { label: t("notifications.open"), onClick: () => navigate("/tasks?category=all&due=1") },
       })
@@ -69,7 +73,7 @@ export function DueDateReminders({ userId }: { userId: string }) {
       })
       markShownToday(userId, { goals: true })
     }
-  }, [tasks, goals, tasksLoaded, goalsLoaded, t, navigate, userId, day])
+  }, [tasks, goals, dueCount, tasksLoaded, goalsLoaded, t, navigate, userId, day])
 
   return null
 }

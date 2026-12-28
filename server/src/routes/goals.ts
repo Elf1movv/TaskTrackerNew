@@ -1,3 +1,4 @@
+import {linkGoalTasks} from "./linkGoalTasks.js"
 import { z } from "zod"
 import { randomUUID } from "node:crypto"
 import { Router } from "express"
@@ -11,6 +12,7 @@ import { goalItemChange, createGoalSchema, reorderSchema, updateGoalSchema } fro
 export const goalsRouter = Router()
 
 goalsRouter.use(requireAuth)
+goalsRouter.post("/link",linkGoalTasks)
 
 interface ClientMilestone {
   id: string
