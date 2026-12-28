@@ -1,7 +1,9 @@
+import { PlannerRow, RowActions } from "@/shared/ui/planner-row"
+import { Checkbox } from "@/shared/ui/checkbox"
 import { PointerSortHandle, PointerSortList } from "@/shared/ui/pointer-sort-list"
 import { useState } from "react"
 import { Link } from "react-router"
-import { Check, ArrowUpRight, Plus, ChevronDown, Trash2 } from "lucide-react"
+import { Target, ArrowUpRight, Plus, ChevronDown, Trash2 } from "lucide-react"
 import { useLanguage } from "@/shared/lib/i18n"
 import { generateId } from "@/shared/lib/id"
 import { Button } from "@/shared/ui/button"
@@ -15,6 +17,8 @@ export function GoalTaskRow({
   goal,
   row,
   list = false,
+  color,
+  compact,
   dates = true,
   focus = false,
   onDismiss,
@@ -22,6 +26,8 @@ export function GoalTaskRow({
 }: {
   goal: Goal
   row: GoalTask
+  color?: string
+  compact?: boolean
   list?: boolean
   dates?: boolean
   focus?: boolean
@@ -88,104 +94,114 @@ export function GoalTaskRow({
     } else replace({ ...m, completed, completedAt }, m.id)
   }
   const sub = ru ? "Добавить подзадачу" : "Add subtask"
-  function line(m: Milestone) {
-    return (
-      <div className="flex items-center gap-1 md:gap-2 min-h-12 py-1">
-        {!list && !offline && (
-          <PointerSortHandle label={t("tasks.move") + " · " + m.title} disabled={false} />
-        )}
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={m.completed}
-          aria-label={m.title}
-          disabled={offline}
-          onClick={() => toggle(m)}
-          className={
-            "size-[19px] shrink-0 rounded-full border-2 grid place-items-center " +
-            (m.completed
-              ? "bg-primary border-primary text-primary-foreground"
-              : "border-border hover:border-primary/40")
-          }
-        >
-          {m.completed && <Check size={10} strokeWidth={3} />}
-        </button>
-        <button
-          className="flex-1 min-w-0 text-left text-sm font-semibold [overflow-wrap:anywhere]"
-          onClick={() => edit(m)}
-        >
-          <span className={m.completed ? "line-through text-muted-foreground" : ""}>{m.title}</span>
-          {dates && m.dueDate && <span className="ml-2 text-xs text-muted-foreground">{m.dueDate}</span>}
-          {m === row && list && (
-            <span className="block truncate text-xs text-muted-foreground md:hidden">
-              {goal.category} · {goal.title}
-            </span>
-          )}
-        </button>
-        {m === row && list && (
-          <>
-            <span className="hidden md:block w-28 truncate text-xs">{goal.category}</span>
-            <Link
-              className="hidden md:block w-32 truncate text-primary text-xs"
-              to={"/goals?goal=" + goal.id}
-            >
-              {goal.title}
-            </Link>
-          </>
-        )}
-        {m === row && children.length > 0 && (
-          <button
-            className="flex items-center text-xs min-h-9"
-            aria-expanded={expanded}
-            onClick={() => expand(!expanded)}
-          >
-            {children.filter(c => c.completed).length}/{children.length}
-            <ChevronDown size={16} />
-          </button>
-        )}
-        {m === row && (
-          <button
-            className="p-2"
-            disabled={offline}
-            aria-label={sub}
-            title={sub}
-            onClick={() => {
-              expand(true)
-              edit({ id: "", title: "", completed: false })
-            }}
-          >
-            <Plus size={16} />
-          </button>
-        )}
-        {m === row && (
-          <Link
-            className="p-2 text-primary"
-            aria-label={list ? goal.title : t("tasks.title")}
-            to={list ? "/goals?goal=" + goal.id : "/tasks?linked=" + encodeURIComponent(key)}
-          >
-            <ArrowUpRight size={16} />
-          </Link>
-        )}
-      </div>
-    )
+
+  const check = (m: Milestone) => (
+    <Checkbox
+      aria-label={m.title}
+      checked={m.completed}
+      disabled={offline}
+      onCheckedChange={() => toggle(m)}
+    />
+  )
+  const counter = children.length > 0 && (
+    <button className="counter28" aria-expanded={expanded} onClick={() => expand(!expanded)}>
+      {children.filter(c => c.completed).length}/{children.length}
+      <ChevronDown />
+    </button>
+  )
+  function addChild() {
+    expand(true)
+    edit({ id: "", title: "", completed: false })
   }
+  const openTask = ru ? "Открыть в задачах" : "Open in tasks"
   return (
     <div
+      className={list ? "task28" : "branch28"}
       data-sort-row={list ? undefined : row.id}
       data-sort-title={row.title}
-      className="border-t border-border px-3 first:border-t-0"
     >
-      {line(row)}
-      {expanded && (
-        <PointerSortList onMove={(from, to) => reorderMilestones(goal.id, from, to, row.id)}>
-          {children.map(c => (
-            <div
-              key={c.id}
-              data-sort-row={c.id}
-              data-sort-title={c.title}
-              className="ml-5 border-l pl-3 border-border"
+      {list ? (
+        <PlannerRow
+          check={check(row)}
+          title={row.title}
+          done={row.completed}
+          open={() => edit(row)}
+          counter={counter}
+          category={goal.category ?? ""}
+          color={color}
+          date={dates ? (row.dueDate ?? null) : undefined}
+          goal={
+            <Link className="goal28" to={"/goals?goal=" + goal.id}>
+              <Target />
+              <span>{goal.title}</span>
+            </Link>
+          }
+          actions={
+            <RowActions label={t("tasks.edit") + " · " + row.title}>
+              <Button variant="ghost" onClick={() => edit(row)}>
+                {t("tasks.edit")}
+              </Button>
+              <Button disabled={offline} variant="ghost" onClick={addChild}>
+                <Plus />
+                {sub}
+              </Button>
+            </RowActions>
+          }
+        />
+      ) : (
+        <div className="node28">
+          {!compact && !offline && (
+            <PointerSortHandle label={t("tasks.move") + " · " + row.title} disabled={false} />
+          )}
+          {check(row)}
+          <button className={"name28 " + (row.completed ? "strike28" : "")} onClick={() => edit(row)}>
+            {row.title}
+          </button>
+          {compact && (
+            <small className="cardMeta30">
+              {row.completed
+                ? ru
+                  ? "Выполнено"
+                  : "Done"
+                : (row.dueDate ?? (ru ? "Без срока" : "No deadline"))}
+            </small>
+          )}
+          {counter}
+          <Button asChild variant="ghost" size="icon" className="openTask">
+            <Link
+              title={openTask}
+              aria-label={openTask + " · " + row.title}
+              to={"/tasks?linked=" + encodeURIComponent(key)}
             >
-              {line(c)}
+              <ArrowUpRight />
+            </Link>
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="addChild"
+            disabled={offline}
+            title={sub}
+            aria-label={sub + " · " + row.title}
+            onClick={addChild}
+          >
+            <Plus />
+          </Button>
+        </div>
+      )}
+      {expanded && children.length > 0 && (
+        <PointerSortList
+          className="kids28"
+          onMove={(from, to) => reorderMilestones(goal.id, from, to, row.id)}
+        >
+          {children.map(c => (
+            <div key={c.id} data-sort-row={c.id} data-sort-title={c.title}>
+              {!offline && <PointerSortHandle label={t("tasks.move") + " · " + c.title} disabled={false} />}
+              {check(c)}
+              <button className={c.completed ? "strike28" : ""} onClick={() => edit(c)}>
+                {c.title}
+              </button>
+              {dates && c.dueDate && <small>{c.dueDate}</small>}
             </div>
           ))}
         </PointerSortList>
