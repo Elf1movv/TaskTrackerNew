@@ -33,7 +33,7 @@ export function TodayHabitGroupCard({
   const { t } = useLanguage()
 
   // Collapsed by default; the choice is remembered for this browser session.
-  const [isOpen, setIsOpen] = useTodayGroupOpen(group.id)
+  const [isOpen, setIsOpen] = useTodayGroupOpen(group.id, desktop)
   const [isAdding, setIsAdding] = useState(false)
   const [isEditingGroup, setIsEditingGroup] = useState(false)
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null)
@@ -77,14 +77,15 @@ export function TodayHabitGroupCard({
             >
               <Button
                 type="button"
-                variant="ghost"
-                size="icon"
-                className="size-8"
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1 rounded-md px-2"
                 aria-label={t("habits.addHabit")}
                 title={t("habits.addHabit")}
                 onClick={toggleAdding}
               >
-                <Plus size={16} aria-hidden />
+                <Plus size={15} aria-hidden />
+                <span className="hidden sm:inline">{t("habits.addHabit")}</span>
               </Button>
               <EditHabitGroupButton
                 onClick={() => {

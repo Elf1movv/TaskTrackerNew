@@ -1,3 +1,4 @@
+import { Pencil } from "lucide-react"
 import { useState } from "react"
 import type { Category } from "@/entities/category"
 import { PALETTE_COLORS } from "@/shared/lib/colors"
@@ -44,14 +45,21 @@ export function CategorySettingsPopover({
           onClick={e => e.stopPropagation()}
           aria-label={t("tasks.categorySettings", { name: category.name })}
           className={
-            "shrink-0 flex items-center justify-center rounded-full " +
-            (largeTrigger ? "size-11 -ml-2" : "size-5 -m-1.5")
+            largeTrigger
+              ? "min-h-11 flex min-w-0 flex-1 items-center gap-3 text-left rounded-md hover:bg-fill px-1"
+              : "shrink-0 flex items-center justify-center rounded-full size-5 -m-1.5"
           }
         >
           <span
-            className="size-2 rounded-full ring-2 ring-white/55"
+            className="size-2 shrink-0 rounded-full ring-2 ring-white/55"
             style={{ backgroundColor: category.color }}
           />
+          {largeTrigger && (
+            <>
+              <span className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">{category.name}</span>
+              <Pencil size={14} className="shrink-0 text-muted-foreground" aria-hidden />
+            </>
+          )}
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-64 p-3 space-y-3" align="start">

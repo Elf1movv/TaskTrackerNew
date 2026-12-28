@@ -1,9 +1,15 @@
-import { addDays, parseISO } from "date-fns"
-import { Check, Pencil, Settings2 } from "lucide-react"
-import { getStreak, HabitIcon, hasCompletion, toggleHabitWithFeedback, useHabits, type Habit } from "@/entities/habit"
+import { Check, Pencil, Plus, Settings2 } from "lucide-react"
+import {
+  getStreak,
+  HabitWeek,
+  HabitIcon,
+  hasCompletion,
+  toggleHabitWithFeedback,
+  useHabits,
+  type Habit,
+} from "@/entities/habit"
 import { getHabitGroupTitle, useHabitGroups } from "@/entities/habit-group"
-import { formatDateKey } from "@/shared/lib/date"
-import { formatDay, useLanguage } from "@/shared/lib/i18n"
+import { useLanguage } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
 import type { TodayHabitView } from "../../lib/mobileTodayLayout"
 
@@ -12,17 +18,21 @@ export function MobileTodayHabits({
   today,
   view,
   offline,
+  onAdd,
   onEdit,
+  onAddGroup,
   onManage,
 }: {
   habits: Habit[]
   today: string
   view: TodayHabitView
   offline: boolean
+  onAdd: (groupId: string) => void
   onEdit: (id: string) => void
+  onAddGroup: () => void
   onManage: () => void
 }) {
-  const { language, t } = useLanguage()
+  const { t } = useLanguage()
   const { isLoaded, toggleHabit } = useHabits()
   const { habitGroups } = useHabitGroups()
   const byGroup = new Map<string, Habit[]>()
@@ -36,15 +46,6 @@ export function MobileTodayHabits({
   }
   const sections = habitGroups.map(group => ({ id: group.id, title: getHabitGroupTitle(group, t) }))
   if (!generalId) sections.push({ id: "", title: t("habits.withoutBlock") })
-  const week =
-    view === "grid"
-      ? Array.from({ length: 7 }, (_, index) => {
-          const day = addDays(parseISO(today), index - 6)
-          const key = formatDateKey(day)
-          return { key, weekday: day.getDay(), label: formatDay(key, language) }
-        })
-      : []
-
   function completionStyle(habit: Habit, marked: boolean) {
     if (!marked) return {}
     return {
@@ -106,7 +107,9 @@ export function MobileTodayHabits({
 
           aria-label={t(marked ? "today.undoHabit" : "today.markHabit", { title: habit.title })}
           onClick={event =>
-            toggleHabitWithFeedback(event.currentTarget, !marked, habit.color, false, () => toggleHabit(habit.id, today))
+            toggleHabitWithFeedback(event.currentTarget, !marked, habit.color, true, () =>
+              toggleHabit(habit.id, today),
+            )
           }
         >
           {check(habit, marked)}
@@ -133,87 +136,34 @@ export function MobileTodayHabits({
 
   function tile(habit: Habit) {
     const marked = hasCompletion(habit, today)
-    const history = week.map(
-      day =>
-        ({
-          ...day,
-          state: hasCompletion(habit, day.key)
-            ? "done"
-            : habit.activeDays.includes(day.weekday)
-              ? "missed"
-              : "unscheduled",
-        }) as const,
-    )
     return (
       <div
         key={habit.id}
-        data-today-habit={habit.id}
         data-onboarding-habit={habit.id}
-        data-today-habit-completed={marked}
-        className="relative min-w-0 rounded-lg border border-border bg-background"
-        style={completionStyle(habit, marked)}
+        data-today-habit={habit.id}
+        className="rounded-lg border border-border p-2"
       >
-        <button
-          type="button"
-          className="grid h-full min-h-[122px] w-full min-w-0 grid-rows-[auto_1fr_auto_auto] gap-1.5 rounded-lg p-2 text-left"
-          aria-pressed={marked}
-
-          aria-label={t(marked ? "today.undoHabit" : "today.markHabit", { title: habit.title })}
-          aria-describedby={"today-habit-week-" + habit.id}
-          onClick={event =>
-            toggleHabitWithFeedback(event.currentTarget, !marked, habit.color, true, () => toggleHabit(habit.id, today))
-          }
-        >
-          <span className="flex items-center justify-between gap-1 pr-9">
-            <span
-              className="grid size-7 shrink-0 place-items-center rounded-md"
-              aria-hidden="true"
-              style={{
-                backgroundColor: marked ? habit.color : `color-mix(in srgb, ${habit.color} 27%, var(--card))`,
-                color: marked ? "#101923" : "var(--foreground)",
-              }}
-            >
-              <HabitIcon emoji={habit.icon} size={16} />
+        <div className="flex items-center gap-1">
+          <button
+            className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-sm font-bold"
+            aria-pressed={marked}
+            onClick={e =>
+              toggleHabitWithFeedback(e.currentTarget, !marked, habit.color, true, () =>
+                toggleHabit(habit.id, today),
+              )
+            }
+          >
+            <span data-habit-icon style={{ color: habit.color }}>
+              <HabitIcon emoji={habit.icon} size={20} />
             </span>
-            {check(habit, marked)}
-          </span>
-          <span className="text-sm font-bold leading-snug [overflow-wrap:anywhere]">{habit.title}</span>
-          <span data-habit-streak className="text-meta text-foreground/80">{streak(habit)}</span>
-          <span aria-hidden="true" className="grid grid-cols-7 gap-1 pb-0.5">
-            {history.map(day => (
-              <span
-                key={day.key}
-                data-today-week-mark={day.state}
-                data-today-week-current={day.key === today || undefined}
-                className={
-                  "h-[7px] min-w-0 rounded-sm " +
-                  (day.state === "unscheduled"
-                    ? "border border-dashed border-muted-foreground "
-                    : day.state === "missed"
-                      ? "bg-muted-foreground/30 "
-                      : "") +
-                  (day.key === today ? "outline-1 outline-offset-1 outline-foreground/80" : "")
-                }
-                style={day.state === "done" ? { backgroundColor: habit.color } : undefined}
-              />
-            ))}
-          </span>
-        </button>
-        <span id={"today-habit-week-" + habit.id} className="sr-only">
-          {history
-            .map(
-              day =>
-                day.label +
-                ": " +
-                t(`today.week.${day.key === today && day.state === "missed" ? "pending" : day.state}`),
-            )
-            .join(". ")}
-        </span>
-        {editButton(habit, "absolute right-0 top-0 size-11")}
+            <span className="min-w-0 [overflow-wrap:anywhere]">{habit.title}</span>
+          </button>
+          {editButton(habit, "size-11 shrink-0")}
+        </div>
+        <HabitWeek habit={habit} today={today} />
       </div>
     )
   }
-
   return (
     <div data-today-habit-view={view} className="min-w-0 space-y-3 px-2 py-2">
       <Button
@@ -226,16 +176,20 @@ export function MobileTodayHabits({
         <Settings2 size={16} />
         {t("today.manageHabits")}
       </Button>
+      <Button variant="outline" size="sm" disabled={offline} onClick={onAddGroup}>
+        <Plus size={15} />
+        {t("habits.group.addBlock")}
+      </Button>
       {!isLoaded && !offline ? (
         <p className="p-3 text-meta text-muted-foreground" role="status">
           {t("today.loadingHabits")}
         </p>
-      ) : habits.length === 0 ? (
+      ) : sections.length === 0 ? (
         <p className="p-2 text-sm text-muted-foreground">{t("habits.group.noneToday")}</p>
       ) : (
         sections.map(section => {
-          const items = byGroup.get(section.id)
-          if (!items?.length) return null
+          const items = byGroup.get(section.id) ?? []
+          if (!items.length && !section.id) return null
           const done = items.filter(habit => hasCompletion(habit, today)).length
           return (
             <section
@@ -248,10 +202,12 @@ export function MobileTodayHabits({
                 <span className="shrink-0 tabular-nums">
                   {done}/{items.length}
                 </span>
+                <Button size="sm" variant="outline" disabled={offline} onClick={() => onAdd(section.id)}>
+                  <Plus size={15} />
+                  {t("habits.addHabit")}
+                </Button>
               </h3>
-              <div className={view === "grid" ? "grid grid-cols-2 gap-2" : "space-y-1"}>
-                {items.map(view === "grid" ? tile : row)}
-              </div>
+              <div className="space-y-2">{items.map(view === "grid" ? tile : row)}</div>
             </section>
           )
         })

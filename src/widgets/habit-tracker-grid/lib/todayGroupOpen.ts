@@ -1,9 +1,6 @@
 import { useCallback, useState } from "react"
 
-// Today's habit blocks start collapsed (owner feedback 2026-11-08). Opening
-// or closing one is remembered per block for the current browser session
-// only — sessionStorage, deliberately not localStorage, so a new session
-// starts with the blocks collapsed.
+// Desktop opens the week by default. Keep explicit choices for this tab.
 const STORAGE_KEY = "mytracker-today-habit-groups-open"
 
 function readOpenMap(): Record<string, boolean> {
@@ -15,8 +12,8 @@ function readOpenMap(): Record<string, boolean> {
   }
 }
 
-export function useTodayGroupOpen(groupId: string) {
-  const [isOpen, setIsOpenState] = useState(() => readOpenMap()[groupId] === true)
+export function useTodayGroupOpen(groupId: string, initiallyOpen = false) {
+  const [isOpen, setIsOpenState] = useState(() => readOpenMap()[groupId] ?? initiallyOpen)
   const setIsOpen = useCallback(
     (open: boolean) => {
       setIsOpenState(open)

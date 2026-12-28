@@ -41,6 +41,13 @@ describe("CategoryChips (audit Д4 + Л4)", () => {
   })
   afterEach(cleanup)
 
+  it("edits by name and moves categories in strip order", async () => {
+    render(<CategoryChips value="all" manageOnly desktopManager onChange={vi.fn()} />, { wrapper })
+    fireEvent.click(screen.getByRole("button", { name: "Move right · Work" }))
+    expect(state.reorderCategories).toHaveBeenCalledWith("w", "h")
+    fireEvent.click(screen.getByText("Work"))
+    expect(await screen.findByDisplayValue("Work")).toBeTruthy()
+  })
   it("filters by a category", () => {
     const onChange = vi.fn()
     render(<CategoryChips value="all" onChange={onChange} />, { wrapper })

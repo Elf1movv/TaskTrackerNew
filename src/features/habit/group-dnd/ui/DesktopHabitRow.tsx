@@ -1,7 +1,14 @@
 import { useState, type MouseEvent } from "react"
 import { Check, ExternalLink, GripVertical, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { Link } from "react-router"
-import { getStreak, HabitIcon, toggleHabitWithFeedback, useHabits, type Habit } from "@/entities/habit"
+import {
+  getStreak,
+  HabitWeek,
+  HabitIcon,
+  toggleHabitWithFeedback,
+  useHabits,
+  type Habit,
+} from "@/entities/habit"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
 import { ConfirmAction } from "@/shared/ui/confirm-action"
@@ -41,7 +48,7 @@ export function DesktopHabitRow({
     <div
       ref={rowRef}
       data-onboarding-habit={habit.id}
-      className="flex min-w-0 select-none items-center rounded-md border bg-card px-1.5"
+      className="flex flex-wrap min-w-0 select-none items-center rounded-md border bg-card px-1.5"
       style={{ borderColor: isOver ? "var(--primary)" : "var(--border)", opacity: isDragging ? 0.4 : 1 }}
     >
       <button
@@ -62,6 +69,7 @@ export function DesktopHabitRow({
         onClick={event => toggle(event, true)}
       >
         <span
+          data-habit-icon
           className="grid size-8 shrink-0 place-items-center rounded-md"
           style={{
             color: `color-mix(in srgb, ${habit.color} 60%, var(--foreground))`,
@@ -79,6 +87,11 @@ export function DesktopHabitRow({
           </span>
         </span>
       </button>
+      {feedback && (
+        <div className="order-last w-full sm:order-none sm:w-[44%]">
+          <HabitWeek habit={habit} today={dateKey} />
+        </div>
+      )}
       <Button asChild size="icon" variant="ghost" className="size-8 text-muted-foreground">
         <Link to={`/habits/${habit.id}`} aria-label={detailsLabel} title={detailsLabel}>
           <ExternalLink size={14} aria-hidden />
@@ -127,22 +140,24 @@ export function DesktopHabitRow({
         onOpenChange={setConfirmDelete}
         onConfirm={() => deleteHabit(habit.id)}
       />
-      <button
-        type="button"
-        data-habit-check
-        disabled={future}
-        aria-pressed={done}
-        aria-label={t("habits.markDay", { title: habit.title, date: dateKey })}
-        className="mx-1.5 grid size-8 shrink-0 place-items-center rounded-full border-2 enabled:hover:ring-2 enabled:hover:ring-ring disabled:opacity-40"
-        style={{
-          color: "#1c3049",
-          backgroundColor: done ? habit.color : "var(--card)",
-          borderColor: done ? habit.color : "var(--border-strong)",
-        }}
-        onClick={event => toggle(event, false)}
-      >
-        {done && <Check size={16} strokeWidth={2.75} aria-hidden />}
-      </button>
+      {!feedback && (
+        <button
+          type="button"
+          data-habit-check
+          disabled={future}
+          aria-pressed={done}
+          aria-label={t("habits.markDay", { title: habit.title, date: dateKey })}
+          className="mx-1.5 grid size-8 shrink-0 place-items-center rounded-full border-2 enabled:hover:ring-2 enabled:hover:ring-ring disabled:opacity-40"
+          style={{
+            color: "#1c3049",
+            backgroundColor: done ? habit.color : "var(--card)",
+            borderColor: done ? habit.color : "var(--border-strong)",
+          }}
+          onClick={event => toggle(event, false)}
+        >
+          {done && <Check size={16} strokeWidth={2.75} aria-hidden />}
+        </button>
+      )}
     </div>
   )
 }

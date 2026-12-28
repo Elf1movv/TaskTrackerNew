@@ -38,7 +38,7 @@ it.each([["notes", "Добавить заметку"], ["focus", "Добавит
     }))
     vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
     markStartedOffline()
-    render(<LanguageProvider><MobileToday /></LanguageProvider>)
+    render(<MemoryRouter><LanguageProvider><MobileToday /></LanguageProvider></MemoryRouter>)
     const card = document.querySelector<HTMLElement>(`[data-today-block="${block}"]`)!
     const add = within(card).getByRole("button", { name })
     expect(add.classList.contains("size-11")).toBe(true)
@@ -70,7 +70,7 @@ it("shows newly synchronized reminders after an empty snapshot until a mode is c
 it("keeps reminders discoverable in a collapsed goals card", () => {
   localStorage.setItem("mytracker-language", "ru")
   localStorage.setItem("mytracker:today-layout:local", JSON.stringify({ focusMode: "goals", collapsed: ["focus"] }))
-  render(<LanguageProvider><MobileToday /></LanguageProvider>)
+  render(<MemoryRouter><LanguageProvider><MobileToday /></LanguageProvider></MemoryRouter>)
   const card = document.querySelector<HTMLElement>('[data-today-block="focus"]')!
   expect(within(card).getByRole("heading").textContent).toContain("Напоминания")
   fireEvent.click(card.querySelector("[data-today-collapse]")!)

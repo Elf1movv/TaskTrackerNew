@@ -23,6 +23,20 @@ export function toggleHabitWithFeedback(
 
   if (outline) {
     row
+      .querySelector("[data-habit-icon]")
+      ?.animate(
+        [{ transform: "scale(1)" }, { transform: "scale(1.2)", offset: 0.39 }, { transform: "scale(1)" }],
+        { duration: 480, easing: "ease-out" },
+      )
+    row.animate(
+      [
+        { backgroundColor: "transparent" },
+        { backgroundColor: `color-mix(in srgb, ${color} 16%, transparent)`, offset: 0.3 },
+        { backgroundColor: "transparent" },
+      ],
+      { duration: 620, easing: "ease-out" },
+    )
+    row
       .getAnimations()
       .filter(animation => animation.id === "habit-frame")
       .forEach(animation => animation.cancel())
@@ -47,7 +61,7 @@ export function toggleHabitWithFeedback(
       streak.animate([{ opacity: 0.74 }, { opacity: 1 }], { duration: 170, easing: ease, id: "habit-streak" })
     }
 
-    const indicator = row.querySelector("[data-habit-check]")
+    const indicator = button.hasAttribute("data-week-cell") ? button : row.querySelector("[data-habit-check]")
     if (!indicator) return
     indicator
       .getAnimations({ subtree: true })

@@ -104,7 +104,7 @@ export function RootLayout() {
         : location.pathname === "/matrix" ? "matrix" : "current"}
       focus={location.pathname === "/tasks" ? new URLSearchParams(location.search).get("task") : null}
     >
-      <PlanProvider enabled={location.pathname === "/calendar"}>
+      <PlanProvider enabled={location.pathname === "/calendar" || (location.pathname === "/today" && ["focus","timeline"].includes(new URLSearchParams(location.search).get("view") ?? ""))}>
         <NoteProvider>
           <GoalProvider enabled={!planner}>
             <HabitProvider>

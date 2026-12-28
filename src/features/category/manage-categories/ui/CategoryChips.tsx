@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ArrowDown, ArrowUp, Plus, X } from "lucide-react"
+import { ArrowRight, ArrowLeft, Plus, X } from "lucide-react"
 import { useCategories, type Category } from "@/entities/category"
 import { useTasks } from "@/entities/task"
 import { PALETTE_COLORS } from "@/shared/lib/colors"
@@ -50,7 +50,8 @@ export function CategoryChips({
   const taskCount = pendingDelete
     ? summary?.planner
       ? (summary.planner.categoryCounts?.find(c => c.category === pendingDelete.name)?.count ?? 0)
-      : tasks.filter(task => task.category === pendingDelete.name).length + (omittedCount?.(pendingDelete.name) ?? 0)
+      : tasks.filter(task => task.category === pendingDelete.name).length +
+        (omittedCount?.(pendingDelete.name) ?? 0)
     : 0
 
   async function confirmDelete() {
@@ -73,7 +74,13 @@ export function CategoryChips({
 
   return (
     <>
-      <div className={manageOnly ? "grid gap-2" : "flex gap-2 mb-6 flex-wrap items-center"}>
+      <div
+        className={
+          manageOnly
+            ? "grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] items-start gap-2"
+            : "flex gap-2 mb-6 flex-wrap items-center"
+        }
+      >
         {!manageOnly && (
           <button
             type="button"
@@ -95,9 +102,9 @@ export function CategoryChips({
                 : chipClass(value === category.name)
             }
             manageOnly={manageOnly}
-            desktopManager={desktopManager}
-            moveUp={index > 0 ? () => reorderCategories(category.id, categories[index - 1].id) : undefined}
-            moveDown={
+            desktopManager={desktopManager || manageOnly}
+            moveLeft={index > 0 ? () => reorderCategories(category.id, categories[index - 1].id) : undefined}
+            moveRight={
               index + 1 < categories.length
                 ? () => reorderCategories(category.id, categories[index + 1].id)
                 : undefined
@@ -202,8 +209,8 @@ function CategoryChip({
   onDelete,
   manageOnly,
   desktopManager,
-  moveUp,
-  moveDown,
+  moveLeft,
+  moveRight,
 }: {
   category: Category
   selected: boolean
@@ -213,8 +220,8 @@ function CategoryChip({
   onDelete: () => void
   manageOnly: boolean
   desktopManager: boolean
-  moveUp?: () => void
-  moveDown?: () => void
+  moveLeft?: () => void
+  moveRight?: () => void
 }) {
   const { t } = useLanguage()
   const { categories, updateCategory, reorderCategories } = useCategories()
@@ -240,13 +247,7 @@ function CategoryChip({
           onRenamed(name)
         }}
       />
-      {manageOnly ? (
-        <span
-          className={`min-w-0 text-sm font-semibold [overflow-wrap:anywhere] ${desktopManager ? "flex-1" : "pr-7"}`}
-        >
-          {category.name}
-        </span>
-      ) : (
+      {!manageOnly && (
         <button type="button" aria-pressed={selected} onClick={onSelect}>
           {category.name}
         </button>
@@ -257,21 +258,21 @@ function CategoryChip({
             size="icon"
             variant="ghost"
             className="size-8"
-            disabled={!moveUp}
-            onClick={moveUp}
+            disabled={!moveLeft}
+            onClick={moveLeft}
             aria-label={t("tasks.categoryMoveUp", { name: category.name })}
           >
-            <ArrowUp size={15} />
+            <ArrowLeft size={15} />
           </Button>
           <Button
             size="icon"
             variant="ghost"
             className="size-8"
-            disabled={!moveDown}
-            onClick={moveDown}
+            disabled={!moveRight}
+            onClick={moveRight}
             aria-label={t("tasks.categoryMoveDown", { name: category.name })}
           >
-            <ArrowDown size={15} />
+            <ArrowRight size={15} />
           </Button>
         </span>
       )}

@@ -1,3 +1,6 @@
+import { HabitGroupForm } from "@/features/habit-group-form"
+import { useDayMode } from "../lib/useDayMode"
+import { DayModes, DayTasks, Schedule } from "./components/DayModes"
 import { MatrixSummary } from "@/widgets/matrix-summary"
 import { useId, useState, type ReactNode } from "react"
 import {
@@ -30,15 +33,14 @@ import { NotesCard, NoteSavedStatus, useNoteConfirmation } from "@/widgets/notes
 import { useLocalDay } from "@/shared/lib/date"
 import { useLanguage } from "@/shared/lib/i18n"
 import { useIsOffline } from "@/shared/lib/pwa"
-import { reorderById } from "@/shared/lib/reorder"
 import { Button } from "@/shared/ui/button"
-import { PointerSortHandle, PointerSortList, sortRowClass } from "@/shared/ui/pointer-sort-list"
 import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet"
 import { useTodayContext } from "../connectors"
 import {
   readMobileTodayLayout,
   saveMobileTodayLayout,
   type MobileTodayLayout,
+  todayBlocks,
   type TodayBlock,
   type TodayFocusMode,
 } from "../lib/mobileTodayLayout"
@@ -48,11 +50,12 @@ import { formatHeroDate } from "../lib/formatHeroDate"
 const addLabels = {
   note: "notes.add",
   habit: "habits.addHabit",
+  group: "habits.group.addBlock",
   goal: "goals.addGoal",
   reminder: "reminders.addReminder",
 } as const
 type AddKind = keyof typeof addLabels
-type Panel = { kind: AddKind | "manage" } | { kind: "editHabit"; id: string }
+type Panel = { kind: AddKind | "manage"; groupId?: string } | { kind: "editHabit"; id: string }
 
 function MobileTodayBlock({
   block,
@@ -79,17 +82,19 @@ function MobileTodayBlock({
   const panelId = useId()
   return (
     <section
-      data-sort-row={block}
-      data-sort-title={title}
       data-today-block={block}
-      className={sortRowClass + " min-w-0 rounded-xl border border-card-border bg-card shadow-card"}
+      className={" min-w-0 rounded-xl border border-card-border bg-card shadow-card"}
     >
-      <div className="flex min-h-12 items-center gap-1 pr-1">
-        <PointerSortHandle label={t("today.reorderBlock", { title })} disabled={false} />
+      <div className="flex min-h-12 items-center gap-1 pl-3 pr-1">
         <Icon size={16} className="shrink-0 text-primary" aria-hidden="true" />
         <h2 className="min-w-0 flex-1 py-1 text-sm font-bold [overflow-wrap:anywhere]">{title}</h2>
         {block === "notes" && <NoteSavedStatus noteId={savedNoteId ?? null} />}
-        {onAdd && <AddIconButton label={t(block === "notes" ? "notes.add" : "reminders.addReminder")} onClick={onAdd} />}
+        {onAdd && (
+          <AddIconButton
+            label={t(block === "notes" ? "notes.add" : "reminders.addReminder")}
+            onClick={onAdd}
+          />
+        )}
         {badge && <span className="text-meta text-muted-foreground">{badge}</span>}
         <Button
           type="button"
@@ -129,7 +134,8 @@ export function MobileToday({
   const today = useLocalDay()
   const sleep = useSleep(today)
   const mood = useMood(today)
-  const visible = layout.order.filter(
+  const [view, setView] = useDayMode()
+  const visible = todayBlocks.filter(
     block => (block !== "sleep" || sleep.showToday) && (block !== "mood" || mood.showToday),
   )
   const reference = new Date(today + "T12:00:00")
@@ -143,7 +149,9 @@ export function MobileToday({
   const [defaultMode, setDefaultMode] = useState<TodayFocusMode>()
   if (!defaultMode && remindersLoaded && reminderCount > 0) setDefaultMode("reminders")
   const mode = layout.focusMode ?? defaultMode ?? "goals"
-  const firstOpen = visible.find(block => block !== "sleep" && block !== "mood" && block !== "matrix" && isOpen(block))
+  const firstOpen = visible.find(
+    block => block !== "sleep" && block !== "mood" && block !== "matrix" && isOpen(block),
+  )
   const addKind =
     firstOpen === "notes"
       ? "note"
@@ -180,12 +188,6 @@ export function MobileToday({
       ? layout.collapsed.filter(value => value !== block)
       : [...layout.collapsed, block]
     changeLayout({ ...layout, collapsed })
-  }
-
-  function moveBlock(from: string, to: string) {
-    const rows = layout.order.map(id => ({ id }))
-    const next = reorderById(rows, from, to)
-    if (next !== rows) changeLayout({ ...layout, order: next.map(row => row.id) })
   }
 
   function closePanel() {
@@ -230,9 +232,10 @@ export function MobileToday({
     mood: t("nav.mood"),
     sleep: t("nav.sleep"),
     notes: t("notes.title"),
-    focus: !isOpen("focus") && mode === "goals"
-      ? `${t("nav.goals")} / ${t("reminderSummary.title")}`
-      : t(mode === "goals" ? "goalProgress.title" : "reminderSummary.title"),
+    focus:
+      !isOpen("focus") && mode === "goals"
+        ? `${t("nav.goals")} / ${t("reminderSummary.title")}`
+        : t(mode === "goals" ? "goalProgress.title" : "reminderSummary.title"),
     habits: t("habits.sectionLabel"),
   }
   const icons = {
@@ -268,7 +271,12 @@ export function MobileToday({
         )}
       </div>
       {children}
-      <PointerSortList className="space-y-3" onMove={moveBlock}>
+      <DayModes value={view} onChange={setView} />
+      <div className="space-y-3">
+        {view === "focus" && <DayTasks key={today} focus day={today} userId={userId} />}
+        {view !== "overview" && <Schedule day={today} />}
+        {view === "timeline" && <DayTasks key={today} focus={false} day={today} userId={userId} />}
+
         {visible.map(block => (
           <MobileTodayBlock
             key={block}
@@ -282,10 +290,14 @@ export function MobileToday({
                 ? t("habits.doneToday", { done, total: habits.length })
                 : undefined
             }
-            onAdd={block === "notes" || (block === "focus" && mode === "reminders") ? () => {
-              if (!isOpen(block)) toggleBlock(block)
-              setPanel({ kind: block === "notes" ? "note" : "reminder" })
-            } : undefined}
+            onAdd={
+              block === "notes" || (block === "focus" && mode === "reminders")
+                ? () => {
+                    if (!isOpen(block)) toggleBlock(block)
+                    setPanel({ kind: block === "notes" ? "note" : "reminder" })
+                  }
+                : undefined
+            }
             onToggle={() => toggleBlock(block)}
           >
             {block === "matrix" ? (
@@ -302,15 +314,17 @@ export function MobileToday({
               <MobileTodayHabits
                 habits={habits}
                 today={today}
-                view={layout.habitView ?? "list"}
+                view={layout.habitView ?? "grid"}
                 offline={offline}
                 onEdit={id => setPanel({ kind: "editHabit", id })}
+                onAdd={groupId => setPanel({ kind: "habit", groupId })}
+                onAddGroup={() => setPanel({ kind: "group" })}
                 onManage={() => setPanel({ kind: "manage" })}
               />
             )}
           </MobileTodayBlock>
         ))}
-      </PointerSortList>
+      </div>
       <Sheet
         open={panel !== null}
         onOpenChange={open => {
@@ -329,13 +343,14 @@ export function MobileToday({
             )}
             {panel.kind === "goal" && <GoalForm mobile onDone={closePanel} onSavingChange={setSavingGoal} />}
             {panel.kind === "reminder" && <ReminderForm embedded onDone={closePanel} />}
-            {panel.kind === "habit" && <HabitForm onDone={closePanel} />}
+            {panel.kind === "group" && <HabitGroupForm onDone={closePanel} />}
+            {panel.kind === "habit" && <HabitForm lockedGroupId={panel.groupId} onDone={closePanel} />}
             {editingHabit && <HabitForm habit={editingHabit} onDone={closePanel} />}
             {preferencesEditor && (
               <HabitTrackerGrid
                 habits={habits}
                 todayView={{
-                  mode: layout.habitView ?? "list",
+                  mode: layout.habitView ?? "grid",
                   onChange: habitView => changeLayout({ ...layout, habitView }),
                 }}
               />
