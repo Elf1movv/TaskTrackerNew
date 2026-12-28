@@ -79,7 +79,7 @@ export function writeCache<T>(entity: string, items: T[]): void {
     // The calendar and matrix can include years of completed tasks. Keep
     // active records first, with at most one page of completed records.
     let completed = 0
-    const copy = entity === "task"
+    const copy = entity === "task-page" ? items.filter(item=>!(item as {completed?:boolean}).completed) : entity === "task"
       ? items.filter(item => !(item as { completed?: boolean }).completed || ++completed <= 10)
       : items
     let raw = JSON.stringify(copy)

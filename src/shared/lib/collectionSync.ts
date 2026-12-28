@@ -6,8 +6,9 @@ type Snapshot = { generation: string; versions: Record<string, number> }
 const readers = new Map<string, Set<Refresh>>()
 const editors = new Map<string, number>()
 
-export function useSyncRefresh(label: string, refresh: Refresh) {
+export function useSyncRefresh(label: string, refresh: Refresh, enabled=true) {
   useEffect(() => {
+    if(!enabled)return
     const group = readers.get(label) ?? new Set<Refresh>()
     group.add(refresh)
     readers.set(label, group)
@@ -15,7 +16,7 @@ export function useSyncRefresh(label: string, refresh: Refresh) {
       group.delete(refresh)
       if (!group.size) readers.delete(label)
     }
-  }, [label, refresh])
+  }, [label, refresh, enabled])
 }
 
 // A remote rename or deletion must not unmount a live editor or silently

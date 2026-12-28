@@ -99,13 +99,13 @@ export function RootLayout() {
     <QueueScope key={user.id} owner={user.id}>
     <TaskProvider
       key={user.id}
-      view={location.pathname === "/tasks" ? "tasks" : location.pathname === "/calendar" ? "calendar"
+      view={location.pathname === "/tasks" ? "planner" : location.pathname === "/calendar" ? "calendar"
         : location.pathname === "/matrix" ? "matrix" : "current"}
       focus={location.pathname === "/tasks" ? new URLSearchParams(location.search).get("task") : null}
     >
       <PlanProvider enabled={location.pathname === "/calendar"}>
         <NoteProvider>
-          <GoalProvider>
+          <GoalProvider enabled={location.pathname!=="/tasks"}>
             <HabitProvider>
               <HabitGroupProvider>
                 <CategoryProvider>

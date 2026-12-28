@@ -8,7 +8,7 @@ import { nextGoalItemOrder, reorderGoalItems as reorderItems } from "../lib/goal
 import { GoalContext, type GoalDraft } from "./goalContext"
 import type { Goal, Milestone, Subgoal } from "./goal"
 
-export function GoalProvider({ children }: { children: ReactNode }) {
+export function GoalProvider({ children, enabled = true }: { children: ReactNode; enabled?: boolean }) {
   const {
     items: goals,
     isLoaded,
@@ -20,7 +20,7 @@ export function GoalProvider({ children }: { children: ReactNode }) {
     update,
     removeConfirmed,
     reorder,
-  } = usePersistedCollection<Goal>(goalRepository, "goal")
+  } = usePersistedCollection<Goal>(goalRepository, "goal", enabled)
 
   const createGoal = useCallback(
     (goal: GoalDraft, steps: string[] = []) => {

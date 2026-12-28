@@ -270,3 +270,94 @@ it("combines standalone and linked history in pages of ten", async () => {
   )
   expect((await agent.get("/api/tasks?view=history")).body.pageIds).toEqual([taskId])
 })
+
+it("pages active tasks and lazy history without returning other tree entries", async () => {
+  const agent = await createAuthenticatedAgent(app)
+  const id = crypto.randomUUID()
+  const milestones = Array.from({ length: 22 }, (_, i) => ({
+    id: String(i),
+    title: "Flight " + i,
+    completed: i >= 10,
+  }))
+  await agent
+    .post("/api/goals")
+    .send({ ...baseGoal, id, title: "Trip", category: "Work", milestones })
+    .expect(201)
+  const taskId = crypto.randomUUID()
+  await agent
+    .post("/api/tasks")
+    .send({
+      id: taskId,
+      title: "Task",
+      category: "Work",
+      completed: false,
+      completedAt: null,
+      description: null,
+      dueDate: "2026-01-01",
+      priority: "low",
+    })
+    .expect(201)
+  const path = "/api/tasks?view=planner"
+  const first = (await agent.get(path).expect(200)).body
+  expect(first.planner.total).toBe(11)
+  expect(first.planner.completed).toBe(12)
+  expect(first.items).toHaveLength(1)
+  expect(first.planner.goals[0].milestones).toHaveLength(7)
+  expect(first.pageIds).toEqual([])
+  const second = (await agent.get(path + "&target=" + id + ":9").expect(200)).body
+  expect(second.planner.page).toBe(2)
+  expect(second.planner.activeIds).toHaveLength(3)
+  expect(second.items).toEqual([])
+  const history = (await agent.get(path + "&archive=2").expect(200)).body
+  expect(history.pageIds).toHaveLength(2)
+  expect(history.planner.goals[0].milestones).toHaveLength(9)
+  expect((await agent.get(path + "&search=trip&category=Work").expect(200)).body.planner.total).toBe(10)
+  expect((await agent.get(path + "&dates=1&through=2026-01-02").expect(200)).body.planner.total).toBe(1)
+  expect((await (await createAuthenticatedAgent(app)).get(path).expect(200)).body.planner.goals).toEqual([])
+  const change = {
+    id: "9",
+    item: { ...milestones[9], completed: true },
+    expectedUpdatedAt: second.planner.goals[0].updatedAt,
+  }
+  await agent
+    .patch("/api/goals/" + id + "/item")
+    .send(change)
+    .expect(204)
+  await agent
+    .patch("/api/goals/" + id + "/item")
+    .send(change)
+    .expect(409)
+  const saved = (await agent.get("/api/goals")).body[0]
+  expect(saved.milestones).toHaveLength(22)
+  expect(saved.progress).toBe(59)
+})
+
+it("edits one compound item without discarding other branches or exposing notes in the timer", async () => {
+  const agent = await createAuthenticatedAgent(app)
+  const id = crypto.randomUUID()
+  const keep = { id: "keep", title: "Other", completed: false, description: "Private note" }
+  const added = {
+    id: "parent",
+    title: "Work",
+    milestones: [{ id: "child", title: "Nested", completed: false }],
+  }
+  const base = (
+    await agent
+      .post("/api/goals")
+      .send({ ...baseGoal, id, milestones: [keep] })
+      .expect(201)
+  ).body
+  const url = "/api/goals/" + id + "/item"
+  const payload = { id: added.id, create: true, item: added, expectedUpdatedAt: base.updatedAt }
+  await (await createAuthenticatedAgent(app)).patch(url).send(payload).expect(409)
+  await agent.patch(url).send(payload).expect(204)
+  const picker = (await agent.get("/api/goals?view=picker").expect(200)).body[0]
+  expect(picker.milestones[0]).not.toHaveProperty("description")
+  expect(picker.subgoals[0].milestones[0].title).toBe("Nested")
+  const saved = (await agent.get("/api/goals")).body[0]
+  expect(saved.subgoals[0].order).toBe(1)
+  await agent.patch(url).send({ id: added.id, item: null, expectedUpdatedAt: saved.updatedAt }).expect(204)
+  const final = (await agent.get("/api/goals")).body[0]
+  expect(final.subgoals).toHaveLength(0)
+  expect(final.milestones).toMatchObject([keep])
+})

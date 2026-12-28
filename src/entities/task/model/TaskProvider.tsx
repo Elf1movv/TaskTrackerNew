@@ -1,3 +1,4 @@
+import type {PlannerRequest} from "@/shared/lib/planner"
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 import { generateId } from "@/shared/lib/id"
 import { reorderById } from "@/shared/lib/reorder"
@@ -13,9 +14,12 @@ export function TaskProvider({ children, view = "current", focus = null }: {
 }) {
   const [history, requestHistory] = useState<TaskPage | null>(null)
   const [summary, setSummary] = useState<TaskSummary | null>(null)
-  const request = view === "tasks" ? history : null
+  const [planner,requestPlanner]=useState<PlannerRequest>()
+  if(view!=="planner"&&planner)requestPlanner(undefined)
+  const filter=view==="planner"?planner:undefined
+  const request = view === "tasks"||view==="planner" ? history : null
   const [reader] = useState(() => createTaskReader(setSummary))
-  const repository = useMemo(() => reader(view, request, focus), [view, request, focus, reader])
+  const repository = useMemo(() => reader(view, request, focus,filter), [view, request, focus, reader,filter])
   const omittedCount = useCallback((category?: string | null, day?: string) =>
     summary?.omitted.reduce((sum, row) =>
       (category == null || row.category === category) && (!day || day === row.day) ? sum + row.count : sum,
@@ -30,7 +34,7 @@ export function TaskProvider({ children, view = "current", focus = null }: {
     remove,
     reorder,
     refresh,
-  } = usePersistedCollection<Task>(repository, "task")
+  } = usePersistedCollection<Task>(repository, "task",view!=="planner"||!!filter,view==="planner"?"task-page":"task")
 
   const queue = useCompletions()
   const pending = queue?.rows
@@ -128,6 +132,7 @@ export function TaskProvider({ children, view = "current", focus = null }: {
       updateTask,
       reorderTasks,
       newTaskDrafts,
+      requestPlanner:view==="planner"?requestPlanner:undefined,
       requestHistory,
       summary,
       omittedCount,
@@ -146,6 +151,7 @@ export function TaskProvider({ children, view = "current", focus = null }: {
       reorderTasks,
       newTaskDrafts,
       summary,
+      view,
       omittedCount,
       refresh,
     ],

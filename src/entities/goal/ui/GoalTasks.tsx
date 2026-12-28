@@ -1,3 +1,5 @@
+import { reorderById } from "@/shared/lib/reorder"
+import type { saveGoalItem } from "../api/saveGoalItem"
 import { PlannerRow, RowActions } from "@/shared/ui/planner-row"
 import { Checkbox } from "@/shared/ui/checkbox"
 import { PointerSortHandle, PointerSortList } from "@/shared/ui/pointer-sort-list"
@@ -22,7 +24,8 @@ export function GoalTaskRow({
   dates = true,
   focus = false,
   onDismiss,
-  offline = false,
+  persist,
+  offline: readOnly = false,
 }: {
   goal: Goal
   row: GoalTask
@@ -32,11 +35,14 @@ export function GoalTaskRow({
   dates?: boolean
   focus?: boolean
   onDismiss?: () => void
+  persist?: typeof saveGoalItem
   offline?: boolean
 }) {
   const { language, t } = useLanguage(),
     ru = language === "ru"
   const { saveTree, reorderMilestones } = useGoals()
+  const [saving, setSaving] = useState(false)
+  const offline = readOnly || saving
   const [expanded, expand] = useState(false)
   const [editor, edit] = useState<Milestone | null>(null)
   const target = useRef<HTMLDivElement>(null)
@@ -51,13 +57,24 @@ export function GoalTaskRow({
   }
   const children = row.children
   const key = taskKey(goal, row)
-  function write(next: GoalTask | null) {
+  async function write(next: GoalTask | null) {
+    if (persist) {
+      const tree = splitTasks(next ? [next] : [])
+      setSaving(true)
+      try {
+        return await persist(goal, row.id, tree.milestones[0] ?? tree.subgoals[0] ?? null)
+      } finally {
+        setSaving(false)
+      }
+    }
     const tree = splitTasks(goalTasks(goal).flatMap(r => (r.id !== row.id ? [r] : next ? [next] : [])))
-    saveTree?.(goal, tree.milestones, tree.subgoals)
+    void saveTree?.(goal, tree.milestones, tree.subgoals)
+    return true
   }
-  function replace(item: Milestone | null, id: string) {
+  async function replace(item: Milestone | null, id: string) {
+    let saved: boolean
     if (id === row.id)
-      write(
+      saved = await write(
         item
           ? {
               ...row,
@@ -77,14 +94,14 @@ export function GoalTaskRow({
           ? [...children, { ...item, id: generateId() }]
           : children
       const done = kids.length > 0 && kids.every(c => c.completed)
-      write({
+      saved = await write({
         ...row,
         children: kids,
         completed: done,
         completedAt: done ? (row.completedAt ?? new Date().toISOString()) : null,
       })
     }
-    dismiss()
+    if (saved) dismiss()
   }
   function toggle(m: Milestone) {
     const completed = !m.completed,
@@ -201,7 +218,10 @@ export function GoalTaskRow({
       {expanded && children.length > 0 && (
         <PointerSortList
           className="kids28"
-          onMove={(from, to) => reorderMilestones(goal.id, from, to, row.id)}
+          onMove={(from, to) => {
+            if (persist) void write({ ...row, children: reorderById(children, from, to) })
+            else reorderMilestones(goal.id, from, to, row.id)
+          }}
         >
           {children.map(c => (
             <div key={c.id} data-sort-row={c.id} data-sort-title={c.title}>

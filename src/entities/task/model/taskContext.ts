@@ -1,3 +1,4 @@
+import type {PlannerRequest} from "@/shared/lib/planner"
 import { createContext, useContext } from "react"
 import type { TaskPage, TaskSummary } from "../api/taskWindow"
 import type { Task } from "./task"
@@ -7,6 +8,7 @@ export type TaskDraft = Omit<Task, "id" | "updatedAt" | "completedAt" | "created
 export interface TaskContextValue {
   tasks: Task[]
   summary?: TaskSummary | null
+  requestPlanner?: (filter:PlannerRequest)=>void
   requestHistory?: (page: TaskPage | null) => void
   omittedCount?: (category?: string | null, day?: string) => number
   isLoaded: boolean

@@ -31,8 +31,39 @@ export function useTargets(open: boolean, includeArchive: boolean, owner: string
   const { t } = useLanguage()
   const { categories } = useCategories()
   const { notes } = useNotes()
-  const { goals } = useGoals()
-  const { tasks } = useTasks()
+  const { goals: storedGoals } = useGoals()
+  const { tasks: storedTasks, requestPlanner, summary } = useTasks()
+  type Picker = {
+    goals: Pick<
+      (typeof storedGoals)[number],
+      "id" | "title" | "color" | "progress" | "milestones" | "subgoals"
+    >[]
+    tasks: Pick<(typeof storedTasks)[number], "id" | "title" | "category" | "completed">[]
+  }
+  const [picker, setPicker] = useState<Picker>()
+  // A planner page is deliberately incomplete. Only the open timer needs
+  // the compact target directory for all pages.
+  useEffect(() => {
+    if (!open || !requestPlanner) return
+    const controller = new AbortController()
+    async function read(name: string) {
+      const res = await fetch(import.meta.env.VITE_API_URL + "/" + name + "?view=picker", {
+        headers: { "X-Collection-Owner": owner },
+        signal: controller.signal,
+      })
+      if (!res.ok) throw Error("Picker unavailable")
+      return res.json()
+    }
+    void Promise.all([read("tasks"), read("goals")])
+      .then(([tasks, goals]) => {
+        if (!controller.signal.aborted && Array.isArray(tasks) && Array.isArray(goals))
+          setPicker({ tasks, goals })
+      })
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [requestPlanner, owner, open, summary])
+  const tasks = requestPlanner && picker ? picker.tasks : storedTasks
+  const goals = requestPlanner ? (picker?.goals ?? summary?.planner?.goals ?? storedGoals) : storedGoals
   const [titles, setTitles] = useState<{ id: string; title: string }[]>([])
   useEffect(() => {
     if (!open || !includeArchive) return

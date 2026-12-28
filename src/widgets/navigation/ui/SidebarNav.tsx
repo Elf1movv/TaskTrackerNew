@@ -26,7 +26,7 @@ const WeeklyActivityChart = lazy(() =>
 
 export function SidebarNav() {
   const isMobile = useIsMobile()
-  const { tasks, omittedCount } = useTasks()
+  const { tasks, omittedCount,summary } = useTasks()
   const { habits } = useHabits()
   const { goals } = useGoals()
   const { language, t } = useLanguage()
@@ -35,10 +35,10 @@ export function SidebarNav() {
   // Each number reads the same as the screen it points to (audit П1–П3):
   // tasks done today = "выполнено" in the Tasks header; habits = only the
   // ones scheduled for today, like Today's "1 из 3 сегодня"; goals = active.
-  const openTasksCount = tasks.filter(task => !task.completed).length
+  const openTasksCount = summary?.planner?.openCount??tasks.filter(task => !task.completed).length
   const tasksDoneToday = tasks.filter(task => task.completed && isCompletedToday(task)).length + (omittedCount?.(null, today) ?? 0)
   const habitsToday = selectTodayHabits(habits)
-  const activeGoalsCount = goals.filter(goal => goal.progress < 100).length
+  const activeGoalsCount = (summary?.planner?.goals??goals).filter(goal => goal.progress < 100).length
 
   const stats: { labelKey: TranslationKey; value: string }[] = [
     { labelKey: "sidebar.statTasksDone", value: String(tasksDoneToday) },

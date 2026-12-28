@@ -51,3 +51,12 @@ export const updateGoalSchema = z.object({
 })
 
 export const reorderSchema = z.array(z.object({ id: z.string().uuid(), order: z.number().int() }))
+
+export const goalItemChange = z
+  .object({
+    expectedUpdatedAt: z.string().datetime(),
+    id: z.string().min(1),
+    create: z.boolean().optional(),
+    item: z.union([subgoalSchema.strict(), milestoneSchema.strict()]).nullable(),
+  })
+  .strict()

@@ -1,12 +1,14 @@
+import { toast } from "sonner"
+import { useSyncRefresh } from "@/shared/lib/collectionSync"
 import { generateId } from "@/shared/lib/id"
 import { useSearchParams } from "react-router"
-import { useGoals, goalTasks, nextGoalItemOrder, taskKey, GoalTaskRow } from "@/entities/goal"
+import { saveGoalItem, useGoals, goalTasks, nextGoalItemOrder, taskKey, GoalTaskRow } from "@/entities/goal"
 import { useViewMode } from "@/shared/ui/use-view-mode"
 import { ViewToggle } from "@/shared/ui/view-toggle"
 import { useIsMobile } from "@/shared/ui/use-mobile"
 import { isDueSoonOrOverdue, formatDateKey } from "@/shared/lib/date"
 import { addDays } from "date-fns"
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Search, ChevronDown, ChevronRight, CheckCheck, Plus, Settings2, WifiOff } from "lucide-react"
 import { Input } from "@/shared/ui/input"
 import { useCategories, type Category } from "@/entities/category"
@@ -55,7 +57,7 @@ export function TaskBoard({
 }) {
   const { t, language } = useLanguage()
   const { categories } = useCategories()
-  const { tasks, reorderTasks, summary } = useTasks()
+  const { tasks, reorderTasks, summary, requestPlanner, refreshTasks } = useTasks()
   const day = useLocalDay()
   const [movingId, setMovingId] = useState<string>()
   const moving = tasks.find(task => task.id === movingId)
@@ -70,7 +72,21 @@ export function TaskBoard({
   const mobile = useIsMobile()
   const [dates, toggle] = useViewMode("mytracker-dates-" + (mobile ? "mobile" : "desktop"))
   const [params, setParams] = useSearchParams()
-  const { goals, saveTree } = useGoals()
+  const { goals: fullGoals, saveTree } = useGoals()
+  const windowPage = requestPlanner ? summary?.planner : undefined
+  const goals = windowPage?.goals ?? (requestPlanner && !offline ? [] : fullGoals)
+  useSyncRefresh("goal", refreshTasks, !!requestPlanner)
+  const persist: typeof saveGoalItem = async (...args) => {
+    let ok = false
+    try {
+      ok = await saveGoalItem(...args)
+      if (!ok) toast.error(t("tasks.saveFailed"))
+      await refreshTasks()
+    } catch {
+      toast.error(t("tasks.saveFailed"))
+    }
+    return ok
+  }
   const [target, choose] = useState("")
   const destination = goals.find(g => g.id === target)
   const ru = language === "ru"
@@ -98,6 +114,24 @@ export function TaskBoard({
     createdAt: goal.updatedAt,
   }))
   const targetId = params.get("linked")
+  const through = params.get("due") === "1" ? formatDateKey(addDays(reference, 1)) : null
+  const selectedCategory = category?.name ?? null
+  const [term, setTerm] = useState("")
+  useEffect(() => {
+    const timer = setTimeout(() => setTerm(query.trim()), 220)
+    return () => clearTimeout(timer)
+  }, [query])
+  useEffect(() => {
+    if (!requestPlanner || offline) return
+    requestPlanner({
+      page: number,
+      category: selectedCategory,
+      dates,
+      search: term,
+      through,
+      target: targetId,
+    })
+  }, [requestPlanner, offline, number, selectedCategory, dates, term, through, targetId])
   const focus = targetId ? linked.find(task => task.id === targetId) : undefined
   const filtered = linked.filter(
     r =>
@@ -112,8 +146,10 @@ export function TaskBoard({
       v?.toLowerCase().includes(query.trim().toLowerCase()),
     ),
   )
-  const pages = Math.max(1, Math.ceil(active.length / 8))
-  const archivePages = Math.max(1, Math.ceil((done.length + completedCount) / 10)),
+  const total = windowPage?.total ?? active.length
+  const archived = windowPage?.completed ?? done.length + completedCount
+  const pages = Math.max(1, Math.ceil(total / 8))
+  const archivePages = Math.max(1, Math.ceil(archived / 10)),
     archivePage = Math.min(archive, archivePages)
   const historyRows = [...selectedTasks.filter(r => r.completed), ...done]
   const rowMap = new Map(historyRows.map(r => [r.id, r]))
@@ -126,8 +162,12 @@ export function TaskBoard({
     ? [...active].sort((a, b) => (a.dueDate ?? "z").localeCompare(b.dueDate ?? "z"))
     : active
   const targetIndex = focus ? ordered.findIndex(task => task.id === focus.id) : -1
-  const current = targetIndex < 0 ? Math.min(number, pages) : Math.floor(targetIndex / 8) + 1
-  const visible = ordered.slice((current - 1) * 8, current * 8)
+  const current =
+    windowPage?.page ?? (targetIndex < 0 ? Math.min(number, pages) : Math.floor(targetIndex / 8) + 1)
+  const activeById = new Map(active.map(r => [r.id, r]))
+  const visible = windowPage
+    ? windowPage.activeIds.flatMap(id => activeById.get(id) ?? [])
+    : ordered.slice((current - 1) * 8, current * 8)
   const groups = groupTaskDeadlines(dates ? visible : [], reference)
   const tomorrow = formatDateKey(addDays(reference, 1))
   groups.later = [...groups.upcoming.filter(r => r.dueDate !== tomorrow), ...groups.later]
@@ -186,6 +226,7 @@ export function TaskBoard({
                 }
               : undefined
           }
+          persist={requestPlanner ? persist : undefined}
           goal={link.goal}
           row={link.row}
           list
@@ -200,7 +241,7 @@ export function TaskBoard({
         key={task.id}
         task={task}
 
-        sortable={sortable}
+        sortable={sortable && !task.dueDate}
         readOnly={offline}
         onOpen={() => setSurface({ kind: "task", id: task.id })}
         onChangeCategory={() => setMovingId(task.id)}
@@ -236,7 +277,7 @@ export function TaskBoard({
           )}
           <div className="head28">
             <h1>
-              {t("tasks.title")} <small>{active.length}</small>
+              {t("tasks.title")} <small>{total}</small>
             </h1>
             <ViewToggle
               active={dates}
@@ -382,6 +423,15 @@ export function TaskBoard({
                               ? async fields => {
                                   if (!destination || !saveTree || offline) return false
                                   const { title, description, dueDate, priority } = fields
+                                  if (requestPlanner) {
+                                    const id = generateId()
+                                    return persist(
+                                      destination,
+                                      id,
+                                      { id, title, description, dueDate, priority, completed: false },
+                                      true,
+                                    )
+                                  }
                                   const order = nextGoalItemOrder(destination)
                                   return saveTree(
                                     destination,
@@ -424,9 +474,7 @@ export function TaskBoard({
                     )}
 
                     {focus?.completed && !historyOpen && (
-                      <div className="panel28 mb-3">
-                        {renderRow(focus)}
-                      </div>
+                      <div className="panel28 mb-3">{renderRow(focus)}</div>
                     )}
                     <div className="panel28">
                       <div className="tr28 cols28">
@@ -483,7 +531,7 @@ export function TaskBoard({
                         label={t("tasks.title")}
                       />
                     )}
-                    {completedCount + done.length > 0 && (
+                    {archived > 0 && (
                       <section className="space-y-2 pt-1">
                         <button
                           className="archive28"
@@ -496,13 +544,13 @@ export function TaskBoard({
                           }}
                         >
                           <CheckCheck />
-                          {ru ? "Выполненные" : "Completed"} ({completedCount + done.length})
+                          {ru ? "Выполненные" : "Completed"} ({archived})
                           {historyOpen ? <ChevronDown /> : <ChevronRight />}
                         </button>
                         {historyOpen && (
                           <TaskHistory
                             linked
-                            revision={goals.map(g => g.updatedAt).join(",")}
+                            revision={requestPlanner ? undefined : goals.map(g => g.updatedAt).join(",")}
                             page={archivePage}
                             category={category?.name ?? null}
                           >

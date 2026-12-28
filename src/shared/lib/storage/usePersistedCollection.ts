@@ -27,6 +27,7 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
   repository: Repository<T>,
   entityLabel: string,
   enabled = true,
+  cacheLabel = entityLabel,
 ) {
   const { t } = useLanguage()
   const entity = t(ENTITY_TRANSLATION_KEYS[entityLabel] ?? "toast.entityTask")
@@ -34,7 +35,7 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
   // the copy kept on the phone, then replace it with the server's answer.
   // isLoaded = there is something to show (copy or server); isSynced = the
   // server has answered (use it before concluding a record doesn't exist).
-  const [cached] = useState(() => readCache<T>(entityLabel))
+  const [cached] = useState(() => readCache<T>(cacheLabel) ?? (cacheLabel!==entityLabel?readCache<T>(entityLabel):null))
   const [items, setItems] = useState<T[]>(() => cached ?? [])
   const [isLoaded, setIsLoaded] = useState(cached !== null)
   const [isSynced, setIsSynced] = useState(false)
@@ -47,9 +48,9 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
   const saveConfirmed = useCallback(
     (next: T[]) => {
       confirmed.current = next
-      if (collectionOwner() === owner) writeCache(entityLabel, next)
+      if (collectionOwner() === owner) writeCache(cacheLabel, next)
     },
-    [entityLabel, owner],
+    [cacheLabel, owner],
   )
 
   // Every create/update/remove/reorder bumps `edits` and sits in `inFlight`
@@ -136,7 +137,7 @@ export function usePersistedCollection<T extends { id: string; updatedAt: string
     await read(false)
   }, [read])
   const sync = useCallback(() => read(true), [read])
-  useSyncRefresh(entityLabel, sync)
+  useSyncRefresh(entityLabel, sync, enabled)
 
   useEffect(() => {
     if (entityLabel !== "habit" && entityLabel !== "task" && entityLabel !== "note" && entityLabel !== "plan" && entityLabel !== "reminder") return

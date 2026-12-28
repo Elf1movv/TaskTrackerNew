@@ -37,6 +37,9 @@ export function toClientTask(task: Task) {
 }
 
 tasksRouter.get("/", async (req, res) => {
+  if(req.query.view==="picker"){
+    return res.json(await db.task.findMany({where:{userId:req.userId,completed:false},select:{id:true,title:true,category:true,completed:true},orderBy:[{order:"asc"},{id:"asc"}]}))
+  }
   if (req.query.view === "targets") {
     const titles = await db.task.findMany({
       where: { userId: req.userId, completed: true },

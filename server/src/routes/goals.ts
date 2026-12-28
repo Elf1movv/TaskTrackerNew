@@ -6,7 +6,7 @@ import { ownerTransaction } from "../lib/productLogic.js"
 import { db } from "../db.js"
 import { computeGoalProgress } from "../lib/goalProgress.js"
 import { requireAuth } from "../middleware/requireAuth.js"
-import { createGoalSchema, reorderSchema, updateGoalSchema } from "../validation/goal.js"
+import { goalItemChange, createGoalSchema, reorderSchema, updateGoalSchema } from "../validation/goal.js"
 
 export const goalsRouter = Router()
 
@@ -65,6 +65,29 @@ function toClientGoal(goal: {
 
 goalsRouter.get("/", async (req, res) => {
   const goals = await db.goal.findMany({ where: { userId: req.userId }, orderBy: { order: "asc" } })
+  if (req.query.view === "picker") {
+    const label = ({ id, title, completed, order }: ClientMilestone & { order?: number }) => ({
+      id,
+      title,
+      completed,
+      order,
+    })
+    return res.json(
+      goals.map(toClientGoal).map(({ id, title, color, progress, milestones, subgoals }) => ({
+        id,
+        title,
+        color,
+        progress,
+        milestones: milestones.map(label),
+        subgoals: subgoals.map((sub: ClientSubgoal & { order?: number }) => ({
+          id: sub.id,
+          title: sub.title,
+          order: sub.order,
+          milestones: sub.milestones.map(label),
+        })),
+      })),
+    )
+  }
   res.json(goals.map(toClientGoal))
 })
 
@@ -119,7 +142,47 @@ goalsRouter.patch("/reorder", async (req, res) => {
   res.json(updated)
 })
 
-goalsRouter.patch("/:id", async (req, res) => {
+// A task page holds only a slice of each tree. Merge one item on the server
+// before running the normal versioned update and matrix cleanup.
+goalsRouter.patch<{ id: string }>(["/:id", "/:id/item"], async (req, res) => {
+  const partial = req.path.split("/").filter(Boolean).length === 2
+  if (partial) {
+    const result = goalItemChange.safeParse(req.body)
+    if (!result.success) {
+      res.status(400).json({ error: "Invalid item" })
+      return
+    }
+    const { expectedUpdatedAt, id, item, create } = result.data
+    const goal = await db.goal.findFirst({
+      where: { userId: req.userId, id: req.params.id, updatedAt: new Date(expectedUpdatedAt) },
+    })
+    if (!goal) {
+      res.status(409).json({ error: "Goal changed" })
+      return
+    }
+    const { milestones, subgoals = [] } = createGoalSchema.parse(toClientGoal(goal))
+    const rows = [...milestones, ...subgoals].map((row, i) => ({ ...row, order: row.order ?? i }))
+    const existing = rows.filter(r => r.id === id)
+    if (existing.length !== (create ? 0 : 1) || (!item && create) || (item && item.id !== id)) {
+      res.status(409).json({ error: "Unexpected item" })
+      return
+    }
+    const next = rows.filter(r => r.id !== id)
+    if (item)
+      next.push({ ...item, order: existing[0]?.order ?? rows.reduce((n, r) => Math.max(n, r.order + 1), 0) })
+    const ids = next.flatMap(r => [r.id, ...("milestones" in r ? r.milestones.map(m => m.id) : [])])
+    if (new Set(ids).size !== ids.length) {
+      res.status(400).json({ error: "Duplicate item" })
+      return
+    }
+    req.body = {
+      expectedUpdatedAt,
+      patch: {
+        milestones: next.filter(r => !("milestones" in r)),
+        subgoals: next.filter(r => "milestones" in r),
+      },
+    }
+  }
   const parsed = updateGoalSchema.safeParse(req.body)
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid goal patch", details: parsed.error.flatten() })
@@ -180,6 +243,10 @@ goalsRouter.patch("/:id", async (req, res) => {
     }
     return saved
   })
+  if (partial) {
+    res.status(result.count ? 204 : 409).end()
+    return
+  }
   if (result.count === 0) {
     const current = await db.goal.findFirst({ where: { id: req.params.id, userId: req.userId } })
     if (!current) {

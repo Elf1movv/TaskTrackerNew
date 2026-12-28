@@ -1,5 +1,6 @@
 import { openPomodoro } from "./model/openPomodoro"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { useTargets } from "./useTargets"
+import { renderHook, waitFor, act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { LanguageProvider } from "@/shared/lib/i18n"
 import { Pomodoro } from "./Pomodoro"
@@ -14,8 +15,10 @@ vi.mock("@/entities/note", () => ({
     ],
   }),
 }))
+const planner = vi.hoisted(() => ({ active: false, request: vi.fn() }))
 vi.mock("@/entities/task", () => ({
   useTasks: () => ({
+    requestPlanner: planner.active ? planner.request : undefined,
     tasks: [
       { id: "t", title: "Read", category: "Work" },
       { id: "d", title: "Finished", completed: true },
@@ -51,6 +54,7 @@ beforeEach(() => {
   localStorage.setItem("mytracker-language", "en")
 })
 afterEach(() => {
+  planner.active = false
   cleanup()
   Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView")
   vi.unstubAllGlobals()
@@ -120,7 +124,15 @@ function setup(active = false) {
       close = async () => {}
       createOscillator = () => {
         const frequency = { value: 0 }
-        return { frequency, connect: vi.fn(), start: () => { frequencies.push(frequency.value); tone() }, stop: vi.fn() }
+        return {
+          frequency,
+          connect: vi.fn(),
+          start: () => {
+            frequencies.push(frequency.value)
+            tone()
+          },
+          stop: vi.fn(),
+        }
       }
       createGain = () => ({
         gain: {
@@ -401,8 +413,12 @@ it.each([
   fireEvent.pointerDown(window)
   vi.spyOn(Date, "now").mockReturnValue(timer.end! + 200)
   state.timer = { ...timer, waiting: true, remaining: 0, end: null }
-  await act(async () => { document.dispatchEvent(new Event("visibilitychange")) })
-  await act(async () => { fireEvent.focus(window) })
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"))
+  })
+  await act(async () => {
+    fireEvent.focus(window)
+  })
   expect(frequencies).toEqual(notes)
 })
 
@@ -410,19 +426,33 @@ it.each([
   { delay: 100, sound: true, count: 3 },
   { delay: 6000, sound: true, count: 0 },
   { delay: 100, sound: false, count: 0 },
-])("handles a server transition before the tick at +$delay ms with sound=$sound", async ({ delay, sound, count }) => {
-  const { state } = setup(true)
-  state.sound = sound
-  const timer = state.timer!
-  render(view("/today"))
-  await screen.findByRole("button", { name: /Pomodoro ·/ })
-  fireEvent.pointerDown(window)
-  vi.spyOn(Date, "now").mockReturnValue(timer.end! + delay)
-  state.timer = { ...timer, id: "b", rest: true, planned: 300000, remaining: 300000, end: timer.end! + 300000 }
-  await act(async () => { fireEvent.focus(window) })
-  await act(async () => { fireEvent.focus(window) })
-  expect(tone).toHaveBeenCalledTimes(count)
-})
+])(
+  "handles a server transition before the tick at +$delay ms with sound=$sound",
+  async ({ delay, sound, count }) => {
+    const { state } = setup(true)
+    state.sound = sound
+    const timer = state.timer!
+    render(view("/today"))
+    await screen.findByRole("button", { name: /Pomodoro ·/ })
+    fireEvent.pointerDown(window)
+    vi.spyOn(Date, "now").mockReturnValue(timer.end! + delay)
+    state.timer = {
+      ...timer,
+      id: "b",
+      rest: true,
+      planned: 300000,
+      remaining: 300000,
+      end: timer.end! + 300000,
+    }
+    await act(async () => {
+      fireEvent.focus(window)
+    })
+    await act(async () => {
+      fireEvent.focus(window)
+    })
+    expect(tone).toHaveBeenCalledTimes(count)
+  },
+)
 
 it.each([
   { rest: false, button: "Start break", notes: [659.25, 523.25, 392] },
@@ -437,4 +467,26 @@ it.each([
   await click(button)
   expect(commands).toContainEqual({ type: "next" })
   expect(frequencies).toEqual(notes)
+})
+
+it("loads targets outside the task page only while the timer is open", async () => {
+  planner.active = true
+  const fetcher = vi.fn(async (url: string) =>
+    Response.json(
+      url.includes("/tasks?")
+        ? [{ title: "Off page", id: "elsewhere", category: "Work", completed: false }]
+        : [],
+    ),
+  )
+  vi.stubGlobal("fetch", fetcher)
+  const hook = renderHook((open: boolean) => useTargets(open, false, "one"), {
+    initialProps: false,
+    wrapper: LanguageProvider,
+  })
+  expect(fetcher).not.toHaveBeenCalled()
+  hook.rerender(true)
+  await waitFor(() =>
+    expect(hook.result.current.catalog.available.some(e => e.title === "Off page")).toBe(true),
+  )
+  expect(fetcher).toHaveBeenCalledTimes(2)
 })
