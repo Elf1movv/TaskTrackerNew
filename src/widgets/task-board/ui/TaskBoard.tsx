@@ -80,7 +80,12 @@ export function TaskBoard({
   const reference = new Date(day + "T12:00:00")
   const links = goals.flatMap(goal => goalTasks(goal).map(row => ({ goal, row, id: taskKey(goal, row) })))
   const byId = new Map(links.map(l => [l.id, l]))
-  const focus = byId.get(params.get("linked") ?? "")
+  function clearFocus() {
+    if (!params.has("linked")) return
+    const next = new URLSearchParams(params)
+    next.delete("linked")
+    setParams(next, { replace: true })
+  }
   const linked: Task[] = links.map(({ goal, row, id }) => ({
     ...row,
     id,
@@ -92,6 +97,8 @@ export function TaskBoard({
     updatedAt: goal.updatedAt,
     createdAt: goal.updatedAt,
   }))
+  const targetId = params.get("linked")
+  const focus = targetId ? linked.find(task => task.id === targetId) : undefined
   const filtered = linked.filter(
     r =>
       (!category || category.name === r.category) &&
@@ -105,8 +112,7 @@ export function TaskBoard({
       v?.toLowerCase().includes(query.trim().toLowerCase()),
     ),
   )
-  const pages = Math.max(1, Math.ceil(active.length / 8)),
-    current = Math.min(number, pages)
+  const pages = Math.max(1, Math.ceil(active.length / 8))
   const archivePages = Math.max(1, Math.ceil((done.length + completedCount) / 10)),
     archivePage = Math.min(archive, archivePages)
   const historyRows = [...selectedTasks.filter(r => r.completed), ...done]
@@ -119,6 +125,8 @@ export function TaskBoard({
   const ordered = dates
     ? [...active].sort((a, b) => (a.dueDate ?? "z").localeCompare(b.dueDate ?? "z"))
     : active
+  const targetIndex = focus ? ordered.findIndex(task => task.id === focus.id) : -1
+  const current = targetIndex < 0 ? Math.min(number, pages) : Math.floor(targetIndex / 8) + 1
   const visible = ordered.slice((current - 1) * 8, current * 8)
   const groups = groupTaskDeadlines(dates ? visible : [], reference)
   const tomorrow = formatDateKey(addDays(reference, 1))
@@ -169,6 +177,15 @@ export function TaskBoard({
       return (
         <GoalTaskRow
           key={task.id}
+          focus={focus?.id === task.id}
+          onDismiss={
+            focus?.id === task.id
+              ? () => {
+                  go(current)
+                  clearFocus()
+                }
+              : undefined
+          }
           goal={link.goal}
           row={link.row}
           list
@@ -224,6 +241,7 @@ export function TaskBoard({
             <ViewToggle
               active={dates}
               toggle={() => {
+                clearFocus()
                 toggle()
                 go(1)
               }}
@@ -306,6 +324,7 @@ export function TaskBoard({
                         placeholder={ru ? "Поиск задач" : "Search tasks"}
                         value={query}
                         onChange={e => {
+                          clearFocus()
                           search(e.target.value)
                           go(1)
                         }}
@@ -404,21 +423,9 @@ export function TaskBoard({
                       </section>
                     )}
 
-                    {focus && (
-                      <div className={card}>
-                        <GoalTaskRow
-                          key={focus.id}
-                          goal={focus.goal}
-                          row={focus.row}
-                          offline={offline}
-                          list
-                          focus
-                          onDismiss={() => {
-                            const next = new URLSearchParams(params)
-                            next.delete("linked")
-                            setParams(next, { replace: true })
-                          }}
-                        />
+                    {focus?.completed && !historyOpen && (
+                      <div className="panel28 mb-3">
+                        {renderRow(focus)}
                       </div>
                     )}
                     <div className="panel28">
@@ -466,7 +473,15 @@ export function TaskBoard({
                       })}
                     </div>
                     {pages > 1 && (
-                      <Pager page={current} pageCount={pages} onPageChange={go} label={t("tasks.title")} />
+                      <Pager
+                        page={current}
+                        pageCount={pages}
+                        onPageChange={p => {
+                          clearFocus()
+                          go(p)
+                        }}
+                        label={t("tasks.title")}
+                      />
                     )}
                     {completedCount + done.length > 0 && (
                       <section className="space-y-2 pt-1">
@@ -476,6 +491,7 @@ export function TaskBoard({
                           aria-expanded={historyOpen}
                           onClick={() => {
                             flip(1)
+                            clearFocus()
                             setHistoryOpen(!historyOpen)
                           }}
                         >

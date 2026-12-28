@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router"
 import { afterEach, expect, it, vi } from "vitest"
 import { LanguageProvider } from "@/shared/lib/i18n"
@@ -14,13 +14,15 @@ vi.mock("@/entities/task", async importOriginal => ({
   ...(await importOriginal<typeof import("@/entities/task")>()),
   useTasks: () => ({ tasks: [] }),
 }))
-vi.mock("@/entities/goal", async importOriginal => ({
-  ...(await importOriginal<typeof import("@/entities/goal")>()),
-  useGoals: () => ({ goals: [] }),
+const fixture = vi.hoisted(() => ({ goals: [] as unknown[] }))
+vi.mock("@/entities/goal/model/goalContext", async importOriginal => ({
+  ...(await importOriginal<typeof import("@/entities/goal/model/goalContext")>()),
+  useGoals: () => fixture,
 }))
 vi.mock("@/features/delete-task", () => ({ DeleteTaskButton: () => null }))
 afterEach(() => {
   cleanup()
+  fixture.goals = []
   localStorage.clear()
 })
 it("aligns task columns and puts Date directly beside Add", () => {
@@ -62,4 +64,45 @@ it("aligns task columns and puts Date directly beside Add", () => {
   fireEvent.click(toggle)
   expect(container.querySelector(".dated30 .task28 .tr28")?.children).toHaveLength(6)
   expect(container.querySelector(".dated30 .dategroup29 h3")).toBeTruthy()
+})
+
+it.each([false, true])("navigates to one linked row without editing (completed %s)", completed => {
+  fixture.goals = [
+    {
+      id: "g",
+      title: "Trip",
+      category: "Work",
+      subgoals: [],
+      milestones: Array.from({ length: 10 }, (_, i) => ({
+        id: String(i),
+        title: "Flight " + i,
+        completed: completed && i === 9,
+      })),
+    },
+  ]
+  render(
+    <MemoryRouter initialEntries={["/tasks?linked=g%3A9"]}>
+      <LanguageProvider>
+        <TaskBoard
+          selectedTasks={[]}
+          activeTasks={[]}
+          completedCount={0}
+          categoryId="all"
+          onSelectCategory={vi.fn()}
+          onCategoryDeleted={vi.fn()}
+          status="ready"
+          catalogReady
+          offline={false}
+          retrying={false}
+          retry={vi.fn()}
+        />
+      </LanguageProvider>
+    </MemoryRouter>,
+  )
+  const title = screen.getByText("Flight 9")
+  expect(document.activeElement).toBe(title.closest("[data-linked-target]"))
+  expect(screen.queryByRole("dialog")).toBeNull()
+  if (!completed) expect(screen.queryByText("Flight 0")).toBeNull()
+  fireEvent.click(title)
+  expect(screen.getByRole("dialog")).toBeTruthy()
 })

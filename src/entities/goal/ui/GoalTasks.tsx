@@ -1,7 +1,7 @@
 import { PlannerRow, RowActions } from "@/shared/ui/planner-row"
 import { Checkbox } from "@/shared/ui/checkbox"
 import { PointerSortHandle, PointerSortList } from "@/shared/ui/pointer-sort-list"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router"
 import { Target, ArrowUpRight, Plus, ChevronDown, Trash2 } from "lucide-react"
 import { useLanguage } from "@/shared/lib/i18n"
@@ -37,8 +37,14 @@ export function GoalTaskRow({
   const { language, t } = useLanguage(),
     ru = language === "ru"
   const { saveTree, reorderMilestones } = useGoals()
-  const [expanded, expand] = useState(focus)
-  const [editor, edit] = useState<Milestone | null>(focus ? row : null)
+  const [expanded, expand] = useState(false)
+  const [editor, edit] = useState<Milestone | null>(null)
+  const target = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!focus) return
+    target.current?.focus({ preventScroll: true })
+    target.current?.scrollIntoView?.({ block: "center", inline: "nearest" })
+  }, [focus])
   function dismiss() {
     edit(null)
     onDismiss?.()
@@ -116,6 +122,9 @@ export function GoalTaskRow({
   const openTask = ru ? "Открыть в задачах" : "Open in tasks"
   return (
     <div
+      ref={target}
+      tabIndex={focus ? -1 : undefined}
+      data-linked-target={focus || undefined}
       className={list ? "task28" : "branch28"}
       data-sort-row={list ? undefined : row.id}
       data-sort-title={row.title}

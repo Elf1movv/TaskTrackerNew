@@ -105,6 +105,7 @@ function DesktopTasksPage() {
     if (id === categoryId && !params.has("task")) return
     const next = new URLSearchParams(params)
     next.set("category", id)
+    next.delete("linked")
     next.delete("task")
     setParams(next)
   }
