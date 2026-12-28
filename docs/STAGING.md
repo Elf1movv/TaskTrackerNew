@@ -29,7 +29,9 @@
 
 ## Текущее состояние
 
-28.12.2026. [008eb39](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52230848627) выложен на стенд. Проверки, сборка и деплой успешны. HTTP 200 на /api/health, /tasks?preview=30, /goals и оба ресурса BoardPreview. При проверке выявлено несовпадение gallery28 в разметке и board-preview в CSS. Нужна повторная выкладка исправления.
+28.12.2026. [8b905a9](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52232565780) успешно выложен на [стенд](https://test.mytracker.space/tasks?preview=30#goals-board). После краткого 502 проверены HTTP 200 для /api/health, /tasks?preview=30, /goals, BoardPreview-DHS-K75Q.js и BoardPreview-UTTNjKos.css. В JS и CSS совпадает board-preview, есть конечное выравнивание ленты. Проверка на телефоне открыта. Основной сайт не обновлялся.
+
+28.12.2026. [008eb39](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52230848627) выложен на стенд. Проверки, сборка и деплой успешны. HTTP 200 на /api/health, /tasks?preview=30, /goals и оба ресурса BoardPreview. При проверке выявлено несовпадение gallery28 в разметке и board-preview в CSS. Исправлено в 8b905a9.
 
 27.12.2026. Матрица с виджетом, Помодоро и мобильные окна выпущены. [Стенд 816c51e](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52131604904) и [прод 8a2897a](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52132435034) успешно прошли проверки и выкладку. На обоих сайтах /api/health, /sleep, /today и /matrix вернули 200, совпадает index-Ch9RE-So.css с правилами видимой области и вложенных окон. Проверены маркеры фонов и смещений в JS. На телефоне поведение ещё не проверено. Сервер и схема не менялись.
 
