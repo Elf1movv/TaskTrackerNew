@@ -11,7 +11,13 @@ import { useLanguage } from "@/shared/lib/i18n"
 import { useCompletions } from "@/shared/lib/storage"
 import { PointerSortHandle, sortRowClass } from "@/shared/ui/pointer-sort-list"
 
+function focusRow(node: HTMLDivElement | null) {
+  node?.focus({ preventScroll: true })
+  node?.scrollIntoView?.({ block: "center", inline: "nearest" })
+}
+
 export function TaskRow({
+  focus,
   task,
   dates = true,
   sortable = false,
@@ -23,6 +29,7 @@ export function TaskRow({
   selecting,
 }: {
   dates?: boolean
+  focus?: boolean
   task: Task
   sortable?: boolean
   readOnly: boolean
@@ -43,6 +50,9 @@ export function TaskRow({
   return (
     <div
       data-task-id={task.id}
+      ref={focus ? focusRow : undefined}
+      tabIndex={focus ? -1 : undefined}
+      data-linked-target={focus || undefined}
       data-sort-row={draggable ? task.id : undefined}
       data-sort-title={task.title}
       className={sortRowClass + " task28"}

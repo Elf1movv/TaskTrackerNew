@@ -7,6 +7,7 @@ export type Card = Ref & {
   title: string
   completed: boolean
   parent?: string
+  subgoalTitle?: string
   progress?: number
   color?: string
   task?: Task
@@ -53,6 +54,7 @@ export function catalog(tasks: Task[], goals: Goal[]) {
           kind: "milestone",
           ...step,
           parent: goal.title + " / " + sub.title,
+          subgoalTitle: sub.title,
           target: { ...nested, stepId: step.id },
         })
     }

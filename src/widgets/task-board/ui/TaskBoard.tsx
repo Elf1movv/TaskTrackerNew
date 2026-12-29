@@ -153,7 +153,9 @@ export function TaskBoard({
       target: targetId,
     })
   }, [requestPlanner, offline, number, selectedCategory, dates, term, through, targetId])
-  const focus = targetId ? linked.find(task => task.id === targetId) : undefined
+  const focus = targetId
+    ? (linked.find(task => task.id === targetId) ?? selectedTasks.find(task => task.id === targetId))
+    : undefined
   const filtered = linked.filter(
     r =>
       (!category || category.name === r.category) &&
@@ -259,6 +261,7 @@ export function TaskBoard({
       )
     return (
       <TaskRow
+        focus={focus?.id === task.id}
         dates={dates}
         key={task.id}
         task={task}

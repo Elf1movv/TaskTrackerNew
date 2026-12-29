@@ -66,6 +66,43 @@ it("aligns task columns and puts Date directly beside Add", () => {
   expect(container.querySelector(".dated30 .dategroup29 h3")).toBeTruthy()
 })
 
+it.each([false, true])("focuses an ordinary Matrix task without editing (completed %s)", completed => {
+  const tasks: Task[] = Array.from({ length: 10 }, (_, i) => ({
+    id: String(i),
+    title: "Book " + i,
+    category: "Work",
+    completed: completed && i === 9,
+    priority: "medium",
+    dueDate: null,
+    completedAt: null,
+    description: null,
+    createdAt: "",
+    updatedAt: "",
+  }))
+  render(
+    <MemoryRouter initialEntries={["/tasks?linked=9"]}>
+      <LanguageProvider>
+        <TaskBoard
+          selectedTasks={tasks}
+          activeTasks={tasks.filter(t => !t.completed)}
+          completedCount={Number(completed)}
+          categoryId="all"
+          onSelectCategory={vi.fn()}
+          onCategoryDeleted={vi.fn()}
+          status="ready"
+          catalogReady
+          offline={false}
+          retrying={false}
+          retry={vi.fn()}
+        />
+      </LanguageProvider>
+    </MemoryRouter>,
+  )
+  const title = screen.getByText("Book 9")
+  expect(document.activeElement).toBe(title.closest("[data-linked-target]"))
+  expect(screen.queryByRole("dialog")).toBeNull()
+  if (!completed) expect(screen.queryByText("Book 0")).toBeNull()
+})
 it.each([false, true])("navigates to one linked row without editing (completed %s)", completed => {
   fixture.goals = [
     {

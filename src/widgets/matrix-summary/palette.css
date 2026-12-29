@@ -1,21 +1,21 @@
 [data-matrix-zone="0"] {
-  --tone: #982332;
-  --wash: #ff9388;
+  --tone: #963f3b;
+  --wash: #efb7b0;
   --night: #ff9d90;
 }
 [data-matrix-zone="1"] {
-  --tone: #005d49;
-  --wash: #43e6b3;
+  --tone: #25664f;
+  --wash: #a4d6c3;
   --night: #76dbbf;
 }
 [data-matrix-zone="2"] {
-  --tone: #754000;
-  --wash: #ffbd3c;
+  --tone: #80521e;
+  --wash: #ebcb93;
   --night: #f4c679;
 }
 [data-matrix-zone="3"] {
-  --tone: #4c30a4;
-  --wash: #ad97ff;
+  --tone: #405c80;
+  --wash: #b0c9e6;
   --night: #b5abfc;
 }
 [data-matrix-zone="4"] {

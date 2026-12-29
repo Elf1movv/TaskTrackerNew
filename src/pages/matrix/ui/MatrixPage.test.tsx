@@ -5,6 +5,7 @@ import { openPomodoro } from "@/features/pomodoro"
 import { MatrixPage } from "./MatrixPage"
 const state = vi.hoisted(() => ({
   mobile: false,
+  extra: [] as { kind: string; id: string; zone: number; version: string }[],
   toggleTask: vi.fn(),
   entry: { kind: "task", id: "t", zone: 1, version: "v" },
   write: vi.fn(async () => true),
@@ -50,13 +51,14 @@ vi.mock("@/entities/goal", () => ({
 vi.mock("@/shared/lib/useTracker", () => ({
   useTracker: () => ({
     snapshot: {
-      entries: [state.entry, { kind: "task", id: "d", zone: 0, version: "old" }],
+      entries: [state.entry, { kind: "task", id: "d", zone: 0, version: "old" }, ...state.extra],
     },
     write: state.write,
   }),
 }))
 beforeEach(() => {
   state.mobile = false
+  state.extra = []
   state.entry = { kind: "task", id: "t", zone: 1, version: "v" }
   state.toggleTask.mockClear()
   state.write.mockClear()
@@ -172,7 +174,35 @@ it("moves immediately and undoes with the committed version", async () => {
 it("opens the original without moving it or entering focus", () => {
   page()
   fireEvent.click(screen.getByText("План поездки"))
-  expect(screen.getByText("/tasks?task=t")).toBeTruthy()
+  expect(screen.getByText("/tasks?linked=t")).toBeTruthy()
+  expect(state.write).not.toHaveBeenCalled()
+})
+it("discloses a goal's tasks without moving children or repeating type labels", () => {
+  state.extra = [
+    { kind: "goal", id: "g", zone: 1, version: "1" },
+    { kind: "subgoal", id: "s", zone: 1, version: "2" },
+    { kind: "milestone", id: "m", zone: 1, version: "3" },
+  ]
+  page()
+  expect(screen.queryByText("Грамматика")).toBeNull()
+  fireEvent.click(screen.getByText("Изучить язык"))
+  expect(screen.getByText("Грамматика")).toBeTruthy()
+  expect(screen.getByText("Повторить глаголы")).toBeTruthy()
+  expect(screen.queryByText(/^(Задача|Цель|Задача цели|Задача \/ подзадача)$/)).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: "Переместить · Грамматика" }))
+  expect(screen.getByRole("dialog")).toBeTruthy()
+  fireEvent.click(screen.getByText("Отмена"))
+  fireEvent.click(screen.getByText("Изучить язык"))
+  expect(screen.queryByText("Повторить глаголы")).toBeNull()
+  expect(state.write).not.toHaveBeenCalled()
+})
+it("keeps a separately placed child reachable under its goal in its own zone", () => {
+  state.extra = [{ kind: "milestone", id: "m", zone: 2, version: "3" }]
+  page()
+  fireEvent.click(screen.getByText("Изучить язык"))
+  expect(screen.getByText("Грамматика")).toBeTruthy()
+  fireEvent.click(screen.getByText("Повторить глаголы"))
+  expect(screen.getByText("/tasks?linked=g%3As&child=m")).toBeTruthy()
   expect(state.write).not.toHaveBeenCalled()
 })
 it("separates panel focus, timer and folded inbox on touch layouts", () => {

@@ -56,7 +56,10 @@ function windowRepository(
     params.set("page", String(request.page))
     if (request.category !== null) params.set("category", request.category)
   }
-  if (focus && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(focus)) params.set("focus", focus)
+  // Completed standalone rows are outside the active planner page.
+  const focusedId = focus ?? filter?.target
+  if (focusedId && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(focusedId))
+    params.set("focus", focusedId)
   return {
     ...taskRepository,
     async snapshot(previous) {

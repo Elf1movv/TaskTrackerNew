@@ -74,7 +74,7 @@ export function Placement({ request, cards, entries, busy, unavailable, error, c
         </DialogDescription>
         {card ? (
           <div className="rounded-xl bg-fill p-3">
-            <Details card={card} />
+            <Details card={card} picker />
           </div>
         ) : (
           <>
@@ -117,7 +117,7 @@ export function Placement({ request, cards, entries, busy, unavailable, error, c
                       disabled={added || (!checked && picked.length >= 100)}
                       onCheckedChange={v => setPicked(old => (v ? [...old, id] : old.filter(x => x !== id)))}
                     />
-                    <Details card={c} />
+                    <Details card={c} picker />
                     {added && (
                       <Check
                         className="size-4 shrink-0"

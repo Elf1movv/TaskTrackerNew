@@ -53,6 +53,15 @@ export function MatrixPage() {
   const failed = tasks.loadFailed || goals.loadFailed
   const disabled = !ready || failed || offline || busy
   const groups = groupCards(cards, entries, completed)
+  const branches = useMemo(() => {
+    const result = new Map<string, { goal: Card; children: Card[] }>()
+    for (const card of cards) {
+      if (card.kind === "goal") result.set(card.id, { goal: card, children: [] })
+      else if (!card.task && (completed || !card.completed))
+        result.get(card.target.itemId)?.children.push(card)
+    }
+    return result
+  }, [cards, completed])
 
   const [undo, setUndo] = useState<{ entry: Entry; from: number; title: string }>()
   const inboxRef = useRef<HTMLElement>(null)
@@ -99,6 +108,7 @@ export function MatrixPage() {
   )
   const [picked, pick] = useState<string | undefined>(source?.matrixPicked)
   const [folded, fold] = useState(source?.matrixFolded === true)
+  const [expanded, expand] = useState<string[]>(source?.matrixExpanded ?? [])
   const drag = useMatrixDrag(
     disabled,
     names,
@@ -114,13 +124,19 @@ export function MatrixPage() {
   function visit(card: Card) {
     void navigate("/matrix", {
       replace: true,
-      state: { matrixZone: focus, matrixPicked: picked, matrixFolded: folded, matrixCompleted: completed },
+      state: {
+        matrixZone: focus,
+        matrixPicked: picked,
+        matrixFolded: folded,
+        matrixCompleted: completed,
+        matrixExpanded: expanded,
+      },
     })
     const id = encodeURIComponent(card.target.itemId)
     const { itemId, subgoalId, stepId } = card.target
     const row = subgoalId ?? stepId
     if (row) return void navigate(linkedHref(itemId, row, subgoalId ? stepId : undefined))
-    void navigate(card.kind === "task" ? "/tasks?task=" + id : "/goals?goal=" + id)
+    void navigate(card.kind === "task" ? "/tasks?linked=" + id : "/goals?goal=" + id)
   }
   function heading(q: number) {
     const Icon = [Zap, CalendarDays, Send, Eye, Inbox][q]
@@ -177,7 +193,7 @@ export function MatrixPage() {
       </>
     )
   }
-  function row(card: Card, q: number) {
+  function row(card: Card, q: number, disclosure?: { open: boolean; toggle: () => void }) {
     const entry = entries.get(key(card))!
     const inFocus = focus === q
     return (
@@ -197,18 +213,95 @@ export function MatrixPage() {
           disabled={disabled}
           data-body=""
           className={styles.body}
-          aria-pressed={inFocus ? card === featured : undefined}
+          aria-expanded={disclosure?.open}
+          aria-pressed={inFocus && !disclosure ? card === featured : undefined}
           onClick={() => {
+            if (disclosure) {
+              disclosure.toggle()
+              if (inFocus) pick(key(card))
+              return
+            }
             if (!inFocus) return visit(card)
             pick(key(card))
             requestAnimationFrame(() => heroRef.current?.scrollIntoView?.({ block: "nearest" }))
           }}
         >
-          <Details card={card} />
+          <Details card={card} expanded={disclosure?.open} />
         </Button>
         {actions(card, q)}
       </div>
     )
+  }
+  function rows(q: number) {
+    const seen = new Set<string>()
+    return groups[q].map(card => {
+      if (card.task) return row(card, q)
+      const id = card.target.itemId
+      if (seen.has(id)) return null
+      const branch = branches.get(id)
+      if (!branch) return row(card, q)
+      seen.add(id)
+      const { goal } = branch
+      const placed = card === goal
+      const children = placed ? branch.children : branch.children.filter(c => entries.get(key(c))?.zone === q)
+      if (!children.length) return row(card, q)
+      const group = q + ":" + id
+      const open = expanded.includes(group)
+      const toggle = () => expand(old => (open ? old.filter(k => k !== group) : [...old, group]))
+      return (
+        <div key={group} className="grid min-w-0 content-start gap-1" data-matrix-group="">
+          {placed ? (
+            row(goal, q, { open, toggle })
+          ) : (
+            <Button
+              className="h-auto justify-start whitespace-normal text-left"
+              variant="outline"
+              aria-expanded={open}
+              onClick={toggle}
+            >
+              {open ? <ChevronUp /> : <ChevronDown />}
+              <span className="min-w-0 [overflow-wrap:anywhere]">{goal.title}</span>
+            </Button>
+          )}
+          {open && (
+            <div className="ml-2 grid min-w-0 gap-1 border-l border-card-border pl-2">
+              {children.map((child, index) => {
+                const zone = entries.get(key(child))?.zone
+                const nested = child.target.subgoalId && child.target.stepId
+                const showParent = nested && children[index - 1]?.target.subgoalId !== child.target.subgoalId
+                return (
+                  <div key={key(child)} className={nested ? "ml-3 min-w-0" : "min-w-0"}>
+                    {showParent && (
+                      <p className="mb-1 text-xs font-medium text-muted-foreground [overflow-wrap:anywhere]">
+                        {child.subgoalTitle}
+                      </p>
+                    )}
+                    {zone === q ? (
+                      row(child, q)
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        className="h-auto w-full justify-between whitespace-normal text-left"
+                        onClick={() => visit(child)}
+                      >
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{child.title}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {zone === undefined ? (ru ? "Вне матрицы" : "Off board") : names[zone]}
+                        </span>
+                      </Button>
+                    )}
+                  </div>
+                )
+              })}
+              <Button variant="ghost" className="justify-self-start text-primary" onClick={() => visit(goal)}>
+                <ArrowUpRight />
+                {ru ? "К цели" : "Open goal"}
+              </Button>
+            </div>
+          )}
+        </div>
+      )
+    })
   }
   function panel(q: number) {
     const inbox = q === 4,
@@ -224,7 +317,11 @@ export function MatrixPage() {
         data-over={drag.over === q}
         data-interactive={overview}
         onClick={e => {
-          if (overview && !(e.target as Element).closest("button,[data-handle],[data-matrix-row]")) enter(q)
+          if (
+            overview &&
+            !(e.target as Element).closest("button,[data-handle],[data-matrix-row],[data-matrix-group]")
+          )
+            enter(q)
         }}
       >
         <div className="flex items-center justify-between gap-1">
@@ -262,7 +359,7 @@ export function MatrixPage() {
               "grid min-w-0 grid-cols-1 gap-2 [container-type:inline-size] " + (inbox ? "md:grid-cols-2" : "")
             }
           >
-            {groups[q].map(c => row(c, q))}
+            {rows(q)}
             {!groups[q].length && (
               <Button
                 variant="outline"
