@@ -1,15 +1,21 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { MemoryRouter, useLocation } from "react-router"
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router"
 import { openPomodoro } from "@/features/pomodoro"
 import { MatrixPage } from "./MatrixPage"
-const state = vi.hoisted(() => ({ mobile: false, write: vi.fn(async () => true) }))
+const state = vi.hoisted(() => ({
+  mobile: false,
+  toggleTask: vi.fn(),
+  entry: { kind: "task", id: "t", zone: 1, version: "v" },
+  write: vi.fn(async () => true),
+}))
 vi.mock("@/shared/lib/i18n", () => ({ useLanguage: () => ({ language: "ru", t: (x: string) => x }) }))
 vi.mock("@/shared/lib/pwa", () => ({ useIsOffline: () => false }))
 vi.mock("@/shared/ui/use-mobile", () => ({ useIsMobile: () => state.mobile }))
 vi.mock("@/features/pomodoro", () => ({ openPomodoro: vi.fn() }))
 vi.mock("@/entities/task", () => ({
   useTasks: () => ({
+    toggleTask: state.toggleTask,
     isLoaded: true,
     tasks: [
       { id: "t", title: "План поездки", category: "Отдых", priority: "medium", completed: false },
@@ -44,16 +50,15 @@ vi.mock("@/entities/goal", () => ({
 vi.mock("@/shared/lib/useTracker", () => ({
   useTracker: () => ({
     snapshot: {
-      entries: [
-        { kind: "task", id: "t", zone: 1, version: "v" },
-        { kind: "task", id: "d", zone: 0, version: "old" },
-      ],
+      entries: [state.entry, { kind: "task", id: "d", zone: 0, version: "old" }],
     },
     write: state.write,
   }),
 }))
 beforeEach(() => {
   state.mobile = false
+  state.entry = { kind: "task", id: "t", zone: 1, version: "v" }
+  state.toggleTask.mockClear()
   state.write.mockClear()
   vi.stubGlobal(
     "ResizeObserver",
@@ -121,6 +126,49 @@ it("preselects the goal from navigation without saving automatically", () => {
   })
 })
 
+it("completes tasks in the overview and focus using the original task action", () => {
+  page()
+  const button = () => screen.getAllByRole("button", { name: "Завершить · План поездки" })[0]
+  fireEvent.click(button())
+  expect(state.toggleTask).toHaveBeenCalledWith("t")
+  expect(screen.queryByText("В фокусе")).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: /^Запланировать/ }))
+  fireEvent.click(button())
+  expect(state.toggleTask).toHaveBeenCalledTimes(2)
+  expect(state.write).not.toHaveBeenCalled()
+})
+async function moveTask() {
+  state.write.mockImplementationOnce(async (...args: unknown[]) => {
+    state.entry = { ...state.entry, zone: 0, version: "new" }
+    const commit = args[3] as (data: { entries: (typeof state.entry)[] }) => void
+    commit({ entries: [state.entry] })
+    return true
+  })
+  page()
+  fireEvent.click(screen.getByRole("button", { name: "Переместить · План поездки" }))
+  fireEvent.click(within(screen.getByRole("dialog")).getByText("Сделать сейчас"))
+  expect(state.write).toHaveBeenCalledWith(
+    "PUT",
+    "",
+    { items: [{ kind: "task", id: "t", version: "v" }], zone: 0 },
+    expect.any(Function),
+  )
+  return screen.findByRole("button", { name: "Отменить" })
+}
+it("hides undo after a newer change to the same entry", async () => {
+  await moveTask()
+  state.entry = { ...state.entry, version: "another" }
+  fireEvent.click(screen.getByRole("button", { name: /^Не распределено/ }))
+  expect(screen.queryByRole("button", { name: "Отменить" })).toBeNull()
+  expect(state.write).toHaveBeenCalledOnce()
+})
+it("moves immediately and undoes with the committed version", async () => {
+  fireEvent.click(await moveTask())
+  expect(state.write).toHaveBeenLastCalledWith("PUT", "", {
+    items: [{ kind: "task", id: "t", version: "new" }],
+    zone: 1,
+  })
+})
 it("opens the original without moving it or entering focus", () => {
   page()
   fireEvent.click(screen.getByText("План поездки"))
@@ -166,10 +214,12 @@ it.each(["touch", "mouse"])("moves using %s and cancels without writing", kind =
     pointer("pointerdown", 10)
     pointer("pointermove", 51)
     pointer("pointerup", 51)
-    expect(state.write).toHaveBeenCalledWith("PUT", "", {
-      items: [{ kind: "task", id: "t", version: "v" }],
-      zone: 2,
-    })
+    expect(state.write).toHaveBeenCalledWith(
+      "PUT",
+      "",
+      { items: [{ kind: "task", id: "t", version: "v" }], zone: 2 },
+      expect.any(Function),
+    )
   } finally {
     if (hit) Object.defineProperty(document, "elementFromPoint", hit)
     else Reflect.deleteProperty(document, "elementFromPoint")
@@ -208,4 +258,41 @@ it("opens the quadrant requested by Today without changing the board", () => {
   expect(screen.getByText("В фокусе")).toBeTruthy()
   expect(screen.getAllByText("План поездки")).toHaveLength(2)
   expect(state.write).not.toHaveBeenCalled()
+})
+
+it("returns from the original task to the focused quadrant", () => {
+  function Original() {
+    const navigate = useNavigate()
+    return <button onClick={() => void navigate(-1)}>Назад</button>
+  }
+  render(
+    <MemoryRouter initialEntries={["/matrix"]}>
+      <Routes>
+        <Route path="/matrix" element={<MatrixPage />} />
+        <Route path="/tasks" element={<Original />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+  fireEvent.click(screen.getByRole("button", { name: /^Запланировать/ }))
+  fireEvent.click(screen.getByRole("button", { name: "К задаче" }))
+  fireEvent.click(screen.getByText("Назад"))
+  expect(screen.getByText("В фокусе")).toBeTruthy()
+  expect(screen.getAllByText("План поездки")).toHaveLength(2)
+})
+
+it("reveals the inbox from Today and the selected focus card", () => {
+  const scroll = vi.fn()
+  const original = HTMLElement.prototype.scrollIntoView
+  HTMLElement.prototype.scrollIntoView = scroll
+  vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => fn(0))
+  try {
+    page({ matrixZone: 4 })
+    expect(scroll.mock.contexts[0]).toBe(document.querySelector('[data-matrix-drop="4"]'))
+    fireEvent.click(screen.getByRole("button", { name: /^Запланировать/ }))
+    fireEvent.click(screen.getAllByText("План поездки")[1])
+    const calls = scroll.mock.contexts
+    expect(calls[calls.length - 1]).toBe(screen.getAllByText("План поездки")[0].closest("section"))
+  } finally {
+    HTMLElement.prototype.scrollIntoView = original
+  }
 })

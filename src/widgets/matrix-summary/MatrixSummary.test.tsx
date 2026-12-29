@@ -61,6 +61,11 @@ it("counts active references and opens the selected focus area", () => {
   fireEvent.click(screen.getByRole("link", { name: /Запланировать 1/ }))
   expect(screen.getByText("Область 1")).toBeTruthy()
 })
+it("links directly to the inbox", () => {
+  page()
+  fireEvent.click(screen.getByText("Не распределено · 1"))
+  expect(screen.getByText("Область 4")).toBeTruthy()
+})
 it("offers the board when empty", () => {
   state.empty = true
   page()

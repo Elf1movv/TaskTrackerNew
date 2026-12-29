@@ -61,7 +61,7 @@ export function Placement({ request, cards, entries, busy, unavailable, error, c
     >
       <DialogContent className="grid-cols-[minmax(0,1fr)] auto-rows-max content-start gap-3 p-4 sm:p-6 sm:max-w-xl">
         <DialogTitle className="pr-8">
-          {entry ? (ru ? "Расположение" : "Placement") : ru ? "Добавить в матрицу" : "Add to matrix"}
+          {entry ? (ru ? "Переместить" : "Move") : ru ? "Добавить в матрицу" : "Add to matrix"}
         </DialogTitle>
         <DialogDescription>
           {card
@@ -149,7 +149,8 @@ export function Placement({ request, cards, entries, busy, unavailable, error, c
               aria-pressed={to === q}
               data-matrix-zone={q}
               className={styles.choice}
-              onClick={() => setTo(q)}
+              disabled={!!entry && (unavailable || changed || entry.zone === q)}
+              onClick={() => (entry ? save(changes, q) : setTo(q))}
             >
               <span className={styles.dot} />
               <span className="min-w-0 flex-1 text-left [overflow-wrap:anywhere]">
@@ -181,12 +182,11 @@ export function Placement({ request, cards, entries, busy, unavailable, error, c
           <Button variant="outline" disabled={busy} onClick={close}>
             {ru ? "Отмена" : "Cancel"}
           </Button>
-          <Button
-            disabled={unavailable || changed || !chosen.length || entry?.zone === to}
-            onClick={() => save(changes, to)}
-          >
-            {entry ? (ru ? "Сохранить" : "Save") : (ru ? "Добавить" : "Add") + " · " + chosen.length}
-          </Button>
+          {!entry && (
+            <Button disabled={unavailable || changed || !chosen.length} onClick={() => save(changes, to)}>
+              {(ru ? "Добавить" : "Add") + " · " + chosen.length}
+            </Button>
+          )}
         </div>
         {entry && card && (
           <div className="flex flex-wrap justify-between gap-1">

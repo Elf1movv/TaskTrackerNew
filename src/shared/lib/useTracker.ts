@@ -85,7 +85,7 @@ export function useTracker<Snapshot>(tracker: "sleep" | "mood" | "matrix", today
     }
   }, [refresh, invalidate])
 
-  async function write(method: string, path: string, body: object) {
+  async function write(method: string, path: string, body: object, onCommitted?: (next: Snapshot) => void) {
     if (!owner || writing.current || isOfflineMode()) return false
     writing.current = true
     invalidate()
@@ -102,6 +102,7 @@ export function useTracker<Snapshot>(tracker: "sleep" | "mood" | "matrix", today
         // Matrix writes already return the complete, committed board.
         const next: Snapshot = await response.json()
         setSnapshot(next)
+        onCommitted?.(next)
         setFailure("")
       } else if (!response.ok) {
         problem =

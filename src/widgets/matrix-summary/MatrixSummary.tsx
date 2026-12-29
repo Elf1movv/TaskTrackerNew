@@ -78,6 +78,7 @@ export function MatrixSummary({ desktop = false }: { desktop?: boolean }) {
           </div>
           <Link
             to="/matrix"
+            state={counts.some(Boolean) ? { matrixZone: 4 } : undefined}
             className="mt-2 flex min-h-9 items-center justify-between gap-1 text-sm text-primary"
           >
             {counts.some(Boolean) ? (

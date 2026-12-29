@@ -1,5 +1,5 @@
 import { linkedHref } from "@/shared/lib/planner"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router"
 import {
   ArrowLeft,
@@ -23,6 +23,7 @@ import { useTracker } from "@/shared/lib/useTracker"
 import { OfflineNotice } from "@/shared/ui/offline-info"
 import { useIsOffline } from "@/shared/lib/pwa"
 import { openPomodoro } from "@/features/pomodoro"
+import { TaskToggleCheckbox } from "@/features/toggle-task"
 import { useMatrixDrag } from "./useMatrixDrag"
 import { Button } from "@/shared/ui/button"
 import { Checkbox } from "@/shared/ui/checkbox"
@@ -43,16 +44,22 @@ export function MatrixPage() {
   const offline = useIsOffline()
   const location = useLocation(),
     navigate = useNavigate()
+  const source = location.state
   const cards = useMemo(() => catalog(tasks.tasks, goals.goals), [tasks.tasks, goals.goals])
   const entries = useMemo(() => new Map(snapshot?.entries.map(e => [key(e), e])), [snapshot])
   const [manual, open] = useState<PlacementRequest>()
-  const [completed, toggle] = useState(false)
+  const [completed, toggle] = useState(source?.matrixCompleted === true)
   const ready = !!snapshot && tasks.isLoaded && goals.isLoaded
   const failed = tasks.loadFailed || goals.loadFailed
   const disabled = !ready || failed || offline || busy
   const groups = groupCards(cards, entries, completed)
 
-  const source = location.state
+  const [undo, setUndo] = useState<{ entry: Entry; from: number; title: string }>()
+  const inboxRef = useRef<HTMLElement>(null)
+  const heroRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (ready && source?.matrixZone === 4) inboxRef.current?.scrollIntoView?.({ block: "start" })
+  }, [ready, source])
   const linked =
     ready && !failed && source?.id ? cards.find(c => c.kind === source.kind && c.id === source.id) : undefined
   const original = linked && entries.get(key(linked))
@@ -63,9 +70,21 @@ export function MatrixPage() {
     if (source?.id) void navigate("/matrix", { replace: true, state: null })
   }
 
-  async function save(items: Change[], zone: number | null) {
+  async function save(items: Change[], zone: number | null, restoring = false) {
     if (disabled) return
-    if (await write("PUT", "", { items, zone })) {
+    const item = items.length === 1 ? items[0] : undefined
+    const before = item && entries.get(key(item))
+    const body = { items, zone }
+    const moved = before && zone !== null && !restoring
+    const ok = moved
+      ? await write("PUT", "", body, next => {
+          const entry = next.entries.find(e => key(e) === key(before))
+          const card = cards.find(c => key(c) === key(before))
+          if (entry && card) setUndo({ entry, from: before.zone, title: card.title })
+        })
+      : await write("PUT", "", body)
+    if (ok) {
+      if (!moved) setUndo(undefined)
       close()
       if (zone === 4) fold(false)
       if (zone !== null && zone < 4 && focus !== undefined) {
@@ -78,8 +97,8 @@ export function MatrixPage() {
   const [focus, setFocus] = useState<number | undefined>(() =>
     quadrants.includes(source?.matrixZone) ? source.matrixZone : undefined,
   )
-  const [picked, pick] = useState<string>()
-  const [folded, fold] = useState(false)
+  const [picked, pick] = useState<string | undefined>(source?.matrixPicked)
+  const [folded, fold] = useState(source?.matrixFolded === true)
   const drag = useMatrixDrag(
     disabled,
     names,
@@ -93,6 +112,10 @@ export function MatrixPage() {
     document.getElementById("matrix-heading")?.scrollIntoView?.({ block: "start" })
   }
   function visit(card: Card) {
+    void navigate("/matrix", {
+      replace: true,
+      state: { matrixZone: focus, matrixPicked: picked, matrixFolded: folded, matrixCompleted: completed },
+    })
     const id = encodeURIComponent(card.target.itemId)
     const { itemId, subgoalId, stepId } = card.target
     const row = subgoalId ?? stepId
@@ -107,6 +130,19 @@ export function MatrixPage() {
         <span>{names[q]}</span>
         <span className={styles.count}>{groups[q].length}</span>
       </>
+    )
+  }
+  function completion(card: Card) {
+    if (!card.task) return null
+    const action = card.completed ? (ru ? "Вернуть в работу" : "Reopen") : ru ? "Завершить" : "Complete"
+    return (
+      <TaskToggleCheckbox
+        taskId={card.id}
+        completed={card.completed}
+        disabled={disabled}
+        label={action + " · " + card.title}
+        className="grid size-10 place-items-center"
+      />
     )
   }
   function actions(card: Card, q: number, large = false) {
@@ -126,7 +162,7 @@ export function MatrixPage() {
         )}
         {large && (
           <Button variant="outline" disabled={disabled} onClick={() => visit(card)}>
-            {ru ? "Открыть" : "Open"}
+            {card.task ? (ru ? "К задаче" : "Open task") : ru ? "К цели" : "Open goal"}
           </Button>
         )}
         <Button
@@ -155,13 +191,18 @@ export function MatrixPage() {
         <span data-handle="" className={styles.handle} aria-hidden="true">
           <GripVertical size={18} />
         </span>
+        {completion(card)}
         <Button
           variant="ghost"
           disabled={disabled}
           data-body=""
           className={styles.body}
           aria-pressed={inFocus ? card === featured : undefined}
-          onClick={() => (inFocus ? pick(key(card)) : visit(card))}
+          onClick={() => {
+            if (!inFocus) return visit(card)
+            pick(key(card))
+            requestAnimationFrame(() => heroRef.current?.scrollIntoView?.({ block: "nearest" }))
+          }}
         >
           <Details card={card} />
         </Button>
@@ -175,6 +216,7 @@ export function MatrixPage() {
     return (
       <section
         key={q}
+        ref={inbox ? inboxRef : undefined}
         className={styles.zone}
         data-matrix-zone={q}
         {...light}
@@ -215,7 +257,11 @@ export function MatrixPage() {
           </div>
         )}
         {(!inbox || !folded) && (
-          <div className={"grid min-w-0 grid-cols-1 gap-2 " + (inbox ? "md:grid-cols-2" : "")}>
+          <div
+            className={
+              "grid min-w-0 grid-cols-1 gap-2 [container-type:inline-size] " + (inbox ? "md:grid-cols-2" : "")
+            }
+          >
             {groups[q].map(c => row(c, q))}
             {!groups[q].length && (
               <Button
@@ -258,6 +304,7 @@ export function MatrixPage() {
         <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
           {featured && (
             <section
+              ref={heroRef}
               className={styles.hero}
               data-matrix-zone={focus}
               {...light}
@@ -266,7 +313,10 @@ export function MatrixPage() {
             >
               <div className={styles.heading}>{heading(focus)}</div>
               <Details card={featured} large />
-              <div className="flex flex-wrap gap-2">{actions(featured, focus, true)}</div>
+              <div className="flex flex-wrap items-center gap-2">
+                {completion(featured)}
+                {actions(featured, focus, true)}
+              </div>
             </section>
           )}
           {panel(focus)}
@@ -328,11 +378,35 @@ export function MatrixPage() {
               {ru ? "Добавьте задачи, подзадачи или цели." : "Add tasks, subtasks or goals."}
             </p>
           )}
+          {focus === undefined && panel(4)}
           {board()}
-          {panel(4)}
+          {focus !== undefined && panel(4)}
         </>
       )}
       {drag.overlay}
+      {undo && entries.get(key(undo.entry))?.version === undo.entry.version && (
+        <div
+          role="status"
+          className="sticky bottom-4 z-10 mx-auto flex max-w-lg items-center gap-2 rounded-xl border border-card-border bg-card p-2 text-sm shadow-raised"
+        >
+          <span className="min-w-0 flex-1 truncate">
+            {undo.title} → {names[undo.entry.zone]}
+          </span>
+          <Button
+            variant="outline"
+            disabled={disabled}
+            onClick={() => {
+              const { kind, id, version } = undo.entry
+              void save([{ kind, id, version }], undo.from, true)
+            }}
+          >
+            {ru ? "Отменить" : "Undo"}
+          </Button>
+          <Button variant="ghost" onClick={() => setUndo(undefined)}>
+            {ru ? "Закрыть" : "Close"}
+          </Button>
+        </div>
+      )}
       {request && (
         <Placement
           request={request}
