@@ -29,6 +29,8 @@
 
 ## Текущее состояние
 
+29.12.2026. [1ebd86e](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52609425641) на тесте. Deploy staging завершился успешно. /api/health и /habits вернули 200. В index-CoPC7v1l.js найден habits.hideGraph. Визуальная приёмка после входа открыта. Production не затрагивали.
+
 29.12.2026. [bb3d93f](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52563168332) на тесте. CI, сборка и выкладка успешны. /api/health и /login вернули 200, index-DO8lnVZU.js. API сообщает google=true. Старт входа ведёт на accounts.google.com с ожидаемыми клиентом и callback, state присутствует, права email, profile и openid. Календарь без сессии вернул 401.
 
 29.12.2026. [14f14fd](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52561065521) на тесте, включая Матрицу и код интеграции Google. CI, сборка и выкладка успешны. /api/health и /login вернули 200, index-DO8lnVZU.js. Без сессии /api/google-calendar вернул 401. /api/auth/providers вернул 200 и google=false. Проверить STAGING_GOOGLE_ENV в окружении staging, повторить выкладку и проверить OAuth. Production без изменений.
