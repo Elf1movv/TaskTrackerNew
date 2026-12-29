@@ -1,10 +1,11 @@
-import { useState } from "react"
+import { lazy, Suspense, useState } from "react"
 import { addDays, endOfWeek, format, isAfter, isSameDay, startOfDay, startOfWeek } from "date-fns"
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react"
 import { HabitForm } from "@/features/habit-form"
-import { HabitGroupForm } from "@/features/habit-group-form"
+import { useLocalDay } from "@/shared/lib/date"
 import { getDayCounts, type Habit } from "@/entities/habit"
-import { useHabitGroups } from "@/entities/habit-group"
+import { useHistoryControls } from "../HistoryControls"
+import { HabitPanel } from "../HabitPanel"
 import {
   capitalizeFirst,
   formatDayRange,
@@ -19,7 +20,8 @@ import {
   shiftPeriodAnchor,
   type HabitHistoryPeriod,
 } from "../../lib/periodColumns"
-import { MobileBlockCard } from "./MobileBlockCard"
+import { getHabitHistorySummary } from "../../lib/habitHistorySummary"
+const Chart = lazy(() => import("../HabitHistoryChart").then(m => ({ default: m.HabitHistoryChart })))
 
 const PERIODS: HabitHistoryPeriod[] = ["day", "week", "month", "year"]
 
@@ -27,16 +29,18 @@ const PERIODS: HabitHistoryPeriod[] = ["day", "week", "month", "year"]
 // approved 2026-11-16): one period switch for every block, blocks one under
 // another, nothing wider than the screen. The desktop keeps the table
 // (HabitHistoryGrid).
-export function MobileHabitsView({ habits }: { habits: Habit[] }) {
-  const { habitGroups } = useHabitGroups()
+export function MobileHabitsView({ habits: all }: { habits: Habit[] }) {
+  const { habits, hidden, filtered, pick, toggle } = useHistoryControls(all)
+  const todayKey = useLocalDay()
   const { t, language } = useLanguage()
   const locale = getDateLocale(language)
   const [period, setPeriod] = useMobilePeriod()
   const [collapsed, toggleCollapsed] = useCollapsedBlocks()
   const [anchor, setAnchor] = useState(() => new Date())
   const [isAddingHabit, setIsAddingHabit] = useState(false)
-  const [isAddingBlock, setIsAddingBlock] = useState(false)
-  const today = new Date()
+
+  const today = new Date(todayKey + "T12:00:00")
+  const summary = getHabitHistorySummary(habits, period, anchor, today)
 
   const periodLabel =
     period === "week"
@@ -114,35 +118,45 @@ export function MobileHabitsView({ habits }: { habits: Habit[] }) {
         </div>
       )}
 
-      {habitGroups.map(group => (
-        <MobileBlockCard
-          key={group.id}
-          group={group}
-          habits={habits.filter(h => h.groupId === group.id)}
-          period={period}
-          anchor={anchor}
-          today={today}
-          collapsed={!!collapsed[group.id]}
-          onToggleCollapsed={() => toggleCollapsed(group.id)}
-          onPickMonth={month => {
-            setPeriod("month")
-            setAnchor(month)
-          }}
-        />
-      ))}
-
-      {isAddingBlock ? (
-        <HabitGroupForm onDone={() => setIsAddingBlock(false)} />
-      ) : (
-        <button
-          type="button"
-          onClick={() => setIsAddingBlock(true)}
-          className="h-11 rounded-md border border-dashed border-border text-meta font-semibold text-muted-foreground flex items-center justify-center gap-1.5"
-        >
-          <Plus size={16} />
-          {t("habits.group.addBlock")}
-        </button>
+      <div className="flex flex-wrap justify-between gap-2">
+        {pick}
+        {toggle}
+      </div>
+      {!hidden && (
+        <section className="rounded-xl border bg-card p-3.5" data-habit-overview>
+          <strong>
+            {t("habits.page.summaryLabel")}{" "}
+            {t("habits.monthCellSummary", { done: summary.completed, scheduled: summary.total })}
+          </strong>
+          <Suspense fallback={<div className="h-36" />}>
+            <Chart
+              data={
+                period === "day"
+                  ? habits.map(h => ({
+                      label: h.title,
+                      value: getHabitHistorySummary([h], period, anchor, today).completed,
+                    }))
+                  : summary.chartData
+              }
+              seriesName={t("habits.page.summaryLabel")}
+            />
+          </Suspense>
+        </section>
       )}
+      <HabitPanel
+        habits={habits}
+        today={todayKey}
+        view={{
+          period,
+          anchor,
+          filtered,
+          mobile: { collapsed, toggle: toggleCollapsed },
+          onPickMonth: m => {
+            setAnchor(m)
+            setPeriod("month")
+          },
+        }}
+      />
     </div>
   )
 }

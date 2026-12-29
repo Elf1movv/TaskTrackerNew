@@ -152,7 +152,7 @@
   .name {
     grid-column: 1/7;
   }
-  .panel .move {
+  .actions {
     grid-area: 1/7;
     justify-self: center;
   }
@@ -199,5 +199,146 @@
     height: 36px;
     font-size: 12px;
     padding: 6px 9px;
+  }
+}
+.actions,
+.compact {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.compact {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.compact .name {
+  flex: 1;
+  min-width: 82px;
+}
+.name .label {
+  min-width: 0;
+  flex: 1;
+  color: var(--foreground);
+}
+.label small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+}
+.panel[data-period] .group {
+  --habit: var(--primary);
+}
+.panel[data-period] .dates span:not([data-current="true"]) {
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.panel[data-period] .dates span[data-current="true"] {
+  font-weight: 800;
+  color: var(--foreground);
+}
+.panel[data-period="week"] :is(.row, .dates) {
+  grid-template-columns: minmax(0, 1fr) repeat(7, minmax(32px, 6%)) 67px;
+}
+.panel[data-period="day"] .dates {
+  display: none;
+}
+.panel[data-period="day"] .row {
+  grid-template-columns: minmax(0, 1fr) 36px 67px;
+  margin-top: 6px;
+}
+.panel[data-period="day"] .cell small {
+  display: none;
+}
+.panel[data-period="day"] .name,
+.calendar .name {
+  grid-column: 1;
+}
+.panel[data-period="day"] .actions,
+.calendar .actions {
+  grid-area: auto;
+}
+.calendar {
+  overflow-x: auto;
+  --unit: 19px;
+}
+.panel[data-period="year"] .calendar {
+  --unit: 42px;
+}
+.calendar :is(.dates, .row) {
+  display: grid;
+  grid-template-columns: minmax(175px, 1fr) repeat(var(--columns), minmax(var(--unit), 1fr)) 67px;
+  gap: 3px;
+}
+.calendar .cell {
+  min-height: 25px;
+  height: 25px;
+  border-radius: 5px;
+}
+.calendar .cell small {
+  display: none;
+}
+.ring {
+  width: min(100%, 42px);
+  aspect-ratio: 1;
+  margin: auto;
+}
+.ring button:hover {
+  background: var(--fill);
+}
+@container (max-width:590px) {
+  .panel[data-period="week"] .row {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    padding-inline: 0;
+  }
+  .panel[data-period="week"] .name {
+    grid-column: 1/6;
+  }
+  .panel[data-period="week"] .actions {
+    grid-area: 1/6/2/8;
+    justify-self: end;
+  }
+  .panel[data-period] .group .header {
+    flex-wrap: wrap;
+  }
+  .panel[data-period] .group .header > div:first-child {
+    min-width: 110px;
+  }
+  .panel[data-period] .groupTitle {
+    gap: 4px;
+  }
+}
+@container (max-width:320px) {
+  .panel[data-period] .actions {
+    gap: 0;
+  }
+  .panel[data-period] .actions button {
+    width: 27px;
+  }
+  .compact .name {
+    flex-basis: 100%;
+  }
+}
+.indicator {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+.name[aria-disabled="true"] {
+  cursor: default;
+}
+.calendar .row,
+.calendar .dates {
+  width: 100%;
+  min-width: calc(255px + var(--columns) * (var(--unit) + 3px));
+}
+@container (max-width:590px) {
+  .calendar .row,
+  .calendar .dates {
+    padding-inline: 5px;
   }
 }

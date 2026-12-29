@@ -71,25 +71,26 @@ try {
   const checkMatrixNesting = async () => {
     assert(
       await evaluate(`(() => {
-        const dates = document.querySelector("[data-habit-grid-dates]");
         const rows = [...document.querySelectorAll("[data-habit-matrix-row]")];
         const center = element => {
           const box = element.getBoundingClientRect();
           return box.left + box.width / 2;
         };
-        return dates && rows.length >= 2 && rows.every(row => {
+        return rows.length >= 2 && rows.every(row => {
+          const dates = row.parentElement.querySelector("[data-habit-grid-dates]");
           const frame = row.closest("[data-habit-block]").getBoundingClientRect();
           const bounds = row.getBoundingClientRect();
+          const viewport = row.parentElement.getBoundingClientRect();
           const controls = row.querySelector("[data-habit-actions]").getBoundingClientRect();
-          const title = row.querySelector("a").getBoundingClientRect();
-          const cells = [...row.children].slice(1).map(cell => cell.getBoundingClientRect());
-          return title.right <= controls.left && controls.right + 4 <= cells[0].left &&
-            Math.abs(controls.top + controls.height / 2 - bounds.top - bounds.height / 2) <= 1 &&
-            cells[cells.length - 1].right + 7 <= bounds.right &&
+          const title = row.querySelector("[data-habit-toggle]").getBoundingClientRect();
+          const cells = [...row.children].slice(1, -1).map(cell => cell.getBoundingClientRect());
+          return title.right <= cells[0].left &&
+            cells[cells.length - 1].right <= controls.left &&
+            controls.right <= Math.max(bounds.right,bounds.left+row.scrollWidth)+1 &&
             cells.every((cell, i) => !i || cells[i - 1].right + 1 <= cell.left) &&
-            bounds.left > frame.left && bounds.right < frame.right &&
-            row.children.length === dates.children.length &&
-            [...row.children].slice(1).every((cell, index) =>
+            viewport.left > frame.left && viewport.right < frame.right &&
+            row.children.length === dates.children.length + 1 &&
+            [...row.children].slice(1, -1).every((cell, index) =>
               Math.abs(center(cell) - center(dates.children[index + 1])) <= 1
             );
         });
@@ -110,7 +111,7 @@ try {
       `${selector(overview)}.getBoundingClientRect().bottom <= ${selector(matrix)}.getBoundingClientRect().top + 1`,
     ),
   )
-  const mark = `${group(groups[0].id)} button[aria-label="${habits[0].title} ${date}"]`
+  const mark = `${group(groups[0].id)} [data-week-cell="${date}"]`
   const countSelector = "[data-habit-overview-count]"
   const completedBefore = Number((await text(countSelector)).match(/\d+/)[0])
   await click(selector(mark))
@@ -121,7 +122,7 @@ try {
   assert.equal(Number(completedAfter.match(/\d+/)[0]), completedBefore + 1)
   await screenshot("habits-desktop-matrix")
 
-  const secondHeading = group(groups[1].id) + " [data-slot=accordion-trigger]"
+  const secondHeading = group(groups[1].id) + " [data-habit-heading]"
   await click(selector(secondHeading))
   assert.equal(await attr(secondHeading, "aria-expanded"), "false")
   assert.equal(await text(countSelector), completedAfter)
@@ -159,8 +160,7 @@ try {
   assert.equal(await attr(root, "data-habit-layout"), "top")
   assert.equal(await text("[data-period-label]"), previous)
 
-  const markOn = (key, separator = " ") =>
-    `${group(groups[0].id)} button[aria-label="${habits[0].title}${separator}${key}"]`
+  const markOn = key => `${group(groups[0].id)} [data-week-cell="${key}"]`
   const verifyMark = async (target, key, done) => {
     await wait(selector(target))
     await evaluate(`(${selector(target)}).scrollIntoView({block: "center", behavior: "instant"})`)
@@ -183,32 +183,33 @@ try {
   await click(previousPeriod)
   const dayRow = `${group(groups[0].id)} [data-habit-toggle]`
   await verifyMark(dayRow, yesterday, true)
-  assert.equal(await attr(markOn(yesterday, ": "), "aria-pressed"), "true")
+  assert.equal(await attr(markOn(yesterday), "aria-pressed"), "true")
   assert.equal(await text(`${group(groups[0].id)} [data-habit-block-summary]`), "1 / 1")
-  await click(selector(`${group(groups[0].id)} [aria-label="Действия с привычкой"]`))
-  await click(
-    "[...document.querySelectorAll('[data-slot=popover-content] button')].find(b => b.textContent.trim() === 'Удалить')",
-  )
+  await click(selector(`${group(groups[0].id)} [data-habit-move]`))
+  await click(selector('[role=dialog] [aria-label="Delete habit"]'))
   await wait(
     `[...document.querySelectorAll('[role=alertdialog]')].some(dialog => dialog.textContent.includes("Удалить привычку?"))`,
   )
   await click(
     "[...document.querySelectorAll('[role=alertdialog] button')].find(b => b.textContent.trim() === 'Отмена')",
   )
-  assert.equal(await attr(markOn(yesterday, ": "), "aria-pressed"), "true")
-  await verifyMark(markOn(yesterday, ": "), yesterday, false)
+  assert.equal(await attr(markOn(yesterday), "aria-pressed"), "true")
+  await click(
+    "[...document.querySelectorAll('[role=dialog] button')].find(b => b.textContent.trim() === 'Отмена')",
+  )
+  await verifyMark(markOn(yesterday), yesterday, false)
   await screenshot("habits-desktop-day")
 
   await navigate("/today", selector("[data-today-habits]"))
   assert(await evaluate(`!${selector("[data-today-habits] h2 + span")}`))
-  const todayHeading = group(groups[0].id) + " [data-slot=accordion-trigger]"
+  const todayHeading = group(groups[0].id) + " [data-habit-heading]"
   if ((await attr(todayHeading, "aria-expanded")) === "false") await click(selector(todayHeading))
   await verifyMark(dayRow, date, false)
-  await verifyMark(markOn(date, ": "), date, true)
+  await verifyMark(markOn(date), date, true)
   assert.equal(await text(`${group(groups[0].id)} [data-habit-block-summary]`), "1 / 1")
   await screenshot("today-desktop-habit-blocks")
   if ((await attr(secondHeading, "aria-expanded")) === "false") await click(selector(secondHeading))
-  const secondHandle = `${group(groups[1].id)} button[draggable=true]`
+  const secondHandle = `${group(groups[1].id)} [data-habit-toggle][draggable=true]`
   await drag(selector(secondHandle), async () => {
     const handle = await point(selector(secondHandle))
     const header = await point(selector(todayHeading))
@@ -218,11 +219,16 @@ try {
     async () => (await api("habits")).find(item => item.id === habits[1].id)?.groupId === groups[0].id,
   )
   assert.equal(await text(`${group(groups[0].id)} [data-habit-block-summary]`), "1 / 2")
-  await click(selector(`${group(groups[0].id)} [aria-label="Edit habit block"]`))
-  await wait(`${selector(group(groups[0].id) + " input")}`)
-  assert.equal(await attr(markOn(date, ": "), "aria-pressed"), "true")
-  const detailsLink = `${group(groups[0].id)} a[href="/habits/${habits[0].id}"][aria-label="Подробнее"]`
-  assert.equal(await attr(detailsLink, "title"), "Подробнее")
+  await click(selector(`${group(groups[0].id)} [data-edit-group]`))
+  await wait(selector("[role=dialog] input"))
+  await click(
+    "[...document.querySelectorAll('[role=dialog] button')].find(b => b.textContent.trim() === 'Close')",
+  )
+  await wait("!document.querySelector('[role=dialog]')")
+  assert.equal(await attr(markOn(date), "aria-pressed"), "true")
+  await click(selector(`${group(groups[0].id)} [data-habit-move]`))
+  const detailsLink = `[role=dialog] a[href="/habits/${habits[0].id}"]`
+  await wait(selector(detailsLink))
   await click(selector(detailsLink))
   await wait(`location.pathname === ${JSON.stringify("/habits/" + habits[0].id)}`)
   assert((await api("habits")).find(item => item.id === habits[0].id)?.completedDates.includes(date))
@@ -231,8 +237,8 @@ try {
   await navigate("/habits", selector(group(groups[0].id)))
   await click(selector(period("month")))
   await checkMatrixNesting()
-  await evaluate(`(${selector(matrix + " [role=region]")}).scrollLeft = 10000`)
-  assert(await evaluate(`(${selector(matrix + " [role=region]")}).scrollLeft > 0`))
+  await evaluate(`(${selector(matrix + " [data-habit-matrix-row]")}).parentElement.scrollLeft = 10000`)
+  assert(await evaluate(`(${selector(matrix + " [data-habit-matrix-row]")}).parentElement.scrollLeft > 0`))
   await checkMatrixNesting()
   assert(
     await evaluate(

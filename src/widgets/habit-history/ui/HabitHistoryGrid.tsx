@@ -1,16 +1,10 @@
-import { lazy, Suspense, useMemo, useState, type CSSProperties } from "react"
+import { lazy, Suspense, useMemo, useState } from "react"
 import { endOfWeek, format, startOfWeek } from "date-fns"
 import { ChevronLeft, ChevronRight, PanelRight, PanelTop } from "lucide-react"
 import { useHabitGroups, getHabitGroupTitle } from "@/entities/habit-group"
 import { type Habit } from "@/entities/habit"
 import { formatDateKey, useLocalDay } from "@/shared/lib/date"
-import {
-  capitalizeFirst,
-  formatDayRange,
-  getDateLocale,
-  getWeekdayLabels,
-  useLanguage,
-} from "@/shared/lib/i18n"
+import { capitalizeFirst, formatDayRange, getDateLocale, useLanguage } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
 import { getHabitHistorySummary } from "../lib/habitHistorySummary"
 import {
@@ -20,7 +14,8 @@ import {
   shiftPeriodAnchor,
   type HabitHistoryPeriod,
 } from "../lib/periodColumns"
-import { HabitGroupAccordionItem } from "./HabitGroupAccordionItem"
+import { HabitPanel } from "./HabitPanel"
+import { useHistoryControls } from "./HistoryControls"
 
 const HabitHistoryChart = lazy(() =>
   import("./HabitHistoryChart").then(module => ({ default: module.HabitHistoryChart })),
@@ -28,16 +23,17 @@ const HabitHistoryChart = lazy(() =>
 
 const periods = ["day", "week", "month", "year"] as const
 
-export function HabitHistoryGrid({ habits }: { habits: Habit[] }) {
+export function HabitHistoryGrid({ habits: all }: { habits: Habit[] }) {
   const { habitGroups } = useHabitGroups()
   const { t, language } = useLanguage()
   const todayKey = useLocalDay()
   const today = useMemo(() => new Date(todayKey + "T12:00:00"), [todayKey])
   const locale = getDateLocale(language)
-  const weekdays = getWeekdayLabels(language)
+  const { habits, filtered, hidden, pick, toggle } = useHistoryControls(all)
   const [period, setPeriod] = useState<HabitHistoryPeriod>("week")
   const [anchor, setAnchor] = useState(() => new Date())
-  const [side, setSide] = useState(false)
+  const [right, setRight] = useState(false)
+  const side = right && !hidden
   const grouped = useMemo(
     () =>
       habitGroups.map(group => {
@@ -80,19 +76,6 @@ export function HabitHistoryGrid({ habits }: { habits: Habit[] }) {
           ? capitalizeFirst(format(anchor, "LLLL yyyy", { locale }))
           : format(anchor, "yyyy")
   const layoutLabel = t(side ? "habits.graphAbove" : "habits.graphAside")
-  // Month needs 224px for the title, 18px for the block edges and an 8px end gutter.
-  const minMatrixWidth =
-    period === "month"
-      ? 250 + dates.length * 18
-      : period === "year"
-        ? 550
-        : period === "week"
-          ? 410
-          : undefined
-  const matrixStyle = {
-    "--habit-columns": `var(--habit-name-width) repeat(${dates.length}, minmax(0, 1fr)) 8px`,
-    minWidth: minMatrixWidth,
-  } as CSSProperties
 
   function drillDown(index: number) {
     const target = dates[index]
@@ -127,18 +110,21 @@ export function HabitHistoryGrid({ habits }: { habits: Habit[] }) {
               </button>
             ))}
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="size-8"
-            data-habit-layout-toggle
-            aria-label={layoutLabel}
-            title={layoutLabel}
-            onClick={() => setSide(value => !value)}
-          >
-            {side ? <PanelTop size={17} aria-hidden /> : <PanelRight size={17} aria-hidden />}
-          </Button>
+          {!hidden && (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="size-8"
+              data-habit-layout-toggle
+              aria-label={layoutLabel}
+              title={layoutLabel}
+              onClick={() => setRight(value => !value)}
+            >
+              {side ? <PanelTop size={17} aria-hidden /> : <PanelRight size={17} aria-hidden />}
+            </Button>
+          )}
+          {toggle}
         </div>
         <div className="flex items-center gap-1" role="group" aria-label={t("habits.periodNav")}>
           <Button
@@ -168,6 +154,7 @@ export function HabitHistoryGrid({ habits }: { habits: Habit[] }) {
         </div>
       </div>
 
+      {pick}
       <div
         className={
           side
@@ -175,98 +162,62 @@ export function HabitHistoryGrid({ habits }: { habits: Habit[] }) {
             : "grid gap-3"
         }
       >
-        <section
-          data-habit-overview
-          className={`min-w-0 rounded-xl border border-border bg-card p-3.5 ${side ? "@min-[690px]:col-start-2 @min-[690px]:row-start-1" : ""}`}
-        >
-          <h2 className="text-title font-bold">{t("habits.allHabits")}</h2>
-          <p data-habit-overview-count aria-live="polite" className="mt-1 text-meta text-muted-foreground">
-            {t("habits.page.summaryLabel")} {t("habits.page.summary", { completed, total, percent })}
-          </p>
-          {habits.length > 0 && data.length > 0 && (
-            <div
-              className={
-                !side && period !== "day"
-                  ? period === "month"
-                    ? "@min-[750px]:pl-[calc(clamp(11rem,27cqw,13.75rem)-19px)]"
-                    : "@min-[550px]:pl-[calc(clamp(11rem,27cqw,13.75rem)-19px)]"
-                  : undefined
-              }
-            >
-              <Suspense fallback={<div className="h-36" />}>
-                <HabitHistoryChart
-                  data={data}
-                  seriesName={t("habits.page.summaryLabel")}
-                  onPoint={period === "day" ? undefined : drillDown}
-                />
-              </Suspense>
-            </div>
-          )}
-          {side && grouped.length > 0 && (
-            <div className="mt-2 grid gap-1 border-t border-border pt-2">
-              {grouped.map(({ group, completed, total }) => {
-                return (
-                  <div key={group.id} className="flex justify-between gap-2 text-meta text-muted-foreground">
-                    <span className="[overflow-wrap:anywhere]">{getHabitGroupTitle(group, t)}</span>
-                    <span className="shrink-0 tabular-nums">
-                      {t("habits.historyCount", { completed, total })}
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </section>
+        {!hidden && (
+          <section
+            data-habit-overview
+            className={`min-w-0 rounded-xl border border-border bg-card p-3.5 ${side ? "@min-[690px]:col-start-2 @min-[690px]:row-start-1" : ""}`}
+          >
+            <p data-habit-overview-count aria-live="polite" className="mt-1 text-meta text-muted-foreground">
+              {t("habits.page.summaryLabel")} {t("habits.page.summary", { completed, total, percent })}
+            </p>
+            {habits.length > 0 && data.length > 0 && (
+              <div className="min-w-0">
+                <Suspense fallback={<div className="h-36" />}>
+                  <HabitHistoryChart
+                    data={data}
+                    seriesName={t("habits.page.summaryLabel")}
+                    onPoint={period === "day" ? undefined : drillDown}
+                  />
+                </Suspense>
+              </div>
+            )}
+            {side && grouped.length > 0 && (
+              <div className="mt-2 grid gap-1 border-t border-border pt-2">
+                {grouped.map(({ group, completed, total }) => {
+                  return (
+                    <div
+                      key={group.id}
+                      className="flex justify-between gap-2 text-meta text-muted-foreground"
+                    >
+                      <span className="[overflow-wrap:anywhere]">{getHabitGroupTitle(group, t)}</span>
+                      <span className="shrink-0 tabular-nums">
+                        {t("habits.historyCount", { completed, total })}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </section>
+        )}
 
         <section
           data-habit-matrix
-          className={`min-w-0 rounded-xl border border-border bg-card p-3.5 ${side ? "@min-[690px]:col-start-1 @min-[690px]:row-start-1" : ""}`}
+          className={`min-w-0 ${side ? "@min-[690px]:col-start-1 @min-[690px]:row-start-1" : ""}`}
         >
-          <div
-            className="overflow-x-auto [--habit-name-width:clamp(14rem,27%,17rem)]"
-            role="region"
-            aria-label={t("habits.historyMatrix")}
-            tabIndex={0}
-          >
-            <div className="space-y-2" style={matrixStyle}>
-              {dates.length > 0 && (
-                <div
-                  data-habit-grid-dates
-                  className="mx-[9px] grid items-end pb-0.5 text-center text-caption text-muted-foreground"
-                  style={{ gridTemplateColumns: "var(--habit-columns)" }}
-                >
-                  <span />
-                  {dates.map(date => {
-                    const key = formatDateKey(date)
-                    const current =
-                      period === "year" ? key.slice(0, 7) === todayKey.slice(0, 7) : key === todayKey
-                    return (
-                      <span key={key} className={current ? "font-bold text-primary" : ""}>
-                        {period === "week" && (
-                          <span className="block">{weekdays[(date.getDay() + 6) % 7]}</span>
-                        )}
-                        {period === "year" ? format(date, "LLL", { locale }) : date.getDate()}
-                      </span>
-                    )
-                  })}
-                </div>
-              )}
-              {grouped.map(({ group, list, completed, total }) => (
-                <HabitGroupAccordionItem
-                  key={group.id}
-                  group={group}
-                  habits={list}
-                  period={period}
-                  anchor={anchor}
-                  today={today}
-                  days={days}
-                  months={months}
-                  completed={completed}
-                  total={total}
-                />
-              ))}
-            </div>
-          </div>
+          <HabitPanel
+            habits={habits}
+            today={todayKey}
+            view={{
+              period,
+              anchor,
+              filtered,
+              onPickMonth: m => {
+                setAnchor(m)
+                setPeriod("month")
+              },
+            }}
+          />
         </section>
       </div>
     </div>
