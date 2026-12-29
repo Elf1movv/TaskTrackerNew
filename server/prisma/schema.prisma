@@ -225,7 +225,15 @@ model OfflineReceipt {
   @@index([userId, target, version])
 }
 
+model CalendarVault {
+  userId String @id
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version Int @default(1)
+  payload String
+}
+
 model User {
+  calendarVault CalendarVault?
   offlineReceipts OfflineReceipt[]
   pomodoroState PomodoroState?
   sleepEntries SleepEntry[]

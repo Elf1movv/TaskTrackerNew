@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router"
 import { authClient, translateAuthError } from "@/shared/lib/auth"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
-import { Input } from "@/shared/ui/input"
+import { PasswordInput } from "@/shared/ui/password-input"
 import { Label } from "@/shared/ui/label"
 import { AuthLayout } from "./AuthLayout"
 
@@ -35,14 +35,14 @@ export function ResetPasswordPage() {
       setError(translateAuthError(resetError, t, "auth.error.resetFailed"))
       return
     }
-    navigate("/login")
+    navigate("/login?method=email")
   }
 
   if (!token) {
     return (
-      <AuthLayout title={t("auth.resetPassword.invalidTitle")} icon={RESET_ICON}>
+      <AuthLayout title={t("auth.resetPassword.invalidTitle")} icon={RESET_ICON} back="/forgot-password">
         <p className="text-sm text-destructive">{t("auth.resetPassword.invalidLink")}</p>
-        <Button asChild className="w-full h-12 rounded-md text-base font-bold shadow-card">
+        <Button asChild className="w-full h-14 rounded-2xl text-base font-bold shadow-card">
           <Link to="/forgot-password">{t("auth.resetPassword.requestNewLink")}</Link>
         </Button>
       </AuthLayout>
@@ -50,22 +50,22 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <AuthLayout title={t("auth.resetPassword.title")} icon={RESET_ICON}>
+    <AuthLayout title={t("auth.resetPassword.title")} icon={RESET_ICON} back="/forgot-password">
       <div className="space-y-2">
         <Label htmlFor="reset-password">{t("auth.resetPassword.newPassword")}</Label>
-        <Input
+        <PasswordInput
           id="reset-password"
-          type="password"
+          autoComplete="new-password"
           autoFocus
           value={newPassword}
           onChange={e => setNewPassword(e.target.value)}
           onKeyDown={e => e.key === "Enter" && handleSubmit()}
-          className="h-12 rounded-md bg-sunken"
+          className="h-12 rounded-xl bg-sunken"
         />
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
       <Button
-        className="w-full h-12 rounded-md text-base font-bold shadow-card"
+        className="w-full h-14 rounded-2xl text-base font-bold shadow-card"
         onClick={handleSubmit}
         disabled={isSubmitting}
       >

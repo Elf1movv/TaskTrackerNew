@@ -1,5 +1,6 @@
 import { Bell, Compass, LogOut, Palette, Settings, User } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { toast } from "sonner"
 import { NotificationsSection } from "@/features/notifications/push"
 import { signOut } from "@/shared/lib/auth"
 import { useIsOffline } from "@/shared/lib/pwa"
@@ -17,13 +18,17 @@ import {
 } from "@/shared/ui/sheet"
 import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group"
 import { AccountSection } from "./components/AccountSection"
+import { CalendarSettings } from "./components/CalendarSettings"
+import { CalendarDays } from "lucide-react"
+import { ActiveSessions } from "./components/ActiveSessions"
 import { AppearanceSection } from "./components/AppearanceSection"
 import { InstallAppButton } from "./components/InstallAppButton"
 
-type SettingsView = "account" | "appearance" | "notifications"
+type SettingsView = "account" | "appearance" | "notifications" | "integrations"
 
 const TABS = [
   { value: "account", icon: User, label: "settings.account.title" },
+  { value: "integrations", icon: CalendarDays, label: "gcal.integrations" },
   { value: "appearance", icon: Palette, label: "settings.menu.appearance" },
   { value: "notifications", icon: Bell, label: "settings.menu.notifications" },
 ] as const
@@ -36,15 +41,29 @@ const TABS = [
 // `onRestartOnboarding` comes from app/layouts/RootLayout, which owns the
 // onboarding (a widget can't import another widget).
 export function SettingsPanel({
+  userId,
   email,
   onRestartOnboarding,
 }: {
+  userId: string
   email: string
   onRestartOnboarding?: () => void
 }) {
   const { t } = useLanguage()
-  const [open, setOpen] = useState(false)
-  const [view, setView] = useState<SettingsView>("account")
+  const [open, setOpen] = useState(() => {
+    const params = new URLSearchParams(window.location.search)
+    return params.has("googleLink") || params.has("calendarLink")
+  })
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has("googleLink") && !url.searchParams.has("calendarLink")) return
+    if (url.searchParams.get("calendarLink") === "error") toast.error(t("gcal.failure"))
+    url.searchParams.delete("calendarLink")
+    if (url.searchParams.get("googleLink") === "error") toast.error(t("settings.google.failed"))
+    for (const key of ["googleLink", "error", "error_description"]) url.searchParams.delete(key)
+    window.history.replaceState(window.history.state, "", url)
+  }, [t])
+  const [view, setView] = useState<SettingsView>(() => new URLSearchParams(window.location.search).has("calendarLink") ? "integrations" : "account")
   const isOffline = useIsOffline()
   const queue = useCompletions()
   const [logoutIds, setLogoutIds] = useState<string[] | null>(null)
@@ -83,14 +102,19 @@ export function SettingsPanel({
                 className={`gap-1.5 transition-[flex] ${view === value ? "flex-[3]" : "flex-1"}`}
               >
                 <Icon size={14} />
-                {/* Three tabs don't fit with full labels: only the open one is named. */}
                 {view === value && <span className="truncate">{t(label)}</span>}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
         </div>
         <div className="flex-1 overflow-y-auto px-4">
-          {view === "account" && <AccountSection email={email} />}
+            {view === "account" && (
+              <>
+                <AccountSection email={email} />
+                <ActiveSessions key={userId} userId={userId} offline={isOffline} />
+              </>
+            )}
+            {view === "integrations" && <CalendarSettings />}
           {view === "appearance" && <AppearanceSection />}
           {view === "notifications" && <NotificationsSection />}
         </div>

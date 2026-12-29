@@ -7,7 +7,7 @@ import cors from "cors"
 import express from "express"
 import helmet from "helmet"
 import morgan from "morgan"
-import { auth } from "./auth.js"
+import { auth, googleEnabled } from "./auth.js"
 import { requestLogArea } from "./lib/requestLogArea.js"
 import { errorHandler } from "./middleware/errorHandler.js"
 import { categoriesRouter } from "./routes/categories.js"
@@ -16,6 +16,7 @@ import { goalsRouter } from "./routes/goals.js"
 import { habitGroupsRouter } from "./routes/habitGroups.js"
 import { habitsRouter } from "./routes/habits.js"
 import { meRouter } from "./routes/me.js"
+import { googleCalendarRouter } from "./routes/googleCalendar.js"
 import { pushRouter } from "./routes/push.js"
 import { remindersRouter } from "./routes/reminders.js"
 import { notesRouter } from "./routes/notes.js"
@@ -87,6 +88,9 @@ export function createApp() {
   // Registered before express.json() deliberately — Better Auth reads the
   // raw request body itself, and a body-parser mounted first would already
   // have consumed the stream by the time this handler runs.
+  app.get("/api/auth/providers", (_req, res) => {
+    res.set("Cache-Control", "no-store").json({ google: googleEnabled })
+  })
   app.all("/api/auth/*splat", toNodeHandler(auth))
 
   app.use("/api/sync", syncRouter)
@@ -122,6 +126,7 @@ export function createApp() {
   app.use("/api/categories", express.json({ limit: DEFAULT_JSON_LIMIT }), categoriesRouter)
   app.use("/api/reminders", express.json({ limit: DEFAULT_JSON_LIMIT }), remindersRouter)
   app.use("/api/feedback", express.json({ limit: "8mb" }), feedbackRouter)
+  app.use("/api/google-calendar", express.json({ limit: "16kb" }), googleCalendarRouter)
   app.use("/api/me", express.json({ limit: DEFAULT_JSON_LIMIT }), meRouter)
   app.use("/api/push", express.json({ limit: DEFAULT_JSON_LIMIT }), pushRouter)
 

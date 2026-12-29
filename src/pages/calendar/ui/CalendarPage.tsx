@@ -1,3 +1,4 @@
+import { CalendarMeetings } from "@/entities/google-calendar"
 import { useTasks } from "@/entities/task"
 import { PlanShelf } from "@/widgets/calendar-timeline"
 import { useEffect, useState } from "react"
@@ -264,6 +265,7 @@ function CalendarPageContent({ mobile }: { mobile: boolean }) {
         </div>
       )}
 
+      {view !== "agenda" && <CalendarMeetings view={view} anchor={anchorDate} />}
       <AnimatePresence initial={false}>
         {!loading && !unavailable && (
           <motion.div

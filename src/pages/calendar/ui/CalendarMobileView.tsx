@@ -1,3 +1,4 @@
+import { CalendarMeetings } from "@/entities/google-calendar"
 import { useState } from "react"
 import { format, isSameDay, isValid, parseISO } from "date-fns"
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
@@ -135,6 +136,7 @@ export function CalendarMobileView({
         <PlanShelf compact anchorDate={dateKey} onReschedule={reschedulePlanTime} />
       </div>
 
+      {(view === "month" || view === "year") && <CalendarMeetings view={view} anchor={anchorDate} />}
       {/* One keyed panel owns both the active view and its collapsible hour scale. */}
       <section key={view} data-calendar-panel={view} className="min-w-0 space-y-3">
         {view === "day" && (

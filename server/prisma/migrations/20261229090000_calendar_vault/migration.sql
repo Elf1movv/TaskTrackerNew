@@ -1,0 +1,5 @@
+CREATE TABLE "CalendarVault" (
+  "userId" TEXT PRIMARY KEY REFERENCES "user"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "version" INTEGER NOT NULL DEFAULT 1,
+  "payload" TEXT NOT NULL
+);

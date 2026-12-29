@@ -1,3 +1,5 @@
+import { CalendarWarning, MeetingRow, onDay, useMeetings } from "@/entities/google-calendar"
+import { parseISO } from "date-fns"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select"
 import { Button } from "@/shared/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/shared/ui/dialog"
@@ -38,10 +40,13 @@ export function DayModes({ value, onChange }: { value: DayMode; onChange: (m: Da
 const card = "min-w-0 rounded-xl border border-card-border bg-card p-4 shadow-card"
 const heading = "flex items-center gap-2 text-lg font-bold mb-3"
 export function Schedule({ day }: { day: string }) {
+  const date = parseISO(day)
+  const { events, source, stale } = useMeetings(date, date, true)
   const { plans, isLoaded } = usePlans()
   const { reminders, remindersLoaded } = useTodayContext()
   const ru = useLanguage().language === "ru"
   const entries = [
+    ...events.map(e => onDay(e, date)).filter(e => e !== null).map(item => ({ ...item, meeting: true })),
     ...plans
       .filter(p => p.date === day && !p.onHold)
       .map(p => ({ ...p, kind: "plan", label: ru ? "План" : "Plan", end: p.endTime })),
@@ -55,7 +60,8 @@ export function Schedule({ day }: { day: string }) {
         <CalendarDays size={18} />
         {ru ? "План дня" : "Schedule"}
       </h2>
-      {entries.map(e => (
+        {stale && <CalendarWarning />}
+        {entries.map(e => "meeting" in e ? (source && <MeetingRow key={e.id} item={e} source={source} />) : (
         <Link
           className="flex items-center gap-3 border-t border-border py-3 hover:bg-fill"
           to="/calendar"

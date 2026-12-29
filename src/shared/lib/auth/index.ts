@@ -8,6 +8,7 @@ export {
   resetPassword,
   changePassword,
 } from "./authClient"
+export { useGoogleEnabled } from "./useGoogleEnabled"
 export { translateAuthError } from "./errorMessages"
 export {
   MIN_PASSWORD_LENGTH,

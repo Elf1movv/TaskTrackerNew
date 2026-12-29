@@ -12,6 +12,7 @@ import { Input } from "@/shared/ui/input"
 import { Label } from "@/shared/ui/label"
 import { PasswordRequirementsHint } from "@/shared/ui/password-requirements-hint"
 import { AuthLayout } from "./AuthLayout"
+import { PasswordInput } from "@/shared/ui/password-input"
 
 export function RegisterPage() {
   const { t } = useLanguage()
@@ -53,15 +54,15 @@ export function RegisterPage() {
             email: submittedEmail,
           })}
         </p>
-        <Button asChild className="w-full h-12 rounded-md text-base font-bold shadow-card">
-          <Link to="/login">{t("auth.register.backToLogin")}</Link>
+        <Button asChild className="w-full h-14 rounded-2xl text-base font-bold shadow-card">
+          <Link to="/login?method=email">{t("auth.register.backToLogin")}</Link>
         </Button>
       </AuthLayout>
     )
   }
 
   return (
-    <AuthLayout title={t("auth.register.title")}>
+    <AuthLayout title={t("auth.register.title")} back="/login?method=email">
       <div className="space-y-2">
         <Label htmlFor="register-name">{t("auth.name")}</Label>
         <Input
@@ -70,7 +71,7 @@ export function RegisterPage() {
           value={name}
           onChange={e => setName(e.target.value)}
           onKeyDown={e => e.key === "Enter" && handleSubmit()}
-          className="h-12 rounded-md bg-sunken"
+          className="h-12 rounded-xl bg-sunken"
         />
       </div>
       <div className="space-y-2">
@@ -81,25 +82,25 @@ export function RegisterPage() {
           value={email}
           onChange={e => setEmail(e.target.value)}
           onKeyDown={e => e.key === "Enter" && handleSubmit()}
-          className="h-12 rounded-md bg-sunken"
+          className="h-12 rounded-xl bg-sunken"
         />
       </div>
       <div className="space-y-2">
         <Label htmlFor="register-password">{t("auth.password")}</Label>
-        <Input
+        <PasswordInput
           id="register-password"
-          type="password"
+          autoComplete="new-password"
           maxLength={MAX_PASSWORD_LENGTH}
           value={password}
           onChange={e => setPassword(e.target.value)}
           onKeyDown={e => e.key === "Enter" && handleSubmit()}
-          className="h-12 rounded-md bg-sunken"
+          className="h-12 rounded-xl bg-sunken"
         />
         <PasswordRequirementsHint password={password} />
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
       <Button
-        className="w-full h-12 rounded-md text-base font-bold shadow-card mt-1"
+        className="w-full h-14 rounded-2xl text-base font-bold shadow-card mt-1"
         onClick={handleSubmit}
         disabled={isSubmitting || !meetsPasswordRequirements(password)}
       >
@@ -107,7 +108,7 @@ export function RegisterPage() {
       </Button>
       <p className="text-sm text-muted-foreground text-center">
         {t("auth.register.haveAccount")}{" "}
-        <Link to="/login" className="text-primary hover:underline">
+        <Link to="/login?method=email" className="text-primary hover:underline">
           {t("auth.register.loginLink")}
         </Link>
       </p>

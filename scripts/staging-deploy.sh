@@ -37,6 +37,13 @@ done
   exit 1
 }
 
+if [[ -n "${STAGING_SSH_DIR:-}" && -f "$STAGING_SSH_DIR/google.env" ]]; then
+  # Only send data on stdin. Never interpolate OAuth secrets into shell code.
+  installer=$(cat scripts/install-staging-google.py)
+  [[ "$installer" != *"'"* ]]
+  "${SSH[@]}" "$HOST" "cd /var/www/tasktracker-staging && python3 -c '$installer'" < "$STAGING_SSH_DIR/google.env"
+fi
+
 "${SSH[@]}" "$HOST" bash -s -- "$SHA" "$SHORT" "$IMAGE" <<'REMOTE'
 set -euo pipefail
 SHA=$1 SHORT=$2 IMAGE=$3

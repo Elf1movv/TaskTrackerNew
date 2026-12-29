@@ -4,8 +4,10 @@ import { authClient, translateAuthError } from "@/shared/lib/auth"
 import { useLanguage } from "@/shared/lib/i18n"
 import { Button } from "@/shared/ui/button"
 import { Input } from "@/shared/ui/input"
+import { PasswordInput } from "@/shared/ui/password-input"
 import { Label } from "@/shared/ui/label"
 import { AuthLayout } from "./AuthLayout"
+import { GoogleSignIn } from "./GoogleSignIn"
 
 export function LoginPage() {
   const { t } = useLanguage()
@@ -38,8 +40,14 @@ export function LoginPage() {
       : isFirstLogin ? "/today?firstLogin=1" : "/today?welcomeBack=1"
   }
 
+  if (searchParams.get("method") !== "email" && searchParams.get("verified") !== "1") {
+    return <AuthLayout title={t("auth.welcome")}><GoogleSignIn /></AuthLayout>
+  }
+
+  const next = searchParams.get("next")
+  const back = next?.startsWith("/calendar?") ? "/login?next=" + encodeURIComponent(next) : "/login"
   return (
-    <AuthLayout title={t("auth.login.title")}>
+    <AuthLayout title={t("auth.login.title")} back={back}>
       <div className="space-y-2">
         <Label htmlFor="login-email">{t("auth.email")}</Label>
         <Input
@@ -49,7 +57,7 @@ export function LoginPage() {
           value={email}
           onChange={e => setEmail(e.target.value)}
           onKeyDown={e => e.key === "Enter" && handleSubmit()}
-          className="h-12 rounded-md bg-sunken"
+          className="h-12 rounded-xl bg-sunken"
         />
       </div>
       <div className="space-y-2">
@@ -59,18 +67,18 @@ export function LoginPage() {
             {t("auth.login.forgotPassword")}
           </Link>
         </div>
-        <Input
+        <PasswordInput
           id="login-password"
-          type="password"
+          autoComplete="current-password"
           value={password}
           onChange={e => setPassword(e.target.value)}
           onKeyDown={e => e.key === "Enter" && handleSubmit()}
-          className="h-12 rounded-md bg-sunken"
+          className="h-12 rounded-xl bg-sunken"
         />
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
       <Button
-        className="w-full h-12 rounded-md text-base font-bold shadow-card mt-1"
+        className="w-full h-14 rounded-2xl text-base font-bold shadow-card mt-1"
         onClick={handleSubmit}
         disabled={isSubmitting}
       >

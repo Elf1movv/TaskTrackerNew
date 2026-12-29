@@ -19,6 +19,7 @@ import { FeedbackBanner } from "@/widgets/feedback"
 import { OnboardingRoot, useOnboarding } from "@/widgets/onboarding"
 import { MobileNav, SidebarNav } from "@/widgets/navigation"
 import { ReminderBell } from "@/widgets/reminder-summary"
+import { GoogleCalendarProvider } from "@/entities/google-calendar"
 import { SettingsPanel } from "@/widgets/settings-panel"
 import { CompletionContext, useCompletionQueue } from "@/shared/lib/storage"
 import { OfflineBanner } from "./OfflineBanner"
@@ -98,6 +99,7 @@ export function RootLayout() {
     // still above these — usePersistedCollection's error toasts call
     // useLanguage() to translate, and need it as an ancestor.
     <QueueScope key={user.id} owner={user.id}>
+    <GoogleCalendarProvider owner={user.id}>
     <TaskProvider
       key={user.id}
       view={planner ? "planner" : location.pathname === "/calendar" ? "calendar"
@@ -122,7 +124,7 @@ export function RootLayout() {
                           <Pomodoro key={user.id} userId={user.id} path={location.pathname} />
                           {/* Today already includes its own reminders view. */}
                           {location.pathname !== "/today" && <ReminderBell />}
-                          <SettingsPanel email={user.email} onRestartOnboarding={onboarding.restart} />
+                          <SettingsPanel userId={user.id} email={user.email} onRestartOnboarding={onboarding.restart} />
                         </TopBar>
                         <OfflineBanner partialTasks={["/tasks", "/calendar", "/matrix"].includes(location.pathname)} />
                         {import.meta.env.VITE_APP_ENV === "staging" && (
@@ -145,6 +147,7 @@ export function RootLayout() {
         </NoteProvider>
       </PlanProvider>
     </TaskProvider>
+    </GoogleCalendarProvider>
     </QueueScope>
   )
 }

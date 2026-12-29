@@ -38,19 +38,20 @@ export function ForgotPasswordPage() {
 
   if (submitted) {
     return (
-      <AuthLayout title={t("auth.forgotPassword.checkEmailTitle")} icon={FORGOT_ICON}>
+      <AuthLayout title={t("auth.forgotPassword.checkEmailTitle")} icon={FORGOT_ICON} back="/login?method=email">
         <p className="text-sm text-muted-foreground">
           {t("auth.forgotPassword.checkEmailBody", { email: email.trim() })}
         </p>
-        <Button asChild className="w-full h-12 rounded-md text-base font-bold shadow-card">
-          <Link to="/login">{t("auth.register.backToLogin")}</Link>
+        <Button asChild className="w-full h-14 rounded-2xl text-base font-bold shadow-card">
+          <Link to="/login?method=email">{t("auth.register.backToLogin")}</Link>
         </Button>
       </AuthLayout>
     )
   }
 
   return (
-    <AuthLayout title={t("auth.forgotPassword.title")} icon={FORGOT_ICON}>
+    <AuthLayout title={t("auth.forgotPassword.title")} icon={FORGOT_ICON} back="/login?method=email">
+      <p className="text-sm text-muted-foreground">{t("auth.forgotPassword.hint")}</p>
       <div className="space-y-2">
         <Label htmlFor="forgot-email">{t("auth.email")}</Label>
         <Input
@@ -60,18 +61,18 @@ export function ForgotPasswordPage() {
           value={email}
           onChange={e => setEmail(e.target.value)}
           onKeyDown={e => e.key === "Enter" && handleSubmit()}
-          className="h-12 rounded-md bg-sunken"
+          className="h-12 rounded-xl bg-sunken"
         />
       </div>
       <Button
-        className="w-full h-12 rounded-md text-base font-bold shadow-card"
+        className="w-full h-14 rounded-2xl text-base font-bold shadow-card"
         onClick={handleSubmit}
         disabled={isSubmitting}
       >
         {t("auth.forgotPassword.submit")}
       </Button>
       <p className="text-sm text-muted-foreground text-center">
-        <Link to="/login" className="text-primary hover:underline">
+        <Link to="/login?method=email" className="text-primary hover:underline">
           {t("auth.forgotPassword.backToLogin")}
         </Link>
       </p>

@@ -7,6 +7,7 @@ import { isGoalDueOnDay, type Goal } from "@/entities/goal"
 import { selectRemindersOnDay, type Reminder } from "@/entities/reminder"
 import { isTaskOnDay, type Task as DeadlineTask } from "@/entities/task"
 import { isPlanOnDay, type CalendarEntry as Plan } from "@/entities/calendar-plan"
+import { CalendarWarning, MeetingRow, onDay, useMeetings } from "@/entities/google-calendar"
 import { buildAgendaRange, buildWeekRange } from "@/shared/lib/calendarGrid"
 import { formatDateKey } from "@/shared/lib/date"
 import { formatDay, getDateLocale, useLanguage } from "@/shared/lib/i18n"
@@ -74,12 +75,14 @@ export function CalendarAgendaView({
     return buildAgendaRange(anchorDate, visibleDays)
   }, [anchorDate, mobileView, visibleDays])
 
+  const { source, events, stale } = useMeetings(days[0], days[days.length - 1])
   const groups = useMemo(() => {
     return days
       .map(day => {
         const dayKey = formatDateKey(day)
         return {
           day,
+          meetings: events.map(e => onDay(e, day)).filter(e => e !== null),
           tasks: allPlans.filter(t => isPlanOnDay(t, dayKey)),
           deadlines: allDeadlines.filter(t => isTaskOnDay(t, dayKey)),
           reminders: selectRemindersOnDay(allReminders, dayKey),
@@ -90,11 +93,11 @@ export function CalendarAgendaView({
         g =>
           mobileView === "day" ||
           mobileView === "week" ||
-          g.tasks.length + g.deadlines.length + g.reminders.length + g.goals.length > 0,
+          g.meetings.length + g.tasks.length + g.deadlines.length + g.reminders.length + g.goals.length > 0,
       )
-  }, [days, allPlans, allDeadlines, allReminders, allGoals, mobileView])
+  }, [days, allPlans, allDeadlines, allReminders, allGoals, mobileView, events])
 
-  if (groups.length === 0 && !mobileView) {
+  if (groups.length === 0 && !mobileView && !source) {
     return (
       <div className="max-w-2xl mx-auto">
         <p className="text-sm text-muted-foreground mb-4" data-agenda-hint>
@@ -107,6 +110,7 @@ export function CalendarAgendaView({
 
   return (
     <div className={mobileView ? "space-y-3" : "max-w-2xl mx-auto space-y-6"} data-calendar-list={mobileView}>
+      {stale && <CalendarWarning />}
       {/* What this view is (owner asked, 2026-11-08) — shown in the UI so
           nobody has to remember how Agenda works. */}
       {!mobileView && (
@@ -118,6 +122,8 @@ export function CalendarAgendaView({
       {groups.map(group => {
         const dayKey = formatDateKey(group.day)
         const rows = [
+          ...group.meetings.map(item => ({ time: item.time, element: source
+            ? <MeetingRow key={item.id} item={item} source={source} /> : null })),
           ...group.tasks.map(task => ({
             time: task.time,
             element:

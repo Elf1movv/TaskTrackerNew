@@ -6,6 +6,41 @@ import { createAuthenticatedAgent } from "../test-utils/auth.js"
 
 const app = createApp()
 
+describe("active sessions", () => {
+  const path = "/api/me/sessions"
+  const owner = "X-Collection-Owner"
+
+  it("isolates accounts, hides secrets and revokes another client only", async () => {
+    const first = await createAuthenticatedAgent(app)
+    const second = request.agent(app)
+    const other = await createAuthenticatedAgent(app)
+    const { user } = (await first.get("/api/auth/get-session")).body
+    const foreign = (await other.get("/api/auth/get-session")).body
+    await second.post("/api/auth/sign-in/email").set("User-Agent", "Android Chrome/123")
+      .send({ email: user.email, password: "test-password-123" }).expect(200)
+    await request(app).get(path).expect(401)
+    await first.get(path).expect(403)
+    await first.delete(path + "/others").set(owner, foreign.user.id).expect(403)
+    const list = await first.get(path).set(owner, user.id).expect(200)
+    expect(list.headers["cache-control"]).toContain("no-store")
+    expect(list.body).toHaveLength(2)
+    const [current, remote] = list.body
+    expect(current.current).toBe(true)
+    expect(remote).toEqual({ id: expect.any(String), createdAt: expect.any(String), current: false, device: "Chrome · Android" })
+    await first.delete(path + "/" + current.id).set(owner, user.id).expect(404)
+    await first.delete(path + "/" + foreign.session.id).set(owner, user.id).expect(404)
+    await first.delete(path + "/" + remote.id).set(owner, user.id).expect(204)
+    await second.get("/api/goals").expect(401)
+    await first.get("/api/goals").expect(200)
+    await other.get("/api/goals").expect(200)
+    await second.post("/api/auth/sign-in/email").send({ email: user.email, password: "test-password-123" }).expect(200)
+    await first.delete(path + "/others").set(owner, user.id).expect(204)
+    await second.get("/api/goals").expect(401)
+    await first.get("/api/goals").expect(200)
+    await other.get("/api/goals").expect(200)
+  })
+})
+
 describe("me router — onboarding", () => {
   let agent: TestAgent
 

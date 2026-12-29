@@ -1,9 +1,9 @@
 import { betterAuth } from "better-auth"
 import { prismaAdapter } from "better-auth/adapters/prisma"
-import { APIError, createAuthMiddleware } from "better-auth/api"
+import { APIError, createAuthMiddleware, getAuthoritativeSessionFromCtx } from "better-auth/api"
 import { db } from "./db.js"
 import { sendEmail } from "./lib/email.js"
-import { resetPasswordEmailHtml, verificationEmailHtml } from "./lib/emailTemplates.js"
+import { passwordResetNoticeHtml, resetPasswordEmailHtml, verificationEmailHtml } from "./lib/emailTemplates.js"
 
 // Every request path where a new password is actually set — used by the
 // hooks.before check below. Must stay in sync with shared/lib/auth/
@@ -24,7 +24,39 @@ export function withFirstLoginCallback(url: string): string {
   return link.toString()
 }
 
+const clientId = process.env.GOOGLE_CLIENT_ID?.trim()
+const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim()
+const google = clientId && clientSecret ? {
+  clientId,
+  clientSecret,
+  includeGrantedScopes: false,
+  requireEmailVerification: true,
+} : undefined
+export const googleEnabled = Boolean(google)
+
 export const auth = betterAuth({
+  socialProviders: google ? { google } : {},
+  account: {
+    accountLinking: { enabled: true, disableImplicitLinking: true, allowDifferentEmails: false },
+    updateAccountOnSignIn: false,
+  },
+  // Sign-in needs the provider identity only. Calendar consent is separate.
+  databaseHooks: {
+    account: {
+      update: {
+        async before(account) {
+          if (account.providerId !== "google") return
+          return { data: { ...account, accessToken: null, refreshToken: null, idToken: null } }
+        },
+      },
+      create: {
+        async before(account) {
+          if (account.providerId !== "google") return
+          return { data: { ...account, accessToken: null, refreshToken: null, idToken: null } }
+        },
+      },
+    },
+  },
   database: prismaAdapter(db, { provider: "postgresql" }),
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
@@ -46,17 +78,24 @@ export const auth = betterAuth({
   // only) is far too loose to meaningfully slow a password-guessing
   // attempt against one account — it's a general anti-flood limit, not
   // per-account brute-force protection (see docs/SECURITY_AUDIT.md,
-  // finding 4). Tightened only for sign-in; every other endpoint keeps
+  // finding 4). Tightened for sign-in and recovery; other endpoints keep
   // the library default.
   rateLimit: {
     customRules: {
       "/sign-in/email": { window: 60, max: 5 },
+      "/request-password-reset": { window: 60, max: 3 },
+      "/link-social": { window: 60, max: 5 },
+      "/unlink-account": { window: 60, max: 5 },
     },
   },
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,
     revokeSessionsOnPasswordReset: true,
+    resetPasswordTokenExpiresIn: 15 * 60,
+    onPasswordReset: async ({ user }) => {
+      void sendEmail({ to: user.email, subject: "Пароль MyTracker изменён", html: passwordResetNoticeHtml() })
+    },
     // Explicit, not left as the library's implicit default — so the limit
     // is visible in source instead of only in better-auth's own code.
     minPasswordLength: 8,
@@ -93,6 +132,26 @@ export const auth = betterAuth({
     // instant feedback, but has to live here too, or it's only a UI
     // suggestion: anyone calling the API directly could skip it entirely.
     before: createAuthMiddleware(async ctx => {
+      if ((ctx.path === "/sign-in/social" || ctx.path === "/link-social") &&
+          (ctx.body?.scopes || ctx.body?.additionalParams || ctx.body?.idToken || ctx.body?.additionalData)) {
+        throw new APIError("BAD_REQUEST", { message: "Use the standard sign-in flow" })
+      }
+      if (ctx.path === "/link-social" || ctx.path === "/unlink-account") {
+        const session = await getAuthoritativeSessionFromCtx(ctx)
+        if (!session?.user.emailVerified) throw new APIError("UNAUTHORIZED")
+        const accounts = await ctx.context.internalAdapter.findAccounts(session.user.id)
+        const hash = accounts.find(a => a.providerId === "credential")?.password
+        const password = ctx.body?.password
+        if (!hash || typeof password !== "string" || !password || password.length > 128 ||
+            !await ctx.context.password.verify({ hash, password })) {
+          throw new APIError("FORBIDDEN", { code: "INVALID_PASSWORD", message: "Password required" })
+        }
+        const linked = accounts.find(a => a.providerId === "google")
+        const valid = ctx.path === "/link-social"
+          ? googleEnabled && ctx.body.provider === "google" && !linked
+          : linked && linked.id === ctx.body.accountId
+        if (!valid) throw new APIError("BAD_REQUEST", { message: "Invalid Google account" })
+      }
       if (!PASSWORD_SETTING_PATHS.has(ctx.path)) return
       const password = (ctx.body?.newPassword ?? ctx.body?.password) as string | undefined
       if (typeof password !== "string") return

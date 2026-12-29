@@ -104,6 +104,14 @@ export function verificationEmailHtml(url: string): string {
         </tr>`)
 }
 
+export function passwordResetNoticeHtml(): string {
+  return wrap(`<tr><td style="padding:28px 36px">
+    <h2>Пароль MyTracker изменён</h2>
+    <p>Все прежние сессии завершены. Если вы не меняли пароль, проверьте безопасность почты
+    и сразу запросите восстановление пароля на странице входа MyTracker.</p>
+  </td></tr>`)
+}
+
 export function resetPasswordEmailHtml(url: string): string {
   return wrap(`<tr>
           <td style="padding:14px 36px 0;">
@@ -111,7 +119,7 @@ export function resetPasswordEmailHtml(url: string): string {
               Восстановление пароля
             </h1>
             <p style="margin:0 0 28px;font-size:15px;line-height:1.65;color:#131c20;">
-              Привет! Чтобы задать новый пароль для аккаунта MyTracker, нажмите на кнопку ниже:
+              Чтобы установить пароль MyTracker, нажмите на кнопку ниже. Ссылка действует 15 минут и только один раз.
             </p>
           </td>
         </tr>

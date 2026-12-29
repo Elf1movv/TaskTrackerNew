@@ -19,5 +19,6 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     return
   }
   req.userId = session.user.id
+  req.sessionId = session.session.id
   next()
 }
