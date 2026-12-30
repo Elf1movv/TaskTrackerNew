@@ -5,8 +5,8 @@ import { LanguageProvider } from "@/shared/lib/i18n"
 import { LoginPage } from "./LoginPage"
 
 const social = vi.hoisted(() => vi.fn())
-vi.mock("@/shared/lib/auth", async () => ({
-  ...await import("@/shared/lib/auth/useGoogleEnabled"),
+vi.mock("@/shared/lib/auth", async importOriginal => ({
+  ...(await importOriginal<typeof import("@/shared/lib/auth")>()),
   authClient: { signIn: { social } },
 }))
 

@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router"
 import { afterEach, expect, it, vi } from "vitest"
 import { LanguageProvider } from "@/shared/lib/i18n"
 import { TaskBoard } from "./TaskBoard"
+import { GoalProvider } from "@/entities/goal"
 import type { Task } from "@/entities/task"
 vi.mock("@/shared/ui/use-mobile", () => ({ useIsMobile: () => false }))
 vi.mock("@/entities/category", () => ({
@@ -15,9 +16,9 @@ vi.mock("@/entities/task", async importOriginal => ({
   useTasks: () => ({ tasks: [] }),
 }))
 const fixture = vi.hoisted(() => ({ goals: [] as unknown[] }))
-vi.mock("@/entities/goal/model/goalContext", async importOriginal => ({
-  ...(await importOriginal<typeof import("@/entities/goal/model/goalContext")>()),
-  useGoals: () => fixture,
+vi.mock("@/shared/lib/storage", async importOriginal => ({
+  ...(await importOriginal<typeof import("@/shared/lib/storage")>()),
+  usePersistedCollection: () => ({ items: fixture.goals, isLoaded: true }),
 }))
 vi.mock("@/features/delete-task", () => ({ DeleteTaskButton: () => null }))
 afterEach(() => {
@@ -56,6 +57,7 @@ it("aligns task columns and puts Date directly beside Add", () => {
         />
       </LanguageProvider>
     </MemoryRouter>,
+    { wrapper: GoalProvider },
   )
   const toggle = container.querySelector(".head28 .view30")!
   expect(toggle.nextElementSibling?.hasAttribute("data-task-add")).toBe(true)
@@ -97,6 +99,7 @@ it.each([false, true])("focuses an ordinary Matrix task without editing (complet
         />
       </LanguageProvider>
     </MemoryRouter>,
+    { wrapper: GoalProvider },
   )
   const title = screen.getByText("Book 9")
   expect(document.activeElement).toBe(title.closest("[data-linked-target]"))
@@ -135,6 +138,7 @@ it.each([false, true])("navigates to one linked row without editing (completed %
         />
       </LanguageProvider>
     </MemoryRouter>,
+    { wrapper: GoalProvider },
   )
   const title = screen.getByText("Flight 9")
   expect(document.activeElement).toBe(title.closest("[data-linked-target]"))
