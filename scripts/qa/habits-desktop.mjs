@@ -184,7 +184,8 @@ try {
   const dayRow = `${group(groups[0].id)} [data-habit-toggle]`
   await verifyMark(dayRow, yesterday, true)
   assert.equal(await attr(markOn(yesterday), "aria-pressed"), "true")
-  assert.equal(await text(`${group(groups[0].id)} [data-habit-block-summary]`), "1 / 1")
+  // Yesterday's mark persists, but days before creation are excluded from the summary.
+  assert.equal(await text(`${group(groups[0].id)} [data-habit-block-summary]`), "0 / 0")
   await click(selector(`${group(groups[0].id)} [data-habit-move]`))
   await click(selector('[role=dialog] [aria-label="Delete habit"]'))
   await wait(

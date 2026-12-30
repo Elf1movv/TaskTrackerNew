@@ -111,6 +111,7 @@ try {
   ok("Spotlight tip stays on screen; the wheel scrolls the page over the dim area")
   const habit = (await api("habits")).findLast(h => h.title === "Бег")
   assert(habit, "habit saved")
+  assert.equal(await evaluate('document.querySelectorAll("[data-slot=onboarding-dialog]").length'), 0, "Tour dialog releases the highlighted habit")
   await click(`document.querySelector('[data-onboarding-habit="${habit.id}"] [data-habit-toggle]')`)
   await saved(async () => (await api("habits")).find(h => h.id === habit.id)?.completedDates.includes(todayKey()))
   await wait(`!${text("Сделали сегодня?")}`)
@@ -124,17 +125,14 @@ try {
   assert(goal?.targetDate, "goal has a deadline")
   ok("Spotlight check-off saves the habit and status 'completed'; records are real")
 
-  // Categories belong to tasks only and a new goal goes first (owner
-  // decisions 2026-11-12).
-  await navigate("/goals", "document.querySelector('[data-goal-id]')")
-  assert.equal(
-    await evaluate("document.querySelector('[data-goal-id]').getAttribute('data-goal-id')"),
-    goal.id,
-    "the onboarding goal is first on Goals",
-  )
-  assert(!(await evaluate(text("Без категории"))), "no 'No category' chip on Goals")
-  assert(!(await evaluate(`Boolean(${button("Все")})`)), "no category chips on Goals")
-  ok("Goals: the new goal is first, no category chips")
+  // The goal created by the tour has no category, even if its task has one.
+  const firstGoal = "document.querySelector('article[data-sort-row]')"
+  await navigate("/goals", firstGoal)
+  assert.equal(await evaluate(firstGoal + ".dataset.sortRow"), goal.id, "the onboarding goal is first on Goals")
+  assert.equal(await evaluate(firstGoal + ".getAttribute('aria-label')"), goal.title)
+  assert(await evaluate(firstGoal + ".innerText.includes('Без категории')"))
+  assert(!(await evaluate(`Boolean(${button("Все")})`)), "no category filter on Goals")
+  ok("Goals: the new goal is first and does not inherit the task category")
 
   // Skipping a rerun half-way leaves nothing behind (owner decision
   // 2026-11-12): habit, task and the category made in the task step are

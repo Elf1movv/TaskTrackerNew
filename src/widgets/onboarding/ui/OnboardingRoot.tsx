@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react"
+import { lazy, Suspense, useCallback, useEffect } from "react"
 import { useCategories } from "@/entities/category"
 import { useGoals } from "@/entities/goal"
 import { useHabits } from "@/entities/habit"
@@ -19,9 +19,6 @@ export function OnboardingRoot({ ob }: { ob: OnboardingController }) {
   const { deleteGoal } = useGoals()
   const { deleteCategory } = useCategories()
   const { phase, created, rollback } = ob.state
-  // Keep the dialog mounted after its first opening so exit animations can run.
-  const [started, setStarted] = useState(false)
-  if (phase === "flow" && !started) setStarted(true)
   const habit = habits.find(h => h.id === created.habitId)
   const checkedToday = !!habit?.completedDates.includes(getTodayKey())
 
@@ -56,7 +53,7 @@ export function OnboardingRoot({ ob }: { ob: OnboardingController }) {
 
   return (
     <Suspense fallback={null}>
-      {started && <OnboardingFlow ob={ob} />}
+      {phase === "flow" && <OnboardingFlow ob={ob} />}
       {phase === "spotlight" && created.habitId && (
         <Spotlight
           selector={`[data-onboarding-habit="${created.habitId}"]`}

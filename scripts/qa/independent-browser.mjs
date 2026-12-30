@@ -43,7 +43,7 @@ try {
   })
   await send("Emulation.setTouchEmulationEnabled", { enabled: false })
   await send("Network.clearBrowserCookies")
-  await navigate("/login", "document.querySelector('input[type=email]')")
+  await navigate("/login?method=email", "document.querySelector('input[type=email]')")
   await evaluate("localStorage.setItem('mytracker-language','ru')")
   if (mode === "register") {
     const login = {
