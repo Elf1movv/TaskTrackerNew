@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { CalendarGrid } from "@/widgets/calendar-grid"
+import { CalendarGrid } from "@/widgets/calendar/grid"
 import { DayDetailPanel } from "@/widgets/day-detail-panel"
 import { CalendarItemPopover, type CalendarItemDraft } from "@/widgets/calendar-item-popover"
 import type { Goal } from "@/entities/goal"
@@ -14,7 +14,7 @@ import { formatDateKey } from "@/shared/lib/date"
 // The original (and, until this feature, only) calendar view — extracted
 // verbatim from CalendarPage.tsx's body when the page grew a view switcher,
 // so month behaves exactly as it always did. Builds its own month grid
-// from `anchorDate` (see shared/lib/calendarGrid.ts) instead of reading a
+// from `anchorDate` (see shared/lib/calendarGrid/index.ts) instead of reading a
 // pre-built one from context — every view does this now, the provider no
 // longer picks a grid shape on views' behalf.
 //

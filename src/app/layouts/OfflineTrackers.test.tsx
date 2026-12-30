@@ -3,9 +3,9 @@ import { MemoryRouter } from "react-router"
 import { afterEach, expect, it, vi } from "vitest"
 import { LanguageProvider } from "@/shared/lib/i18n"
 import { markOnline, markStartedOffline } from "@/shared/lib/pwa"
-import { SleepPage } from "@/pages/sleep/ui/SleepPage"
-import { MoodPage } from "@/pages/mood/ui/MoodPage"
-import { MatrixPage } from "@/pages/matrix/ui/MatrixPage"
+import { SleepPage } from "@/pages/sleep"
+import { MoodPage } from "@/pages/mood"
+import { MatrixPage } from "@/pages/matrix"
 
 vi.mock("@/shared/lib/auth", () => ({ useSession: () => ({ data: { user: { id: "owner" } } }) }))
 vi.mock("@/shared/ui/use-mobile", () => ({ useIsMobile: () => true }))

@@ -9,7 +9,7 @@ export interface HabitMonthCompletionStats {
 }
 
 // Lives here (not in widgets/habit-history, which originally had this) so
-// the Year view (widgets/calendar-year) can reuse it too, without an
+// the Year view (widgets/calendar/year) can reuse it too, without an
 // FSD-forbidden widget-to-widget import — both widgets depend on this
 // entity instead, neither on the other.
 //

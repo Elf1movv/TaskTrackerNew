@@ -2,9 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { LanguageProvider } from "@/shared/lib/i18n"
 import { markOnline, markStartedOffline } from "@/shared/lib/pwa"
-import { clearAllCaches, CompletionContext, setCacheUser, useCompletionQueue } from "@/shared/lib/storage"
+import { clearAllCaches, CompletionContext, queueTransaction, setCacheUser, useCompletionQueue } from "@/shared/lib/storage"
 import { IDBFactory } from "fake-indexeddb"
-import { queueTransaction } from "@/shared/lib/storage/completionQueue"
 import { SettingsPanel } from "./SettingsPanel"
 import { AccountSection } from "./components/AccountSection"
 

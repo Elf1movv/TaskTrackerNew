@@ -3,10 +3,8 @@ import { IDBFactory } from "fake-indexeddb"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { LanguageProvider } from "@/shared/lib/i18n"
 import { markStartedOffline, markOnline } from "@/shared/lib/pwa"
-import { clearAllCaches, CompletionContext, setCacheUser, useCompletionQueue } from "@/shared/lib/storage"
-import { queueTransaction } from "@/shared/lib/storage/completionQueue"
+import { clearAllCaches, CompletionContext, overlayEdits, overlayPlans, queueTransaction, setCacheUser, useCompletionQueue } from "@/shared/lib/storage"
 import { DeleteTaskButton } from "@/features/delete-task"
-import { overlayEdits, overlayPlans } from "@/shared/lib/storage"
 import { OfflineBanner } from "./OfflineBanner"
 
 vi.mock("@/entities/habit", () => ({ useHabits: () => ({ habits: [] }) }))

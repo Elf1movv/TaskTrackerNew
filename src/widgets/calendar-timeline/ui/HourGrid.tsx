@@ -52,7 +52,7 @@ export interface HourGridColumn {
 
 // 24 fixed-height hour rows with tasks/reminders positioned by absolute
 // pixel offset from minutesFromMidnight (not a 96-row CSS grid — see
-// shared/lib/timeOffset.ts) — generic over N day columns so Day (1) and Week (7)
+// shared/lib/timeOffset/index.ts) — generic over N day columns so Day (1) and Week (7)
 // share this exact component. Only Tasks are draggable-by-time/resizable
 // here: a Goal's deadline has day precision everywhere in this app (see
 // isGoalDueOnDay), so it never appears in the hour grid at all; Reminders

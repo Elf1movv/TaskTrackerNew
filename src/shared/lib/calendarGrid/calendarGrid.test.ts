@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildAgendaRange, buildMonthGrid, buildWeekRange, buildYearGrid } from "./calendarGrid"
+import { buildAgendaRange, buildMonthGrid, buildWeekRange, buildYearGrid } from "./index"
 
 describe("buildMonthGrid", () => {
   it("pads September 2026 (starts on a Tuesday) to a Monday-first, full-week grid", () => {

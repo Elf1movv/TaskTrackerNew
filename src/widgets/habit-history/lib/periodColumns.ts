@@ -18,7 +18,7 @@ import {
 export type HabitHistoryPeriod = "day" | "week" | "month" | "year"
 
 // Monday-first, matching the rest of the app (see
-// shared/lib/calendarGrid.ts's buildMonthGrid).
+// shared/lib/calendarGrid/index.ts's buildMonthGrid).
 export function getPeriodDays(period: "week" | "month", today: Date): Date[] {
   if (period === "week") {
     return eachDayOfInterval({

@@ -9,8 +9,8 @@ import { useTracker } from "@/shared/lib/useTracker"
 import { useIsOffline } from "@/shared/lib/pwa"
 import { OfflineNotice } from "@/shared/ui/offline-info"
 import { Button } from "@/shared/ui/button"
-import { catalog, groupCards, labels } from "./catalog"
-import { light } from "./light"
+import { catalog, groupCards, labels } from "../model/catalog"
+import { light } from "../lib/light"
 import styles from "./summary.module.css"
 
 export function MatrixSummary({ desktop = false }: { desktop?: boolean }) {

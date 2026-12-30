@@ -255,7 +255,7 @@ reminder-специфичного в нём не было). Цели и прив
 только на своих страницах, теперь тоже показываются на календаре
 (`isGoalDueOnDay`, `selectHabitsOnDay` — новые селекторы; перенос цели на
 другой день перетаскиванием — новое действие `moveGoalDeadline`).
-`buildMonthGrid` переехал из `widgets/calendar-grid/lib` в `shared/lib`,
+`buildMonthGrid` переехал из `widgets/calendar/grid/lib` в `shared/lib`,
 потому что виджет "Год" не может импортировать из виджета-соседа
 (`fsd/forbidden-imports`). Старый единственный файл "04.01.
 Calendar-FRONTEND" удалён, вместо него — новые "04.01. Calendar

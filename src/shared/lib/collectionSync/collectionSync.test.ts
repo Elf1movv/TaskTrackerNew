@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { startCollectionSync, useHoldSync, useSyncRefresh } from "./collectionSync"
+import { startCollectionSync, useHoldSync, useSyncRefresh } from "./index"
 
 class Stream {
   static latest: Stream

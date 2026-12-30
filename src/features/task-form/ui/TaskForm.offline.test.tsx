@@ -5,9 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { TaskProvider, useTasks, type Task } from "@/entities/task"
 import { LanguageProvider } from "@/shared/lib/i18n"
 import { markStartedOffline, markOnline } from "@/shared/lib/pwa"
-import { clearAllCaches, CompletionContext, setCacheUser, useCompletionQueue } from "@/shared/lib/storage"
-import { readCache } from "@/shared/lib/storage/collectionCache"
-import { queueTransaction } from "@/shared/lib/storage/completionQueue"
+import { clearAllCaches, CompletionContext, queueTransaction, readCache, setCacheUser, useCompletionQueue } from "@/shared/lib/storage"
 import { TaskForm } from "./TaskForm"
 
 vi.mock("@/entities/category", () => ({

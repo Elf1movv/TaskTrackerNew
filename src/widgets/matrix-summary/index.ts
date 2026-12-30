@@ -1,4 +1,4 @@
-import "./palette.css"
-export { catalog, groupCards, labels, type Card } from "./catalog"
-export { light, trackLight } from "./light"
-export { MatrixSummary } from "./MatrixSummary"
+import "./ui/palette.css"
+export { catalog, groupCards, labels, type Card } from "./model/catalog"
+export { light, trackLight } from "./lib/light"
+export { MatrixSummary } from "./ui/MatrixSummary"

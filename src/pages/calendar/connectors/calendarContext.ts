@@ -12,7 +12,7 @@ export interface CalendarContextValue {
   setView: (view: CalendarView) => void
 
   // Single source of truth for "where are we" — each view builds its own
-  // grid/range from this (via shared/lib/calendarGrid.ts) instead of the
+  // grid/range from this (via shared/lib/calendarGrid/index.ts) instead of the
   // provider holding one Date-state variable per view, which could drift
   // out of sync with each other as views change independently.
   anchorDate: Date

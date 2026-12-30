@@ -6,7 +6,7 @@ import {
   offsetPxToTime,
   offsetToTime,
   timeToOffsetPx,
-} from "./timeOffset"
+} from "./index"
 
 describe("minutesFromMidnight", () => {
   it("converts HH:mm to minutes since midnight", () => {
