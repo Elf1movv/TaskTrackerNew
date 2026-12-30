@@ -414,7 +414,7 @@ function HabitRow({
       ? focus.slice(0, 4) === String(view.anchor.getFullYear())
       : days.some(d => d.key === focus)
   }
-  const color = view ? "var(--primary)" : habit.color
+  const color = habit.color
   function press(button: HTMLButtonElement, key: string) {
     toggleHabitWithFeedback(button, !habit.completedDates.includes(key), color, true, () =>
       toggleHabit(habit.id, key),

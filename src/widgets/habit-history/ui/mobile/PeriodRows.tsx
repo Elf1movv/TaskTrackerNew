@@ -53,7 +53,7 @@ export function MonthRows({
                   habit.createdAt && formatDateKey(day) < formatDateKey(new Date(habit.createdAt))
                 const background =
                   state === "done"
-                    ? "var(--primary)"
+                    ? habit.color
                     : state === "pending" && !beforeCreated
                       ? "var(--muted)"
                       : state === "future"
@@ -65,7 +65,7 @@ export function MonthRows({
                     className="aspect-square rounded-[3px]"
                     style={{
                       background,
-                      outline: isSameDay(day, today) ? "1.5px solid var(--primary)" : undefined,
+                      outline: isSameDay(day, today) ? `1.5px solid ${habit.color}` : undefined,
                       outlineOffset: -1.5,
                     }}
                   />
@@ -142,8 +142,8 @@ export function YearRows({
                           ? "color-mix(in srgb, var(--muted) 45%, transparent)"
                           : share === 0
                             ? "var(--muted)"
-                            : `color-mix(in srgb, var(--primary) ${Math.round(25 + 75 * share)}%, var(--muted))`,
-                      outline: isSameMonth(month, today) ? "2px solid var(--primary)" : undefined,
+                            : `color-mix(in srgb, ${habit.color} ${Math.round(25 + 75 * share)}%, var(--muted))`,
+                      outline: isSameMonth(month, today) ? `2px solid ${habit.color}` : undefined,
                       outlineOffset: -2,
                     }}
                   />

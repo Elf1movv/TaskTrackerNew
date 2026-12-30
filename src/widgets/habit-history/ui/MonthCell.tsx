@@ -41,9 +41,9 @@ export function MonthCell({
     >
       <ProgressRing
         progress={percent}
-        color="var(--primary)"
+        color={habit.color}
         strokeWidth={4}
-        trackColor="color-mix(in srgb, var(--primary) 18%, transparent)"
+        trackColor={`color-mix(in srgb, ${habit.color} 18%, transparent)`}
         labelClassName="text-caption font-semibold"
         labelColor="var(--foreground)"
       />

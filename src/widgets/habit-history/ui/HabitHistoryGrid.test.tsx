@@ -31,7 +31,7 @@ const habits = ["Вода", "Зарядка"].map((title, i) => ({
   groupId: "1",
   icon: "💧",
   activeDays: [0, 1, 2, 3, 4, 5, 6],
-  color: "#123456",
+  color: i ? "#c46728" : "#123456",
   completedDates: [],
   updatedAt: "",
   createdAt: "",
@@ -57,6 +57,19 @@ function show(mobile: boolean) {
 }
 for (const mobile of [true, false]) {
   const mode = mobile ? "phone" : "desktop"
+  it(mode + " keeps each habit's color across all periods", () => {
+    show(mobile)
+    for (const period of ["Неделя", "День", "Месяц", "Год"]) {
+      fireEvent.click(screen.getByRole("button", { name: period }))
+      for (const habit of habits) {
+        const row = document.querySelector<HTMLElement>(`[data-onboarding-habit="${habit.id}"]`)!
+        expect(row.style.getPropertyValue("--habit")).toBe(habit.color)
+        if (!mobile && period === "Год") {
+          expect(row.querySelector(`circle[stroke="${habit.color}"]`)).toBeTruthy()
+        }
+      }
+    }
+  })
   it(mode + " retains selection and chart placement through year drill-down", () => {
     show(mobile)
     const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }))

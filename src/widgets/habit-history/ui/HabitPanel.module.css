@@ -226,9 +226,6 @@
   font-size: 11px;
   font-weight: 500;
 }
-.panel[data-period] .group {
-  --habit: var(--primary);
-}
 .panel[data-period] .dates span:not([data-current="true"]) {
   font-weight: 400;
   color: var(--muted-foreground);
