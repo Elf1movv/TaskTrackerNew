@@ -29,6 +29,8 @@
 
 ## Текущее состояние
 
+30.12.2026. [ab7c452](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52725504276) выпущен напрямую в main по решению владельца. Обновлены привычки, вход Google, Google Календарь и финал знакомства. Проверки CI, сборка и выкладка с миграцией CalendarVault прошли. На mytracker.space /api/health, /, /today, /habits, /calendar и /login вернули 200, страницы используют index-DPptR-7p.js. Вход Google включён, календарь без сессии вернул 401. Авторизация с аккаунтом и чтение событий не проверялись. Полный повтор браузерных сценариев отложен до переработки онбординга. Стенд остался на 6aca22d.
+
 30.12.2026. [6aca22d](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52700506737) на тесте. Проверки клиента и сервера, сборка и выкладка прошли. Тайм-аут SleepPage в CI не повторился. /api/health, /habits и index-BC-_7RYa.js вернули 200, найден habits.hideGraph. API сообщает google=true. Приёмка после входа и офлайн-перезапуск на устройствах открыты. Production не изменяли.
 
 29.12.2026. [1ebd86e](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52609425641) на тесте. Deploy staging завершился успешно. /api/health и /habits вернули 200. В index-CoPC7v1l.js найден habits.hideGraph. Визуальная приёмка после входа открыта. Production не затрагивали.
