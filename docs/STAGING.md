@@ -29,6 +29,8 @@
 
 ## Текущее состояние
 
+30.12.2026. [6aca22d](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52700506737) на тесте. Проверки клиента и сервера, сборка и выкладка прошли. Тайм-аут SleepPage в CI не повторился. /api/health, /habits и index-BC-_7RYa.js вернули 200, найден habits.hideGraph. API сообщает google=true. Приёмка после входа и офлайн-перезапуск на устройствах открыты. Production не изменяли.
+
 29.12.2026. [1ebd86e](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52609425641) на тесте. Deploy staging завершился успешно. /api/health и /habits вернули 200. В index-CoPC7v1l.js найден habits.hideGraph. Визуальная приёмка после входа открыта. Production не затрагивали.
 
 29.12.2026. [bb3d93f](https://github.com/Elf1movv/TaskTrackerNew/actions/runs/52563168332) на тесте. CI, сборка и выкладка успешны. /api/health и /login вернули 200, index-DO8lnVZU.js. API сообщает google=true. Старт входа ведёт на accounts.google.com с ожидаемыми клиентом и callback, state присутствует, права email, profile и openid. Календарь без сессии вернул 401.
